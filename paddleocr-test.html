@@ -290,6 +290,25 @@ async function initializeOcr() {
   finally { initializationPromise = null; }
 }
 
+// PaddleOCR's official Arabic CTC decoder reverses Arabic-script character groups
+// while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
+// does not currently apply that Arabic-specific post-processing.
+function restoreArabicReadingOrder(text) {
+  const parts = [];
+  let latinRun = "";
+  for (const ch of String(text || "")) {
+    if (!/[a-zA-Z0-9 :*./%+-]/.test(ch)) {
+      if (latinRun) parts.push(latinRun);
+      parts.push(ch);
+      latinRun = "";
+    } else {
+      latinRun += ch;
+    }
+  }
+  if (latinRun) parts.push(latinRun);
+  return parts.reverse().join("");
+}
+
 fileEl.addEventListener("change", () => {
   selectedFile = fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
   runBtn.disabled = !selectedFile;
@@ -309,7 +328,7 @@ runBtn.addEventListener("click", async () => {
     const engine = await initializeOcr();
     setStatus("در حال تشخیص متن تصویر …");
     const [result] = await engine.predict(selectedFile);
-    const lines = (result.items || []).map(item => item.text);
+    const lines = (result.items || []).map(item => restoreArabicReadingOrder(item.text));
     outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     const metrics = result.metrics || {};
     setStatus(
