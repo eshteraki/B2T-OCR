@@ -49,7 +49,20 @@ let selectedFile = null;
 let ocrEngine = null;
 let initializationPromise = null;
 
-function setStatus(message) { statusEl.textContent = message; }
+let generalStatus = "صفحه آماده است.";
+const downloadStatuses = new Map();
+function renderStatus() {
+  const downloads = [...downloadStatuses.entries()].map(([label, message]) => "• " + label + ": " + message);
+  statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\\n");
+}
+function setStatus(message) {
+  generalStatus = message;
+  renderStatus();
+}
+function setDownloadStatus(label, message) {
+  downloadStatuses.set(label, message);
+  renderStatus();
+}
 
 function writeString(view, offset, length, value) {
   const bytes = new TextEncoder().encode(value);
@@ -88,7 +101,7 @@ function makeTar(files) {
   return new Blob(chunks, { type: "application/x-tar" });
 }
 async function fetchBytes(url, label, timeoutMs = 90000) {
-  setStatus("دریافت " + label + " …");
+  setDownloadStatus(label, "در حال دریافت…");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -96,9 +109,13 @@ async function fetchBytes(url, label, timeoutMs = 90000) {
     if (!response.ok) throw new Error("دریافت " + label + " ناموفق بود: HTTP " + response.status);
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
-    setStatus("دریافت " + label + " تمام شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت).");
+    setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
     return bytes;
   } catch (error) {
+    const message = error && error.name === "AbortError"
+      ? "مهلت دریافت تمام شد؛ دسترسی اینترنت به مخزن مدل را بررسی کن."
+      : (error && error.message ? error.message : String(error));
+    setDownloadStatus(label, "خطا: " + message);
     if (error && error.name === "AbortError") throw new Error("مهلت دریافت " + label + " تمام شد. دسترسی اینترنت به مخزن مدل را بررسی کن.");
     throw error;
   } finally {
@@ -109,7 +126,7 @@ async function initializeOcr() {
   if (ocrEngine) return ocrEngine;
   if (initializationPromise) return initializationPromise;
   initializationPromise = (async () => {
-    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
+    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");\n    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
       fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
       fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
       fetchBytes(DICT_URL, "فرهنگ حروف فارسی")
