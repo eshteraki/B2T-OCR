@@ -76,6 +76,7 @@ jobs:
             exit 0
           fi
           git commit -m "Add self-hosted PaddleOCR models"
+          git pull --rebase origin main
           git push
 
 # Build assets locally so the test page does not depend on third-party CDNs.
