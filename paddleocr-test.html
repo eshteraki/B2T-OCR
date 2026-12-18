@@ -20,7 +20,7 @@
   </div>
   <div class="panel">
     <b>وضعیت اجرا</b>
-    <p id="status">در حال آماده‌سازی صفحه آزمایش…</p>
+    <p id="status">در حال بارگذاری کد آزمایش…</p>
   </div>
   <div class="panel">
     <b>متن استخراج‌شده</b>
@@ -31,7 +31,7 @@
   </div>
 </div>
 <script type="module">
-import { PaddleOCR } from "https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm";
+let PaddleOCR;
 
 const MODEL_BASE = "https://raw.githubusercontent.com/403323726/PP-OCRv5/master/";
 const DET_MODEL_URL = MODEL_BASE + "det/ch_PP-OCRv5_det_mobile.onnx";
@@ -62,6 +62,15 @@ function setStatus(message) {
 function setDownloadStatus(label, message) {
   downloadStatuses.set(label, message);
   renderStatus();
+}
+
+setStatus("کد صفحه اجرا شد؛ در حال بارگذاری کتابخانه PaddleOCR…");
+try {
+  ({ PaddleOCR } = await import("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm"));
+} catch (error) {
+  const detail = error && error.message ? error.message : String(error);
+  setStatus("خطا در بارگذاری کتابخانه PaddleOCR از CDN:\\n" + detail);
+  throw error;
 }
 
 function writeString(view, offset, length, value) {
