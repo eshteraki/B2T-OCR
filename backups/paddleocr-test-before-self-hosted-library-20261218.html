@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش مستقل PaddleOCR فارسی | B2T-OCR</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;background:#f4f6f8;color:#18212b;margin:0;padding:24px;line-height:1.8}.wrap{max-width:820px;margin:auto}.panel{background:#fff;border:1px solid #dce2e8;border-radius:14px;padding:22px;margin:16px 0}h1{font-size:23px;margin:0 0 8px}p{margin:8px 0}.muted{color:#667085;font-size:14px}button,input{font:inherit}button{background:#1769aa;color:#fff;border:0;border-radius:9px;padding:10px 18px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}input[type=file]{display:block;margin:14px 0;max-width:100%}#status{padding:12px;background:#eef4fa;border-radius:8px;white-space:pre-wrap}#output{white-space:pre-wrap;direction:auto;min-height:110px;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px}img{max-width:100%;max-height:360px;display:block;margin:12px auto;border-radius:8px} .warn{color:#8a4b08;background:#fff7e8;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>آزمایش مستقل OCR فارسی با PaddleOCR</h1>
+  <p class="muted">این صفحه آزمایشی مستقل است و به صفحه اصلی B2T-OCR دست نمی‌زند. پردازش تصویر در مرورگر انجام می‌شود؛ برای دریافت مدل‌ها در بار اول اینترنت لازم است.</p>
+  <div class="panel">
+    <p><b>۱. تصویر آگهی را انتخاب کن</b></p>
+    <input id="imageFile" type="file" accept="image/*">
+    <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
+    <button id="runBtn" disabled>شروع آزمایش OCR</button>
+  </div>
+  <div class="panel">
+    <b>وضعیت اجرا</b>
+    <p id="status">در حال بارگذاری کد آزمایش…</p>
+  </div>
+  <div class="panel">
+    <b>متن استخراج‌شده</b>
+    <div id="output">هنوز تصویری پردازش نشده است.</div>
+  </div>
+  <div class="panel warn">
+    این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
+  </div>
+</div>
+<script type="module">
+let PaddleOCR;
+
+const MODEL_BASE = "https://raw.githubusercontent.com/403323726/PP-OCRv5/master/";
+const DET_MODEL_URL = MODEL_BASE + "det/ch_PP-OCRv5_det_mobile.onnx";
+const REC_MODEL_URL = MODEL_BASE + "rec/arabic_PP-OCRv5_rec_mobile.onnx";
+const DICT_URL = MODEL_BASE + "dict/ppocrv5_arabic_dict.txt";
+const DET_MODEL_NAME = "PP-OCRv5_mobile_det";
+const REC_MODEL_NAME = "arabic_PP-OCRv5_mobile_rec";
+
+const statusEl = document.getElementById("status");
+const outputEl = document.getElementById("output");
+const fileEl = document.getElementById("imageFile");
+const previewEl = document.getElementById("preview");
+const runBtn = document.getElementById("runBtn");
+let selectedFile = null;
+let ocrEngine = null;
+let initializationPromise = null;
+
+let generalStatus = "صفحه آماده است.";
+const downloadStatuses = new Map();
+function renderStatus() {
+  const downloads = [...downloadStatuses.entries()].map(([label, message]) => "• " + label + ": " + message);
+  statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\n");
+}
+function setStatus(message) {
+  generalStatus = message;
+  renderStatus();
+}
+function setDownloadStatus(label, message) {
+  downloadStatuses.set(label, message);
+  renderStatus();
+}
+
+async function importWithTimeout(url, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([
+      import(url),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("مهلت انتظار برای پاسخ CDN تمام شد (" + Math.round(timeoutMs / 1000) + " ثانیه).")), timeoutMs);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+setStatus("کد صفحه اجرا شد؛ تلاش اول برای بارگذاری کتابخانه PaddleOCR از jsDelivr…");
+let libraryLoadError = null;
+try {
+  ({ PaddleOCR } = await importWithTimeout("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm", 25000));
+} catch (firstError) {
+  libraryLoadError = firstError && firstError.message ? firstError.message : String(firstError);
+  setStatus("بارگذاری از jsDelivr موفق نشد؛ تلاش دوم از سرور جایگزین esm.sh…");
+  try {
+    ({ PaddleOCR } = await importWithTimeout("https://esm.sh/@paddleocr/paddleocr-js@0.4.2?bundle", 25000));
+  } catch (secondError) {
+    const secondDetail = secondError && secondError.message ? secondError.message : String(secondError);
+    setStatus("بارگذاری کتابخانه PaddleOCR از هر دو CDN ناموفق بود.\njsDelivr: " + libraryLoadError + "\nesm.sh: " + secondDetail + "\n\nاحتمالاً دسترسی شبکه به CDNها محدود است.");
+    throw secondError;
+  }
+}
+setStatus("کتابخانه PaddleOCR با موفقیت بارگذاری شد.");
+
+function writeString(view, offset, length, value) {
+  const bytes = new TextEncoder().encode(value);
+  view.set(bytes.subarray(0, length), offset);
+}
+function writeOctal(view, offset, length, value) {
+  const text = Math.floor(value).toString(8).padStart(length - 1, "0") + "\0";
+  writeString(view, offset, length, text);
+}
+function makeTar(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    if (nameBytes.length > 100) throw new Error("نام فایل داخل بسته TAR بیش از حد طولانی است.");
+    const header = new Uint8Array(512);
+    const view = header;
+    header.set(nameBytes, 0);
+    writeOctal(view, 100, 8, 0o644);
+    writeOctal(view, 108, 8, 0);
+    writeOctal(view, 116, 8, 0);
+    writeOctal(view, 124, 12, file.bytes.length);
+    writeOctal(view, 136, 12, Math.floor(Date.now() / 1000));
+    header.fill(32, 148, 156);
+    header[156] = 48;
+    writeString(view, 257, 6, "ustar\0");
+    writeString(view, 263, 2, "00");
+    let checksum = 0;
+    for (const byte of header) checksum += byte;
+    writeString(view, 148, 8, checksum.toString(8).padStart(6, "0") + "\0 ");
+    chunks.push(header, file.bytes);
+    const padding = (512 - (file.bytes.length % 512)) % 512;
+    if (padding) chunks.push(new Uint8Array(padding));
+  }
+  chunks.push(new Uint8Array(1024));
+  return new Blob(chunks, { type: "application/x-tar" });
+}
+async function fetchBytes(url, label, timeoutMs = 90000) {
+  setDownloadStatus(label, "در حال دریافت…");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { signal: controller.signal, cache: "force-cache" });
+    if (!response.ok) throw new Error("دریافت " + label + " ناموفق بود: HTTP " + response.status);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
+    setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
+    return bytes;
+  } catch (error) {
+    const message = error && error.name === "AbortError"
+      ? "مهلت دریافت تمام شد؛ دسترسی اینترنت به مخزن مدل را بررسی کن."
+      : (error && error.message ? error.message : String(error));
+    setDownloadStatus(label, "خطا: " + message);
+    if (error && error.name === "AbortError") throw new Error("مهلت دریافت " + label + " تمام شد. دسترسی اینترنت به مخزن مدل را بررسی کن.");
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function initializeOcr() {
+  if (ocrEngine) return ocrEngine;
+  if (initializationPromise) return initializationPromise;
+  initializationPromise = (async () => {
+    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");
+    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
+      fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
+      fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
+      fetchBytes(DICT_URL, "فرهنگ حروف فارسی")
+    ]);
+    const dictText = new TextDecoder("utf-8").decode(dictBytes).replace(/\r/g, "");
+    const chars = dictText.split("\n");
+    if (chars[chars.length - 1] === "") chars.pop();
+    if (chars.length !== 747) throw new Error("تعداد حروف فرهنگ مدل با مقدار مورد انتظار (۷۴۷) برابر نیست: " + chars.length);
+    const yamlChars = chars.map(ch => "      - " + JSON.stringify(ch)).join("\n");
+    const configText =
+      "Global:\n  model_name: " + REC_MODEL_NAME + "\n" +
+      "PreProcess:\n  transform_ops:\n    - RecResizeImg:\n        image_shape: [3, 48, 320]\n" +
+      "PostProcess:\n  name: CTCLabelDecode\n  character_dict:\n" + yamlChars + "\n";
+    const detConfigText =
+      "Global:\n  model_name: " + DET_MODEL_NAME + "\n" +
+      "PreProcess:\n  transform_ops:\n" +
+      "    - DetResizeForTest:\n        resize_long: 960\n        limit_type: max\n        max_side_limit: 4000\n" +
+      "    - NormalizeImage:\n        mean: [0.485, 0.456, 0.406]\n        std: [0.229, 0.224, 0.225]\n        scale: 1./255.\n" +
+      "PostProcess:\n  name: DBPostProcess\n  thresh: 0.3\n  box_thresh: 0.6\n  max_candidates: 1000\n  unclip_ratio: 1.5\n";
+    const detTarBlob = makeTar([
+      { name: "inference.onnx", bytes: detModelBytes },
+      { name: "inference.yml", bytes: new TextEncoder().encode(detConfigText) }
+    ]);
+    const recTarBlob = makeTar([
+      { name: "inference.onnx", bytes: recModelBytes },
+      { name: "inference.yml", bytes: new TextEncoder().encode(configText) }
+    ]);
+    const detTarUrl = URL.createObjectURL(detTarBlob);
+    const recTarUrl = URL.createObjectURL(recTarBlob);
+    try {
+      setStatus("مدل‌ها دریافت شدند. در حال ساخت موتور OCR و آماده‌سازی پردازشگر تصویر…");
+      ocrEngine = await PaddleOCR.create({
+        textDetectionModelName: DET_MODEL_NAME,
+        textDetectionModelAsset: { url: detTarUrl },
+        textRecognitionModelName: REC_MODEL_NAME,
+        textRecognitionModelAsset: { url: recTarUrl },
+        ortOptions: { backend: "wasm", numThreads: 2 },
+        textDetectionBatchSize: 1,
+        textRecognitionBatchSize: 2
+      });
+    } finally {
+      URL.revokeObjectURL(detTarUrl);
+      URL.revokeObjectURL(recTarUrl);
+    }
+    return ocrEngine;
+  })();
+  try { return await initializationPromise; }
+  finally { initializationPromise = null; }
+}
+
+fileEl.addEventListener("change", () => {
+  selectedFile = fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
+  runBtn.disabled = !selectedFile;
+  outputEl.textContent = "هنوز تصویری پردازش نشده است.";
+  if (selectedFile) {
+    previewEl.src = URL.createObjectURL(selectedFile);
+    previewEl.hidden = false;
+  } else {
+    previewEl.hidden = true;
+  }
+});
+runBtn.addEventListener("click", async () => {
+  if (!selectedFile) return;
+  runBtn.disabled = true;
+  outputEl.textContent = "";
+  try {
+    const engine = await initializeOcr();
+    setStatus("در حال تشخیص متن تصویر …");
+    const [result] = await engine.predict(selectedFile);
+    const lines = (result.items || []).map(item => item.text);
+    outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
+    const metrics = result.metrics || {};
+    setStatus(
+      "پردازش تمام شد.\n" +
+      "تعداد ناحیه‌های شناسایی‌شده: " + (metrics.detectedBoxes ?? "نامشخص") + "\n" +
+      "تعداد خطوط خوانده‌شده: " + (metrics.recognizedCount ?? lines.length) + "\n" +
+      "زمان کل: " + (metrics.totalMs ?? "نامشخص") + " میلی‌ثانیه"
+    );
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    setStatus("خطا در اجرای آزمایش:\n" + message + "\n\nاگر خطا مربوط به دریافت مدل بود، ممکن است دسترسی CDN یا مخزن مدل محدود باشد.");
+    outputEl.textContent = "OCR اجرا نشد.";
+  } finally {
+    runBtn.disabled = !selectedFile;
+  }
+});
+setStatus("صفحه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
+</script>
+</body>
+</html>
