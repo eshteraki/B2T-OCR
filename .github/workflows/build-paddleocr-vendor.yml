@@ -27,16 +27,32 @@ jobs:
       - name: Bundle SDK and copy WASM runtime
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p vendor
-          printf '%s\n' "export { PaddleOCR } from '@paddleocr/paddleocr-js';" > paddleocr-entry.mjs
+          printf '%s\\n' "export { PaddleOCR } from '@paddleocr/paddleocr-js';" > paddleocr-entry.mjs
           npx esbuild paddleocr-entry.mjs --bundle --minify --format=iife --global-name=PaddleOCRBundle --platform=browser --target=es2020 --outfile=vendor/paddleocr.bundle.js --loader:.wasm=file --asset-names='[name]' --external:fs --external:path --external:crypto
           cp node_modules/onnxruntime-web/dist/*.wasm vendor/
           test -s vendor/paddleocr.bundle.js
           ls -lh vendor/
 
-      - name: Commit generated browser assets
+      - name: Download OCR models for self-hosting
         shell: bash
         run: |
+          set -euo pipefail
+          mkdir -p vendor/models
+          BASE="https://raw.githubusercontent.com/403323726/PP-OCRv5/master"
+          curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 --max-time 600 "$BASE/det/ch_PP-OCRv5_det_mobile.onnx" -o vendor/models/ch_PP-OCRv5_det_mobile.onnx
+          curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 --max-time 600 "$BASE/rec/arabic_PP-OCRv5_rec_mobile.onnx" -o vendor/models/arabic_PP-OCRv5_rec_mobile.onnx
+          curl -fL --retry 3 --retry-delay 2 --connect-timeout 30 --max-time 120 "$BASE/dict/ppocrv5_arabic_dict.txt" -o vendor/models/ppocrv5_arabic_dict.txt
+          test -s vendor/models/ch_PP-OCRv5_det_mobile.onnx
+          test -s vendor/models/arabic_PP-OCRv5_rec_mobile.onnx
+          test -s vendor/models/ppocrv5_arabic_dict.txt
+          ls -lh vendor/models/
+
+      - name: Commit generated browser assets and OCR models
+        shell: bash
+        run: |
+          set -euo pipefail
           rm -f paddleocr-entry.mjs
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -45,7 +61,7 @@ jobs:
             echo "No generated asset changes."
             exit 0
           fi
-          git commit -m "Add self-hosted PaddleOCR browser runtime"
+          git commit -m "Add self-hosted PaddleOCR models"
           git push
 
 # Build assets locally so the test page does not depend on third-party CDNs.
