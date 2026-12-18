@@ -301,17 +301,20 @@ async function initializeOcr() {
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
   const parts = [];
-  let latinRun = "";
+  let leftToRightRun = "";
+  // Keep Latin text, Persian/Arabic digits, and numeric separators in their
+  // original order. Reverse only the surrounding Arabic-script segments.
+  const isLeftToRight = /[a-zA-Z0-9\\u0660-\\u0669\\u06F0-\\u06F9 :*./%+(),\\-\\u060C\\u066B\\u066C]/;
   for (const ch of String(text || "")) {
-    if (!/[a-zA-Z0-9 :*./%+-]/.test(ch)) {
-      if (latinRun) parts.push(latinRun);
+    if (!isLeftToRight.test(ch)) {
+      if (leftToRightRun) parts.push(leftToRightRun);
       parts.push(ch);
-      latinRun = "";
+      leftToRightRun = "";
     } else {
-      latinRun += ch;
+      leftToRightRun += ch;
     }
   }
-  if (latinRun) parts.push(latinRun);
+  if (leftToRightRun) parts.push(leftToRightRun);
   return parts.reverse().join("");
 }
 
