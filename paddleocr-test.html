@@ -64,7 +64,7 @@ function makeTar(files) {
     const nameBytes = encoder.encode(file.name);
     if (nameBytes.length > 100) throw new Error("نام فایل داخل بسته TAR بیش از حد طولانی است.");
     const header = new Uint8Array(512);
-    const view = new DataView(header.buffer);
+    const view = header;
     header.set(nameBytes, 0);
     writeOctal(view, 100, 8, 0o644);
     writeOctal(view, 108, 8, 0);
