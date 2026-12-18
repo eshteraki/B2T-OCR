@@ -53,7 +53,7 @@ let generalStatus = "صفحه آماده است.";
 const downloadStatuses = new Map();
 function renderStatus() {
   const downloads = [...downloadStatuses.entries()].map(([label, message]) => "• " + label + ": " + message);
-  statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\\n");
+  statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\n");
 }
 function setStatus(message) {
   generalStatus = message;
