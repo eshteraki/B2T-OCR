@@ -26,6 +26,11 @@
     <b>متن استخراج‌شده</b>
     <div id="output">هنوز تصویری پردازش نشده است.</div>
   </div>
+  <div class="panel">
+    <b>جزئیات تشخیص (برای بررسی خطا)</b>
+    <p class="muted">این اطلاعات شامل مختصات و امتیاز اطمینان هر ناحیه است، اگر موتور آن‌ها را برگرداند. می‌توانی متن این بخش را کپی کنی و بفرستی؛ نیازی به ارسال تصویر نیست.</p>
+    <pre id="debug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز داده‌ای ثبت نشده است.</pre>
+  </div>
   <div class="panel warn">
     این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
   </div>
@@ -42,6 +47,7 @@ const REC_MODEL_NAME = "arabic_PP-OCRv5_mobile_rec";
 
 const statusEl = document.getElementById("status");
 const outputEl = document.getElementById("output");
+const debugEl = document.getElementById("debug");
 const fileEl = document.getElementById("imageFile");
 const previewEl = document.getElementById("preview");
 const runBtn = document.getElementById("runBtn");
@@ -324,13 +330,25 @@ runBtn.addEventListener("click", async () => {
   if (!selectedFile) return;
   runBtn.disabled = true;
   outputEl.textContent = "";
+  debugEl.textContent = "در حال جمع‌آوری جزئیات…";
   try {
     const engine = await initializeOcr();
     setStatus("در حال تشخیص متن تصویر …");
     const [result] = await engine.predict(selectedFile);
-    const lines = (result.items || []).map(item => restoreArabicReadingOrder(item.text));
+    const items = result.items || [];
+    const lines = items.map(item => restoreArabicReadingOrder(item.text));
     outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     const metrics = result.metrics || {};
+    debugEl.textContent = JSON.stringify({
+      image: {
+        name: selectedFile.name,
+        width: previewEl.naturalWidth,
+        height: previewEl.naturalHeight
+      },
+      metrics,
+      itemCount: items.length,
+      items
+    }, null, 2);
     setStatus(
       "پردازش تمام شد.\n" +
       "تعداد ناحیه‌های شناسایی‌شده: " + (metrics.detectedBoxes ?? "نامشخص") + "\n" +
