@@ -107,14 +107,14 @@
     image.src = objectUrl;
   });
 
-  const findPriceWord = (words) => {
-    const normalize = (value) => String(value || '')
-      .replace(/[يى]/g, 'ی')
-      .replace(/ك/g, 'ک')
-      .replace(/[۰-۹]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
-      .replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
-    return (words || []).find((word) => normalize(word.text).includes('قیمت') && word.bbox);
-  };
+  const normalizePersian = (value) => String(value || '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    .replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+
+  const findStatusWord = (words) =>
+    (words || []).find((word) => normalizePersian(word.text).includes('وضعیت') && word.bbox);
 
   startButton.addEventListener('click', async () => {
     const files = Array.from(fileInput.files || []);
@@ -152,12 +152,12 @@
         const text = (result.data.text || '').trim();
         let priceCheck = '';
 
-        const priceWord = findPriceWord(result.data.words);
-        if (priceWord) {
-          const box = priceWord.bbox;
-          const lineHeight = Math.max(24, box.y1 - box.y0);
-          const top = Math.max(0, Math.floor(box.y0 - lineHeight * 1.5));
-          const bottom = Math.min(imageCanvas.height, Math.ceil(box.y1 + lineHeight * 1.5));
+        const statusWord = findStatusWord(result.data.words);
+        if (statusWord) {
+          const box = statusWord.bbox;
+          const lineHeight = Math.max(28, box.y1 - box.y0);
+          const top = Math.max(0, Math.floor(box.y1 - lineHeight * 0.15));
+          const bottom = Math.min(imageCanvas.height, Math.ceil(box.y1 + Math.max(150, lineHeight * 5)));
           const rectangle = {
             left: 0,
             top,
@@ -165,10 +165,10 @@
             height: Math.max(1, bottom - top)
           };
 
-          setStatus('در حال بررسی دقیق‌تر ناحیه قیمت تصویر ' + (i + 1) + '…');
+          setStatus('در حال بررسی ناحیه زیر «وضعیت» برای یافتن قیمت در تصویر ' + (i + 1) + '…');
           await worker.setParameters({
             tessedit_char_whitelist: '0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٬،,٫.',
-            tessedit_pageseg_mode: '7'
+            tessedit_pageseg_mode: '6'
           });
           const numericResult = await worker.recognize(imageCanvas, { rectangle });
           priceCheck = (numericResult.data.text || '').trim();
@@ -180,9 +180,11 @@
 
         let imageText = text;
         if (priceCheck) {
-          imageText += '\n\n[بازخوانی عددی ناحیه قیمت: ' + priceCheck + ']';
-        } else if (!priceWord) {
-          imageText += '\n\n[بازخوانی تکمیلی قیمت انجام نشد؛ واژه «قیمت» در متن تشخیص داده نشد.]';
+          imageText += '\n\n[بازخوانی عددی ناحیه زیر وضعیت: ' + priceCheck + ']';
+        } else if (!statusWord) {
+          imageText += '\n\n[بازخوانی تکمیلی قیمت انجام نشد؛ عبارت «وضعیت» در متن تشخیص داده نشد.]';
+        } else {
+          imageText += '\n\n[ناحیه زیر «وضعیت» بررسی شد، اما عدد قیمت به‌طور واضح تشخیص داده نشد.]';
         }
         extracted.push(imageText);
         output.value = extracted.filter(Boolean).join('\n\n');
