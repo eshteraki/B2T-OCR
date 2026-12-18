@@ -124,11 +124,11 @@ async function initializeOcr() {
       "PreProcess:\n  transform_ops:\n    - RecResizeImg:\n        image_shape: [3, 48, 320]\n" +
       "PostProcess:\n  name: CTCLabelDecode\n  character_dict:\n" + yamlChars + "\n";
     const detConfigText =
-      "Global:\\n  model_name: " + DET_MODEL_NAME + "\\n" +
-      "PreProcess:\\n  transform_ops:\\n" +
-      "    - DetResizeForTest:\\n        resize_long: 960\\n        limit_type: max\\n        max_side_limit: 4000\\n" +
-      "    - NormalizeImage:\\n        mean: [0.485, 0.456, 0.406]\\n        std: [0.229, 0.224, 0.225]\\n        scale: 1./255.\\n" +
-      "PostProcess:\\n  name: DBPostProcess\\n  thresh: 0.3\\n  box_thresh: 0.6\\n  max_candidates: 1000\\n  unclip_ratio: 1.5\\n";
+      "Global:\n  model_name: " + DET_MODEL_NAME + "\n" +
+      "PreProcess:\n  transform_ops:\n" +
+      "    - DetResizeForTest:\n        resize_long: 960\n        limit_type: max\n        max_side_limit: 4000\n" +
+      "    - NormalizeImage:\n        mean: [0.485, 0.456, 0.406]\n        std: [0.229, 0.224, 0.225]\n        scale: 1./255.\n" +
+      "PostProcess:\n  name: DBPostProcess\n  thresh: 0.3\n  box_thresh: 0.6\n  max_candidates: 1000\n  unclip_ratio: 1.5\n";
     const detTarBlob = makeTar([
       { name: "inference.onnx", bytes: detModelBytes },
       { name: "inference.yml", bytes: new TextEncoder().encode(detConfigText) }
