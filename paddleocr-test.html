@@ -126,7 +126,8 @@ async function initializeOcr() {
   if (ocrEngine) return ocrEngine;
   if (initializationPromise) return initializationPromise;
   initializationPromise = (async () => {
-    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");\n    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
+    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");
+    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
       fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
       fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
       fetchBytes(DICT_URL, "فرهنگ حروف فارسی")
