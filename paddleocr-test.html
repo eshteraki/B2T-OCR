@@ -276,7 +276,7 @@ async function initializeOcr() {
         textDetectionModelAsset: { url: detTarUrl },
         textRecognitionModelName: REC_MODEL_NAME,
         textRecognitionModelAsset: { url: recTarUrl },
-        ortOptions: { backend: "wasm", wasmPaths: "./vendor/", numThreads: 2 },
+        ortOptions: { backend: "wasm", wasmPaths: new URL("./vendor/", document.baseURI).href, numThreads: 2 },
         textDetectionBatchSize: 1,
         textRecognitionBatchSize: 2
       });
