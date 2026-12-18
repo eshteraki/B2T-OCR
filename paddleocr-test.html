@@ -66,16 +66,48 @@ function setDownloadStatus(label, message) {
 
 setStatus("در حال دریافت فایل محلی کتابخانه PaddleOCR…");
 async function loadLocalBundle(timeoutMs = 120000) {
-  const controller = new AbortController();
-  const fetchTimer = setTimeout(() => controller.abort(), timeoutMs);
+  let response = null;
+  let lastFetchError = null;
   let objectUrl = null;
+  const bundleSources = [
+    {
+      label: "سرور مستقیم GitHub",
+      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/main/vendor/paddleocr.bundle.js",
+      timeoutMs: 90000
+    },
+    {
+      label: "GitHub Pages",
+      url: "./vendor/paddleocr.bundle.js?v=raw-fallback-20261218",
+      timeoutMs
+    }
+  ];
   try {
-    const response = await fetch("./vendor/paddleocr.bundle.js?v=stream-diagnostics-20261218", {
-      signal: controller.signal,
-      cache: "no-store"
-    });
-    if (!response.ok) {
-      throw new Error("دریافت فایل کتابخانه ناموفق بود: HTTP " + response.status);
+    for (const source of bundleSources) {
+      setStatus("در حال اتصال به " + source.label + " برای دریافت کتابخانه…");
+      const controller = new AbortController();
+      const fetchTimer = setTimeout(() => controller.abort(), source.timeoutMs);
+      try {
+        const candidate = await fetch(source.url, {
+          signal: controller.signal,
+          cache: "no-store"
+        });
+        if (!candidate.ok) {
+          throw new Error(source.label + " پاسخ HTTP " + candidate.status + " برگرداند.");
+        }
+        response = candidate;
+        setStatus("اتصال به " + source.label + " برقرار شد؛ دریافت فایل آغاز می‌شود…");
+        break;
+      } catch (sourceError) {
+        lastFetchError = sourceError && sourceError.name === "AbortError"
+          ? new Error("مهلت دریافت از " + source.label + " تمام شد.")
+          : sourceError;
+      } finally {
+        clearTimeout(fetchTimer);
+      }
+    }
+    if (!response) {
+      throw new Error("دریافت از هر دو مسیر ناموفق بود. آخرین خطا: " +
+        (lastFetchError && lastFetchError.message ? lastFetchError.message : String(lastFetchError || "نامشخص")));
     }
     const total = Number(response.headers.get("content-length")) || 0;
     const chunks = [];
@@ -128,10 +160,6 @@ async function loadLocalBundle(timeoutMs = 120000) {
       document.head.appendChild(script);
     });
   } catch (error) {
-    clearTimeout(fetchTimer);
-    if (error && error.name === "AbortError") {
-      throw new Error("مهلت ۱۲۰ ثانیه‌ای دریافت فایل کتابخانه تمام شد؛ دریافت فایل کامل نشد.");
-    }
     throw error;
   } finally {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
