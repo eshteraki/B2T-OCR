@@ -80,6 +80,42 @@
     progress.value = Math.max(0, Math.min(100, value));
   };
 
+  const loadUpscaledImage = (file) => new Promise((resolve, reject) => {
+    const image = new Image();
+    const objectUrl = URL.createObjectURL(file);
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const maxSide = Math.max(image.naturalWidth, image.naturalHeight);
+      const scale = Math.min(2, 2600 / maxSide);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('امکان آماده‌سازی تصویر وجود ندارد.'));
+        return;
+      }
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('بارگذاری تصویر ناموفق بود.'));
+    };
+    image.src = objectUrl;
+  });
+
+  const findPriceWord = (words) => {
+    const normalize = (value) => String(value || '')
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/[۰-۹]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+      .replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+    return (words || []).find((word) => normalize(word.text).includes('قیمت') && word.bbox);
+  };
+
   startButton.addEventListener('click', async () => {
     const files = Array.from(fileInput.files || []);
     if (!files.length) {
@@ -110,15 +146,50 @@
 
       const extracted = [];
       for (let i = 0; i < files.length; i++) {
-        setStatus('در حال پردازش تصویر ' + (i + 1) + ' از ' + files.length + '…');
-        const result = await worker.recognize(files[i]);
+        setStatus('در حال آماده‌سازی و پردازش تصویر ' + (i + 1) + ' از ' + files.length + '…');
+        const imageCanvas = await loadUpscaledImage(files[i]);
+        const result = await worker.recognize(imageCanvas, {}, { blocks: true });
         const text = (result.data.text || '').trim();
-        extracted.push(text);
+        let priceCheck = '';
+
+        const priceWord = findPriceWord(result.data.words);
+        if (priceWord) {
+          const box = priceWord.bbox;
+          const lineHeight = Math.max(24, box.y1 - box.y0);
+          const top = Math.max(0, Math.floor(box.y0 - lineHeight * 1.5));
+          const bottom = Math.min(imageCanvas.height, Math.ceil(box.y1 + lineHeight * 1.5));
+          const rectangle = {
+            left: 0,
+            top,
+            width: imageCanvas.width,
+            height: Math.max(1, bottom - top)
+          };
+
+          setStatus('در حال بررسی دقیق‌تر ناحیه قیمت تصویر ' + (i + 1) + '…');
+          await worker.setParameters({
+            tessedit_char_whitelist: '0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٬،,٫.',
+            tessedit_pageseg_mode: '7'
+          });
+          const numericResult = await worker.recognize(imageCanvas, { rectangle });
+          priceCheck = (numericResult.data.text || '').trim();
+          await worker.setParameters({
+            tessedit_char_whitelist: '',
+            tessedit_pageseg_mode: '6'
+          });
+        }
+
+        let imageText = text;
+        if (priceCheck) {
+          imageText += '\n\n[بازخوانی عددی ناحیه قیمت: ' + priceCheck + ']';
+        } else if (!priceWord) {
+          imageText += '\n\n[بازخوانی تکمیلی قیمت انجام نشد؛ واژه «قیمت» در متن تشخیص داده نشد.]';
+        }
+        extracted.push(imageText);
         output.value = extracted.filter(Boolean).join('\n\n');
         setProgress(((i + 1) / files.length) * 100);
       }
 
-      setStatus('استخراج تمام شد. متن را بررسی و در صورت نیاز اصلاح کنید.');
+      setStatus('استخراج تمام شد. متن اصلی و بازخوانی تکمیلی قیمت را بررسی و در صورت نیاز اصلاح کنید.');
     } catch (error) {
       console.error(error);
       setStatus('استخراج متن با خطا روبه‌رو شد. اتصال اینترنت یا فرمت تصاویر را بررسی کنید و دوباره تلاش کنید.');
