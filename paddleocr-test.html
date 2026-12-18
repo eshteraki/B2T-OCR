@@ -300,12 +300,19 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
+  const raw = String(text || "");
+  // Numeric-only OCR items can be emitted in visual RTL order. Reverse the
+  // whole sequence for these items, preserving the individual digit glyphs.
+  const numericOnly = /^[\s0-9\u0660-\u0669\u06F0-\u06F9.,،٫٬:+()\-\/]+$/u;
+  if (numericOnly.test(raw) && /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(raw)) {
+    return Array.from(raw).reverse().join("");
+  }
+
   const parts = [];
   let leftToRightRun = "";
-  // Keep Latin text, Persian/Arabic digits, and numeric separators in their
-  // original order. Reverse only the surrounding Arabic-script segments.
-  const isLeftToRight = /[a-zA-Z0-9\\u0660-\\u0669\\u06F0-\\u06F9 :*./%+(),\\-\\u060C\\u066B\\u066C]/;
-  for (const ch of String(text || "")) {
+  // In mixed text, preserve Latin text, digits, and numeric separators.
+  const isLeftToRight = /[a-zA-Z0-9\u0660-\u0669\u06F0-\u06F9 :*./%+(),\-\u060C\u066B\u066C]/;
+  for (const ch of raw) {
     if (!isLeftToRight.test(ch)) {
       if (leftToRightRun) parts.push(leftToRightRun);
       parts.push(ch);
