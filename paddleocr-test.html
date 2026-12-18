@@ -30,6 +30,7 @@
     این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
   </div>
 </div>
+<script src="./vendor/paddleocr.bundle.js"></script>
 <script type="module">
 let PaddleOCR;
 
@@ -64,36 +65,18 @@ function setDownloadStatus(label, message) {
   renderStatus();
 }
 
-async function importWithTimeout(url, timeoutMs) {
-  let timer;
-  try {
-    return await Promise.race([
-      import(url),
-      new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error("مهلت انتظار برای پاسخ CDN تمام شد (" + Math.round(timeoutMs / 1000) + " ثانیه).")), timeoutMs);
-      })
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-setStatus("کد صفحه اجرا شد؛ تلاش اول برای بارگذاری کتابخانه PaddleOCR از jsDelivr…");
-let libraryLoadError = null;
+setStatus("در حال بارگذاری کتابخانه PaddleOCR از فایل محلی مخزن…");
 try {
-  ({ PaddleOCR } = await importWithTimeout("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm", 25000));
-} catch (firstError) {
-  libraryLoadError = firstError && firstError.message ? firstError.message : String(firstError);
-  setStatus("بارگذاری از jsDelivr موفق نشد؛ تلاش دوم از سرور جایگزین esm.sh…");
-  try {
-    ({ PaddleOCR } = await importWithTimeout("https://esm.sh/@paddleocr/paddleocr-js@0.4.2?bundle", 25000));
-  } catch (secondError) {
-    const secondDetail = secondError && secondError.message ? secondError.message : String(secondError);
-    setStatus("بارگذاری کتابخانه PaddleOCR از هر دو CDN ناموفق بود.\njsDelivr: " + libraryLoadError + "\nesm.sh: " + secondDetail + "\n\nاحتمالاً دسترسی شبکه به CDNها محدود است.");
-    throw secondError;
+  PaddleOCR = window.PaddleOCRBundle && window.PaddleOCRBundle.PaddleOCR;
+  if (typeof PaddleOCR !== "function") {
+    throw new Error("تابع PaddleOCR در فایل محلی پیدا نشد؛ احتمالاً فایل بسته‌بندی‌شده ناقص است.");
   }
+  setStatus("کتابخانه PaddleOCR از فایل محلی با موفقیت بارگذاری شد.");
+} catch (error) {
+  const detail = error && error.message ? error.message : String(error);
+  setStatus("خطا در بارگذاری کتابخانه محلی PaddleOCR:\n" + detail);
+  throw error;
 }
-setStatus("کتابخانه PaddleOCR با موفقیت بارگذاری شد.");
 
 function writeString(view, offset, length, value) {
   const bytes = new TextEncoder().encode(value);
@@ -195,7 +178,7 @@ async function initializeOcr() {
         textDetectionModelAsset: { url: detTarUrl },
         textRecognitionModelName: REC_MODEL_NAME,
         textRecognitionModelAsset: { url: recTarUrl },
-        ortOptions: { backend: "wasm", numThreads: 2 },
+        ortOptions: { backend: "wasm", wasmPaths: "./vendor/", numThreads: 2 },
         textDetectionBatchSize: 1,
         textRecognitionBatchSize: 2
       });
