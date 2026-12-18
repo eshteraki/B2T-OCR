@@ -64,14 +64,36 @@ function setDownloadStatus(label, message) {
   renderStatus();
 }
 
-setStatus("کد صفحه اجرا شد؛ در حال بارگذاری کتابخانه PaddleOCR…");
-try {
-  ({ PaddleOCR } = await import("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm"));
-} catch (error) {
-  const detail = error && error.message ? error.message : String(error);
-  setStatus("خطا در بارگذاری کتابخانه PaddleOCR از CDN:\\n" + detail);
-  throw error;
+async function importWithTimeout(url, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([
+      import(url),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("مهلت انتظار برای پاسخ CDN تمام شد (" + Math.round(timeoutMs / 1000) + " ثانیه).")), timeoutMs);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
+
+setStatus("کد صفحه اجرا شد؛ تلاش اول برای بارگذاری کتابخانه PaddleOCR از jsDelivr…");
+let libraryLoadError = null;
+try {
+  ({ PaddleOCR } = await importWithTimeout("https://cdn.jsdelivr.net/npm/@paddleocr/paddleocr-js@0.4.2/+esm", 25000));
+} catch (firstError) {
+  libraryLoadError = firstError && firstError.message ? firstError.message : String(firstError);
+  setStatus("بارگذاری از jsDelivr موفق نشد؛ تلاش دوم از سرور جایگزین esm.sh…");
+  try {
+    ({ PaddleOCR } = await importWithTimeout("https://esm.sh/@paddleocr/paddleocr-js@0.4.2?bundle", 25000));
+  } catch (secondError) {
+    const secondDetail = secondError && secondError.message ? secondError.message : String(secondError);
+    setStatus("بارگذاری کتابخانه PaddleOCR از هر دو CDN ناموفق بود.\njsDelivr: " + libraryLoadError + "\nesm.sh: " + secondDetail + "\n\nاحتمالاً دسترسی شبکه به CDNها محدود است.");
+    throw secondError;
+  }
+}
+setStatus("کتابخانه PaddleOCR با موفقیت بارگذاری شد.");
 
 function writeString(view, offset, length, value) {
   const bytes = new TextEncoder().encode(value);
