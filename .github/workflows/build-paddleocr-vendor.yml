@@ -31,6 +31,19 @@ jobs:
           mkdir -p vendor
           printf '%s\n' "export { PaddleOCR } from '@paddleocr/paddleocr-js';" > paddleocr-entry.mjs
           npx esbuild paddleocr-entry.mjs --bundle --minify --format=iife --global-name=PaddleOCRBundle --platform=browser --target=es2020 --outfile=vendor/paddleocr.bundle.js --loader:.wasm=file --asset-names='[name]' --external:fs --external:path --external:crypto
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const file = 'vendor/paddleocr.bundle.js';
+          let bundle = fs.readFileSync(file, 'utf8');
+          for (const label of ['Detection model', 'Recognition model']) {
+            const marker = `,6e4,"${label}")`;
+            const count = bundle.split(marker).length - 1;
+            if (count !== 1) throw new Error(`Expected exactly one 60-second ${label} timeout; found ${count}`);
+            bundle = bundle.replace(marker, `,18e4,"${label}")`);
+          }
+          fs.writeFileSync(file, bundle);
+          console.log('Extended model session initialization timeout from 60s to 180s.');
+          NODE
           cp node_modules/onnxruntime-web/dist/*.wasm vendor/
           cp node_modules/onnxruntime-web/dist/*.mjs vendor/
           test -s vendor/paddleocr.bundle.js
