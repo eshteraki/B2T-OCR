@@ -130,7 +130,6 @@ async function loadLocalBundle(timeoutMs = 120000) {
       received = bytes.byteLength;
       setStatus("دریافت فایل کتابخانه کامل شد (" + (received / 1048576).toFixed(1) + " مگابایت).");
     }
-    clearTimeout(fetchTimer);
     if (!received) throw new Error("پاسخ سرور خالی بود؛ هیچ بایتی از فایل کتابخانه دریافت نشد.");
     setStatus("دریافت کامل شد (" + (received / 1048576).toFixed(1) + " مگابایت). اکنون مرورگر در حال اجرای کد کتابخانه است…");
     const bundleBlob = new Blob(chunks, { type: "text/javascript" });
