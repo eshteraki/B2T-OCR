@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p vendor
-          printf '%s\\n' "export { PaddleOCR } from '@paddleocr/paddleocr-js';" > paddleocr-entry.mjs
+          printf '%s\n' "export { PaddleOCR } from '@paddleocr/paddleocr-js';" > paddleocr-entry.mjs
           npx esbuild paddleocr-entry.mjs --bundle --minify --format=iife --global-name=PaddleOCRBundle --platform=browser --target=es2020 --outfile=vendor/paddleocr.bundle.js --loader:.wasm=file --asset-names='[name]' --external:fs --external:path --external:crypto
           cp node_modules/onnxruntime-web/dist/*.wasm vendor/
           test -s vendor/paddleocr.bundle.js
