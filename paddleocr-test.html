@@ -30,7 +30,6 @@
     این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
   </div>
 </div>
-<script src="./vendor/paddleocr.bundle.js"></script>
 <script type="module">
 let PaddleOCR;
 
@@ -65,17 +64,36 @@ function setDownloadStatus(label, message) {
   renderStatus();
 }
 
-setStatus("در حال بارگذاری کتابخانه PaddleOCR از فایل محلی مخزن…");
+setStatus("در حال بارگذاری فایل محلی کتابخانه PaddleOCR (حدود ۱۱ مگابایت)…");
+function loadLocalBundle(timeoutMs = 120000) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timer = setTimeout(() => {
+      script.remove();
+      reject(new Error("مهلت ۱۲۰ ثانیه‌ای دریافت یا آماده‌سازی فایل کتابخانه تمام شد."));
+    }, timeoutMs);
+    script.src = "./vendor/paddleocr.bundle.js?v=local-20261218b";
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("مرورگر نتوانست فایل vendor/paddleocr.bundle.js را از GitHub Pages دریافت کند."));
+    };
+    document.head.appendChild(script);
+  });
+}
 try {
+  await loadLocalBundle();
   PaddleOCR = window.PaddleOCRBundle && window.PaddleOCRBundle.PaddleOCR;
   if (typeof PaddleOCR !== "function") {
-    throw new Error("تابع PaddleOCR در فایل محلی پیدا نشد؛ احتمالاً فایل بسته‌بندی‌شده ناقص است.");
+    throw new Error("فایل دریافت شد، اما تابع PaddleOCR در آن پیدا نشد؛ احتمالاً بسته‌بندی کتابخانه مشکل دارد.");
   }
   setStatus("کتابخانه PaddleOCR از فایل محلی با موفقیت بارگذاری شد.");
 } catch (error) {
   const detail = error && error.message ? error.message : String(error);
   setStatus("خطا در بارگذاری کتابخانه محلی PaddleOCR:\n" + detail);
-  throw error;
 }
 
 function writeString(view, offset, length, value) {
@@ -228,7 +246,9 @@ runBtn.addEventListener("click", async () => {
     runBtn.disabled = !selectedFile;
   }
 });
-setStatus("صفحه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
+if (typeof PaddleOCR === "function") {
+  setStatus("کتابخانه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
+}
 </script>
 </body>
 </html>
