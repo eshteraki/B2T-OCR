@@ -222,13 +222,27 @@
 
         for (let candidateIndex = 0; candidateIndex < candidates.length; candidateIndex++) {
           const candidate = candidates[candidateIndex];
-          setStatus('در حال بازخوانی ناحیه احتمالی ' + (candidateIndex + 1) + ' از ' + candidates.length + ' در تصویر ' + (i + 1) + '…');
+          setStatus('در حال آزمایش دو مجموعه رقم برای ناحیه احتمالی ' + (candidateIndex + 1) + ' از ' + candidates.length + ' در تصویر ' + (i + 1) + '…');
           const candidateCrop = makeCandidateCrop(imageCanvas, candidate);
-          const numericResult = await worker.recognize(candidateCrop);
-          const priceCheck = (numericResult.data.text || '').trim();
+
+          await worker.setParameters({
+            tessedit_char_whitelist: '۰۱۲۳۴۵۶۷۸۹٬،,٫.',
+            tessedit_pageseg_mode: '11'
+          });
+          const persianResult = await worker.recognize(candidateCrop);
+          const persianDigits = (persianResult.data.text || '').trim();
+
+          await worker.setParameters({
+            tessedit_char_whitelist: '0123456789۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩٬،,٫.',
+            tessedit_pageseg_mode: '11'
+          });
+          const mixedResult = await worker.recognize(candidateCrop);
+          const mixedDigits = (mixedResult.data.text || '').trim();
+
           priceReadings.push(
             '[ناحیه احتمالی ' + (candidateIndex + 1) + ' | متن اطراف: ' + candidate.text +
-            ' | بازخوانی عددی: ' + (priceCheck || 'عدد واضحی تشخیص داده نشد') + ']'
+            ' | فقط ارقام فارسی: ' + (persianDigits || 'عدد واضحی تشخیص داده نشد') +
+            ' | ارقام فارسی، عربی و لاتین: ' + (mixedDigits || 'عدد واضحی تشخیص داده نشد') + ']'
           );
         }
 
