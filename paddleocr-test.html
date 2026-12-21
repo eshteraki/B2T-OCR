@@ -306,11 +306,13 @@ async function initializeOcr() {
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
   const raw = String(text || "");
-  // Numeric-only OCR items can be emitted in visual RTL order. Reverse the
-  // whole sequence for these items, preserving the individual digit glyphs.
+  // Keep numeric-only OCR output in the exact order returned by the model.
+  // The price second-pass test showed that rawText "٥٥،٠٠٠،٠٠٠" was correct;
+  // reversing it here changed it into the incorrect "٠٠٠،٠٠٠،٥٥".
+  // Preserve the model's digit order and normalize only elsewhere if needed.
   const numericOnly = /^[\s0-9\u0660-\u0669\u06F0-\u06F9.,،٫٬:+()\-\/]+$/u;
   if (numericOnly.test(raw) && /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(raw)) {
-    return Array.from(raw).reverse().join("");
+    return raw;
   }
 
   const parts = [];
