@@ -83,3 +83,42 @@ Normalization may unify Persian/Arabic character variants and digit scripts for 
 ## Acceptance gate
 
 No numeric quality threshold is pre-approved in this document. Establish thresholds after inspecting the labeled corpus and the user's tolerance for missed fields versus incorrect extracted values. In particular, agree on the acceptable false-price rate before allowing any price to be presented as confirmed.
+
+
+## Labeled corpus — first nine real listing screenshots (2026-12-23)
+
+The user supplied nine human-labeled reference prices and the corresponding OCR/debug reports. The reports support a first failure analysis, but the original image pixels are not embedded in this document; geometric conclusions remain provisional until the image files are directly inspected.
+
+| Sample | Listing | Ground-truth price (toman) | Normal price-pass result | Assessment |
+|---|---|---:|---|---|
+| 1 | MacBook | 1,000,000,000 | 1,005,005,000; 1,505,505,500 | Two valid but conflicting candidates; neither exact |
+| 2 | White Vans shoes | 2,800,000 | 2,805,000; 2,805,500 | Two valid but conflicting candidates; neither exact |
+| 3 | Electric scooter | 89,700,000 | No structurally valid candidate | Withheld correctly; split diagnostic was not a validated price |
+| 4 | Wedding dress | 15,000,000 | 15,005,000 | One plausible candidate, +5,000; agreement across two transforms is correlated, not independent |
+| 5 | Honda Click 1403 | 840,000,000 | 840,005,505; 820,000,000 | Conflicting candidates; one is close but neither is exact |
+| 6 | Moulinex air fryer | 2,500,000 | 2,500,000 | Exact candidate from only one preprocessing variant; correctly withheld |
+| 7 | Shahneshin Armineh | 6,900,000 | 6,905,005; 4,900,000 | Conflicting candidates; one is close, the other is materially wrong |
+| 8 | Accessories | 500,000 | No valid candidate; adaptive pass emitted zero | Zero is structurally plausible under the current parser but is not a valid listing price |
+| 9 | Golden Hermes Diesel shoes | 14,000,000 | No structurally valid candidate; OCR mostly read «مقطوع» plus a stray digit | Experiment 21 right crop read 12,000,000 alongside «تومان»; this is 2,000,000 below ground truth and remains diagnostic-only |
+
+### Aggregate observations
+
+- All 9 images completed OCR successfully; this is processing success, not field accuracy.
+- At least one structurally valid numeric candidate appeared in 6/9 samples (66.7%). Three samples (3, 8, 9) produced no valid price candidate in the normal second pass.
+- No sample produced an independently validated price. Sample 6 did contain an exact candidate, but it appeared in only one preprocessing variant; the system correctly withheld confirmation.
+- The six samples with structurally valid candidates still include conflicting or inaccurate values. Structural validity and OCR confidence are not correctness measures.
+- Sample 9 is a clear failure of current price-region extraction: the normal pass selected a mixed text/number box (قامو١), while the split diagnostic returned 12,000,000 despite the human label 14,000,000. The diagnostic does not rescue the normal pass and must not be used as a fallback price.
+- The 9-image set supports the existing conservative policy: do not auto-confirm prices. It is not broad enough to establish a production-quality accuracy threshold.
+
+### Failure analysis and next experiments
+
+1. **Price-region localization is the first bottleneck to investigate.** The current selector chooses a single best-overlapping OCR box to the left of the «قیمت» label. A single box can contain a currency word, «مقطوع», stray glyphs, or only part of the numeric amount. The assumption that one box is the price value is not supported by these nine examples.
+2. **Preserve all aligned candidate boxes rather than selecting one prematurely.** Add a diagnostic full-row crop on the value side of the price label, alongside the existing narrow crop. Record original bounds and every OCR box/candidate from each crop. Do not feed this diagnostic into price selection until evaluated across all nine images.
+3. **Separate semantic price states from numeric parsing.** Detect and report labels such as «مقطوع», «توافقی», «رایگان», and «تماس بگیرید» separately from numeric tokens. A stray one-digit token or a zero-only token must never be treated as a price.
+4. **Do not tune the split point from sample 9 alone.** The 12,000,000 result is wrong; changing the split percentage to make it approach 14,000,000 would overfit one screenshot.
+5. **Re-run all nine samples after any change**, comparing candidate recall, exact-price matches, false numeric candidates, and manual-review rate. Preserve all candidate outputs and the conservative manual-review state.
+6. **Obtain original image pixels for geometric diagnosis.** The text/JSON reports provide OCR coordinates and output but cannot show whether the crop contains clipped digits, overlapping UI text, or compression artifacts.
+
+### Current decision
+
+Keep PaddleOCR on the feature branch and keep the public Tesseract page unchanged. Do not merge or deploy. The next code experiment should be diagnostic-only: broaden price-row observation and improve semantic classification, without allowing the new diagnostic to choose or confirm a price.
