@@ -64,6 +64,59 @@ const DICT_URL = MODEL_BASE + "ppocrv5_arabic_dict.txt";
 const DET_MODEL_NAME = "PP-OCRv5_mobile_det";
 const REC_MODEL_NAME = "arabic_PP-OCRv5_mobile_rec";
 
+// Public, write-only usage endpoint. No secret is placed in browser code.
+const USAGE_API_URL = "https://b2t-ocr-quota-worker.persia-m-e.workers.dev/api/usage";
+let activeUsageRequestId = null;
+let activeUsageImageCount = 0;
+let usageTerminalEventSent = false;
+
+function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null) {
+  return {
+    event_id: crypto.randomUUID(),
+    request_id: requestId,
+    event_type: eventType,
+    status: eventType,
+    image_count: imageCount,
+    estimated_input_tokens: 0,
+    reserved_output_tokens: 0,
+    actual_input_tokens: null,
+    actual_output_tokens: null,
+    error_code: errorCode,
+    details
+  };
+}
+
+async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null) {
+  try {
+    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode);
+    const response = await fetch(USAGE_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: eventType === "unknown"
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return true;
+  } catch (error) {
+    console.warn("B2T-OCR usage event was not recorded:", error);
+    return false;
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  if (!activeUsageRequestId || usageTerminalEventSent || !navigator.sendBeacon) return;
+  const payload = makeUsagePayload(
+    activeUsageRequestId,
+    "unknown",
+    activeUsageImageCount,
+    { reason: "pagehide_before_terminal_event", engine: "PaddleOCR-browser" }
+  );
+  navigator.sendBeacon(
+    USAGE_API_URL,
+    new Blob([JSON.stringify(payload)], { type: "text/plain;charset=UTF-8" })
+  );
+});
+
 const statusEl = document.getElementById("status");
 const outputEl = document.getElementById("output");
 const debugEl = document.getElementById("debug");
@@ -962,6 +1015,14 @@ runBtn.addEventListener("click", async () => {
   const files = selectedFiles.slice();
   if (!files.length) return;
   runBtn.disabled = true;
+  const usageRequestId = crypto.randomUUID();
+  activeUsageRequestId = usageRequestId;
+  activeUsageImageCount = files.length;
+  usageTerminalEventSent = false;
+  await sendUsageEvent(usageRequestId, "reserved", files.length, {
+    phase: "user_started",
+    engine: "PaddleOCR-browser"
+  });
   const outputReports = [];
   const debugReports = [];
   const priceReports = [];
@@ -978,6 +1039,10 @@ runBtn.addEventListener("click", async () => {
 
   try {
     const engine = await initializeOcr();
+    await sendUsageEvent(usageRequestId, "sent", files.length, {
+      phase: "local_ocr_started",
+      engine: "PaddleOCR-browser"
+    });
 
     for (let index = 0; index < files.length; index++) {
       const file = files[index];
@@ -1043,6 +1108,21 @@ runBtn.addEventListener("click", async () => {
       outputEl.textContent = outputReports.join("\n\n");
     }
 
+    usageTerminalEventSent = true;
+    activeUsageRequestId = null;
+    await sendUsageEvent(
+      usageRequestId,
+      succeeded > 0 ? "completed" : "failed",
+      files.length,
+      {
+        engine: "PaddleOCR-browser",
+        succeeded,
+        failed,
+        partial: succeeded > 0 && failed > 0
+      },
+      succeeded > 0 ? null : "all_images_failed"
+    );
+
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
     priceSplitDebugEl.textContent = JSON.stringify(priceSplitReports, null, 2);
@@ -1051,6 +1131,12 @@ runBtn.addEventListener("click", async () => {
       "\nموفق: " + succeeded + "\nناموفق: " + failed +
       "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
   } catch (error) {
+    usageTerminalEventSent = true;
+    activeUsageRequestId = null;
+    await sendUsageEvent(usageRequestId, "failed", files.length, {
+      phase: "ocr_initialization_or_batch_failure",
+      engine: "PaddleOCR-browser"
+    }, "ocr_initialization_failed");
     const message = error && error.message ? error.message : String(error);
     setStatus("آماده‌سازی موتور OCR ناموفق بود:\n" + message);
     outputEl.textContent = "OCR اجرا نشد.";
