@@ -2,7 +2,7 @@ name: Validate B2T-OCR integration
 
 on:
   push:
-    branches: [main, 'security/**']
+    branches: [main, 'security/**', 'feature/paddleocr-main-migration']
     paths:
       - "integration-test.html"
       - "integration-telemetry-test.html"
