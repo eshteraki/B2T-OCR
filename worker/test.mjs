@@ -271,6 +271,7 @@ const invalidNumbers = await worker.fetch(request("/api/usage", {
 assert.equal(invalidNumbers.status, 400);
 assert.equal((await invalidNumbers.json()).error, "invalid_usage_values");
 
+nextChanges = 1;
 const releasedEvent = await worker.fetch(request("/api/usage", {
   ...event,
   event_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
