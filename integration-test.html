@@ -87,19 +87,24 @@ function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorC
 }
 
 async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
     const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode);
     const response = await fetch(USAGE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-      keepalive: eventType === "unknown"
+      keepalive: ["unknown", "completed", "failed", "released"].includes(eventType),
+      signal: controller.signal
     });
     if (!response.ok) throw new Error("HTTP " + response.status);
     return true;
   } catch (error) {
     console.warn("B2T-OCR usage event was not recorded:", error);
     return false;
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 
@@ -176,8 +181,8 @@ async function copyAllReport(button) {
   const report = sections.map(([title, id]) => {
     const element = document.getElementById(id);
     const content = element ? (element.innerText || element.textContent || "").trim() : "بخش در دسترس نیست.";
-    return "========== " + title + " ==========\\n" + content;
-  }).join("\\n\\n");
+    return "========== " + title + " ==========\n" + content;
+  }).join("\n\n");
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(report);
@@ -1019,7 +1024,7 @@ runBtn.addEventListener("click", async () => {
   activeUsageRequestId = usageRequestId;
   activeUsageImageCount = files.length;
   usageTerminalEventSent = false;
-  await sendUsageEvent(usageRequestId, "reserved", files.length, {
+  void sendUsageEvent(usageRequestId, "reserved", files.length, {
     phase: "user_started",
     engine: "PaddleOCR-browser"
   });
@@ -1039,7 +1044,7 @@ runBtn.addEventListener("click", async () => {
 
   try {
     const engine = await initializeOcr();
-    await sendUsageEvent(usageRequestId, "sent", files.length, {
+    void sendUsageEvent(usageRequestId, "sent", files.length, {
       phase: "local_ocr_started",
       engine: "PaddleOCR-browser"
     });
