@@ -310,11 +310,9 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
-  // The Arabic recognizer returns Arabic-script text in reverse reading order.
-  // Reverse Persian/Arabic text runs, but keep Latin words and numeric tokens
-  // in their original order so mixed values such as "Core i5" and "١٢٨" survive.
-  const arabicLetters = "[\\\\u0621-\\\\u064A\\\\u066E-\\\\u06D3\\\\u06FA-\\\\u06FC\\\\u0750-\\\\u077F\\\\u08A0-\\\\u08FF\\\\uFB50-\\\\uFDFF\\\\uFE70-\\\\uFEFF]";
-  const arabicPhrase = new RegExp(arabicLetters + "+(?:\\\\s+" + arabicLetters + "+)*", "g");
+  // Reverse Persian/Arabic phrases while preserving spaces at Latin and numeric boundaries.
+  // This keeps mixed values such as "Core i5" and "١٢٨" in their original order.
+  const arabicPhrase = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:\s+[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
   return String(text || "").replace(arabicPhrase, phrase =>
     Array.from(phrase).reverse().join("")
   ).replace(/[يى]/g, "ی").replace(/ك/g, "ک");
