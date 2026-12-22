@@ -224,6 +224,24 @@ describe("QuotaGate Durable Object integration", () => {
     expect(await response.json()).toEqual({ error: "not_found" });
   });
 
+  it("scheduled retry flushes retained events to D1", async () => {
+    const request_id = id("scheduled-d1-sync");
+    expect((await post("/reserve", {
+      request_id, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+
+    const { env } = await import("cloudflare:workers");
+    const pending = [];
+    await worker.scheduled({}, env, { waitUntil: (promise) => pending.push(promise) });
+    await Promise.all(pending);
+
+    const saved = await env.USAGE_DB.prepare(
+      "SELECT event_type FROM usage_events WHERE request_id = ?",
+    ).bind(request_id).all();
+    expect(saved.results.map((event) => event.event_type)).toEqual(["reserved"]);
+    expect((await post("/outbox", {})).body.events).toEqual([]);
+  });
+
   it("persists state transitions in the transactional outbox and acknowledges them idempotently", async () => {
     const request_id = id("outbox");
     expect((await post("/reserve", {
