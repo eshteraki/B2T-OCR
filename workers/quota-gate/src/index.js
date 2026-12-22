@@ -155,7 +155,7 @@ export class QuotaGate {
         this.bumpWindow("day", dayStart, {
           requestCount: 1,
           imageCount: 0,
-          inputTokens: estimatedInput,
+          inputTokens: 0,
           outputTokens: 0,
           reservedInput: estimatedInput,
           reservedOutput,
