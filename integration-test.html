@@ -78,6 +78,7 @@ let activeUsageRequestId = null;
 let activeUsageImageCount = 0;
 let activeUsageSessionToken = null;
 let usageTerminalEventSent = false;
+let usageEventQueue = Promise.resolve();
 let turnstileScriptPromise = null;
 
 function loadTurnstileScript() {
@@ -1122,6 +1123,7 @@ runBtn.addEventListener("click", async () => {
   activeUsageImageCount = files.length;
   activeUsageSessionToken = null;
   usageTerminalEventSent = false;
+  usageEventQueue = Promise.resolve();
   const usageSessionPromise = createUsageSession(usageRequestId).catch(error => {
     console.warn("B2T-OCR telemetry security session unavailable; OCR will continue without telemetry:", error);
     return null;
@@ -1144,13 +1146,15 @@ runBtn.addEventListener("click", async () => {
     const engine = await initializeOcr();
     activeUsageSessionToken = await usageSessionPromise;
     if (activeUsageSessionToken) {
-      void sendUsageEvent(usageRequestId, "reserved", files.length, {
-        phase: "user_started",
-        engine: "PaddleOCR-browser"
-      }).then(() => sendUsageEvent(usageRequestId, "sent", files.length, {
-        phase: "local_ocr_started",
-        engine: "PaddleOCR-browser"
-      }));
+      usageEventQueue = usageEventQueue
+        .then(() => sendUsageEvent(usageRequestId, "reserved", files.length, {
+          phase: "user_started",
+          engine: "PaddleOCR-browser"
+        }))
+        .then(() => sendUsageEvent(usageRequestId, "sent", files.length, {
+          phase: "local_ocr_started",
+          engine: "PaddleOCR-browser"
+        }));
     }
 
     for (let index = 0; index < files.length; index++) {
@@ -1217,6 +1221,7 @@ runBtn.addEventListener("click", async () => {
       outputEl.textContent = outputReports.join("\n\n");
     }
 
+    await usageEventQueue;
     usageTerminalEventSent = true;
     await sendUsageEvent(
       usageRequestId,
@@ -1241,8 +1246,9 @@ runBtn.addEventListener("click", async () => {
       "\nموفق: " + succeeded + "\nناموفق: " + failed +
       "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
   } catch (error) {
-    usageTerminalEventSent = true;
     activeUsageSessionToken = await usageSessionPromise;
+    await usageEventQueue;
+    usageTerminalEventSent = true;
     await sendUsageEvent(usageRequestId, "failed", files.length, {
       phase: "ocr_initialization_or_batch_failure",
       engine: "PaddleOCR-browser"
