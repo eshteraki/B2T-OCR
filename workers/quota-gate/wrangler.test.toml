@@ -16,3 +16,6 @@ binding = "USAGE_DB"
 database_name = "b2t-ocr-usage-test"
 database_id = "00000000-0000-0000-0000-000000000001"
 migrations_dir = "./migrations"
+
+[triggers]
+crons = ["* * * * *"]
