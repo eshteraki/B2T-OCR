@@ -7,14 +7,15 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - SQLite-backed counters and reservations inside one Durable Object.
 - Atomic reservation using `ctx.storage.transactionSync()`.
 - Global singleton name: `b2t-ocr-global-quota`.
-- Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`.
+- Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`, `/outbox`, `/ack-outbox`; the Worker also exposes `/sync-d1`.
 - Tehran-day accounting (UTC+03:30).
-- A D1 audit-event schema migration is prepared in `migrations/0001_usage_events.sql`; it is not applied or bound yet.
+- Transactional event outbox inside Durable Object SQLite; events are retained until acknowledged.
+- Idempotent `POST /sync-d1` endpoint and D1 audit-event schema migration in `migrations/0001_usage_events.sql`; D1 binding is not configured yet.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 event persistence/reconciliation and end-to-end Groq/OCR integration remain incomplete. Do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 binding and live synchronization have not been configured or tested against the existing database; end-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
