@@ -10,3 +10,6 @@ class_name = "QuotaGate"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["QuotaGate"]
+
+[triggers]
+crons = ["* * * * *"]
