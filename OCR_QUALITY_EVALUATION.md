@@ -77,6 +77,7 @@ Normalization may unify Persian/Arabic character variants and digit scripts for 
 - Experiment 21 now treats its left/right split strictly as a geometric diagnostic. Text, currency labels, and digit groups may cross either crop boundary; these results do not feed price decisions.
 - The current price consensus groups outputs from multiple transformations of the same PaddleOCR model. Matching candidates are now labeled as correlated preprocessing corroboration, not independent confirmation, and remain subject to manual review. The UI only displays a confirmed price if a future, genuinely independent validation path explicitly returns `independent_validation_passed`.
 - The earlier `terminal_event_delivery_failed` event should be monitored; a later run completed successfully with all three lifecycle events.
+- Price-region diagnostics now record every OCR box on the same row with its bounds, vertical-overlap ratio, and side relative to the label. The current selector still chooses the best-overlapping box to the left of the label; this remains a layout assumption to validate against the labeled image corpus, not a universal RTL rule.
 - The public `index.html` has not yet been migrated and must remain unchanged during quality work.
 
 ## Acceptance gate
