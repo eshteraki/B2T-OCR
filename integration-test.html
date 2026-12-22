@@ -18,6 +18,11 @@
     <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
     <button id="runBtn" disabled>شروع استخراج متن تصاویر</button>
   </div>
+  <div class="panel">
+    <p><b>تأیید امنیتی برای ثبت آمار</b></p>
+    <p class="muted">این بررسی فقط برای جلوگیری از ارسال خودکار رویدادهای جعلی است و هیچ محدودیتی برای تعداد تصاویر یا دفعات استفاده از OCR ایجاد نمی‌کند.</p>
+    <div id="turnstileContainer" aria-live="polite">در صورت فعال‌بودن تأیید امنیتی، اینجا نمایش داده می‌شود.</div>
+  </div>
   <div class="panel" style="text-align:center">
     <button id="copyAllReportBtn" class="copy-btn" type="button">کپی کامل گزارش</button>
     <p class="muted">با یک کلیک، وضعیت اجرا، متن استخراج‌شده و تمام جزئیات فنی پنج بخش در یک گزارش کپی می‌شود.</p>
@@ -64,16 +69,109 @@ const DICT_URL = MODEL_BASE + "ppocrv5_arabic_dict.txt";
 const DET_MODEL_NAME = "PP-OCRv5_mobile_det";
 const REC_MODEL_NAME = "arabic_PP-OCRv5_mobile_rec";
 
-// Public, write-only usage endpoint. No secret is placed in browser code.
+// Public sitekey only. Replace after creating the Turnstile widget for eshteraki.github.io.
+const TURNSTILE_SITE_KEY = "0x4AAAAAAG8tYreQze5k0NHt";
+const TURNSTILE_ACTION = "b2t_ocr_usage";
 const USAGE_API_URL = "https://b2t-ocr-quota-worker.persia-m-e.workers.dev/api/usage";
+const USAGE_SESSION_URL = "https://b2t-ocr-quota-worker.persia-m-e.workers.dev/api/session";
 let activeUsageRequestId = null;
 let activeUsageImageCount = 0;
+let activeUsageSessionToken = null;
 let usageTerminalEventSent = false;
+let activeUsageTerminalEventId = null;
+let usageEventQueue = Promise.resolve();
+let turnstileScriptPromise = null;
 
-function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null) {
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timeout = window.setTimeout(() => reject(new Error("بارگذاری سرویس تأیید امنیتی بیش از حد طول کشید.")), 15000);
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      if (window.turnstile) resolve();
+      else reject(new Error("کتابخانه Turnstile در دسترس قرار نگرفت."));
+    };
+    script.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error("ارتباط با سرویس تأیید امنیتی برقرار نشد."));
+    };
+    document.head.appendChild(script);
+  }).catch(error => {
+    turnstileScriptPromise = null;
+    throw error;
+  });
+  return turnstileScriptPromise;
+}
+
+async function getFreshTurnstileToken() {
+  if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.startsWith("REPLACE_")) {
+    throw new Error("کلید عمومی Turnstile هنوز در صفحه آزمایشی تنظیم نشده است.");
+  }
+  await loadTurnstileScript();
+  const container = document.getElementById("turnstileContainer");
+  if (!container) throw new Error("محل نمایش تأیید امنیتی پیدا نشد.");
+  container.textContent = "در انتظار تأیید امنیتی…";
+  return new Promise((resolve, reject) => {
+    let widgetId = null;
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      callback(value);
+      if (widgetId !== null && window.turnstile) {
+        window.setTimeout(() => {
+          try { window.turnstile.remove(widgetId); } catch (_) {}
+          container.textContent = "تأیید امنیتی این نوبت انجام شد.";
+        }, 0);
+      }
+    };
+    const timeout = window.setTimeout(() => {
+      finish(reject, new Error("تأیید امنیتی در زمان مجاز تکمیل نشد."));
+    }, 120000);
+    try {
+      container.textContent = "";
+      widgetId = window.turnstile.render(container, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: TURNSTILE_ACTION,
+        execution: "execute",
+        appearance: "interaction-only",
+        callback: token => finish(resolve, token),
+        "error-callback": () => finish(reject, new Error("تأیید امنیتی ناموفق بود؛ دوباره تلاش کن.")),
+        "expired-callback": () => finish(reject, new Error("اعتبار تأیید امنیتی منقضی شد؛ دوباره تلاش کن."))
+      });
+      window.turnstile.execute(widgetId);
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
+async function createUsageSession(requestId) {
+  const turnstileToken = await getFreshTurnstileToken();
+  const response = await fetch(USAGE_SESSION_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: requestId, turnstile_token: turnstileToken })
+  });
+  if (!response.ok) throw new Error("تأیید امنیتی سمت سرور پذیرفته نشد (HTTP " + response.status + ").");
+  const result = await response.json();
+  if (!result.success || typeof result.session_token !== "string") {
+    throw new Error("سرور نشست امن ثبت آمار را صادر نکرد.");
+  }
+  return result.session_token;
+}
+
+function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
   return {
-    event_id: crypto.randomUUID(),
+    event_id: eventId || crypto.randomUUID(),
     request_id: requestId,
+    session_token: activeUsageSessionToken,
     event_type: eventType,
     status: eventType,
     image_count: imageCount,
@@ -86,11 +184,12 @@ function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorC
   };
 }
 
-async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null) {
+async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
+  if (!activeUsageSessionToken) return false;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
-    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode);
+    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode, eventId);
     const response = await fetch(USAGE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -108,18 +207,29 @@ async function sendUsageEvent(requestId, eventType, imageCount, details = {}, er
   }
 }
 
-window.addEventListener("pagehide", () => {
-  if (!activeUsageRequestId || usageTerminalEventSent || !navigator.sendBeacon) return;
+function sendUnknownUsageBeacon(requestId, reason, eventId = activeUsageTerminalEventId) {
+  if (!requestId || !activeUsageSessionToken || !navigator.sendBeacon) return false;
   const payload = makeUsagePayload(
-    activeUsageRequestId,
+    requestId,
     "unknown",
     activeUsageImageCount,
-    { reason: "pagehide_before_terminal_event", engine: "PaddleOCR-browser" }
+    { reason, engine: "PaddleOCR-browser" },
+    null,
+    eventId
   );
-  navigator.sendBeacon(
+  return navigator.sendBeacon(
     USAGE_API_URL,
     new Blob([JSON.stringify(payload)], { type: "text/plain;charset=UTF-8" })
   );
+}
+
+window.addEventListener("pagehide", () => {
+  if (!activeUsageRequestId || !activeUsageSessionToken || usageTerminalEventSent) return;
+  // A terminal fetch that has not been confirmed is not proof of delivery.
+  // Prefer an at-least-once UNKNOWN beacon over silently losing the batch outcome.
+  if (sendUnknownUsageBeacon(activeUsageRequestId, "pagehide_before_terminal_confirmation")) {
+    usageTerminalEventSent = true;
+  }
 });
 
 const statusEl = document.getElementById("status");
@@ -1023,10 +1133,13 @@ runBtn.addEventListener("click", async () => {
   const usageRequestId = crypto.randomUUID();
   activeUsageRequestId = usageRequestId;
   activeUsageImageCount = files.length;
+  activeUsageSessionToken = null;
   usageTerminalEventSent = false;
-  void sendUsageEvent(usageRequestId, "reserved", files.length, {
-    phase: "user_started",
-    engine: "PaddleOCR-browser"
+  activeUsageTerminalEventId = crypto.randomUUID();
+  usageEventQueue = Promise.resolve();
+  const usageSessionPromise = createUsageSession(usageRequestId).catch(error => {
+    console.warn("B2T-OCR telemetry security session unavailable; OCR will continue without telemetry:", error);
+    return null;
   });
   const outputReports = [];
   const debugReports = [];
@@ -1044,10 +1157,18 @@ runBtn.addEventListener("click", async () => {
 
   try {
     const engine = await initializeOcr();
-    void sendUsageEvent(usageRequestId, "sent", files.length, {
-      phase: "local_ocr_started",
-      engine: "PaddleOCR-browser"
-    });
+    activeUsageSessionToken = await usageSessionPromise;
+    if (activeUsageSessionToken) {
+      usageEventQueue = usageEventQueue
+        .then(() => sendUsageEvent(usageRequestId, "reserved", files.length, {
+          phase: "user_started",
+          engine: "PaddleOCR-browser"
+        }))
+        .then(() => sendUsageEvent(usageRequestId, "sent", files.length, {
+          phase: "local_ocr_started",
+          engine: "PaddleOCR-browser"
+        }));
+    }
 
     for (let index = 0; index < files.length; index++) {
       const file = files[index];
@@ -1113,9 +1234,8 @@ runBtn.addEventListener("click", async () => {
       outputEl.textContent = outputReports.join("\n\n");
     }
 
-    usageTerminalEventSent = true;
-    activeUsageRequestId = null;
-    await sendUsageEvent(
+    await usageEventQueue;
+    const terminalRecorded = await sendUsageEvent(
       usageRequestId,
       succeeded > 0 ? "completed" : "failed",
       files.length,
@@ -1125,8 +1245,24 @@ runBtn.addEventListener("click", async () => {
         failed,
         partial: succeeded > 0 && failed > 0
       },
-      succeeded > 0 ? null : "all_images_failed"
+      succeeded > 0 ? null : "all_images_failed",
+      activeUsageTerminalEventId
     );
+
+    if (terminalRecorded) {
+      usageTerminalEventSent = true;
+    } else if (sendUnknownUsageBeacon(
+      usageRequestId,
+      "terminal_event_delivery_failed",
+      activeUsageTerminalEventId
+    )) {
+      // sendBeacon=true means the browser accepted the fallback for delivery.
+      usageTerminalEventSent = true;
+    }
+    if (usageTerminalEventSent) {
+      activeUsageRequestId = null;
+      activeUsageSessionToken = null;
+    }
 
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
@@ -1136,15 +1272,45 @@ runBtn.addEventListener("click", async () => {
       "\nموفق: " + succeeded + "\nناموفق: " + failed +
       "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
   } catch (error) {
-    usageTerminalEventSent = true;
-    activeUsageRequestId = null;
-    await sendUsageEvent(usageRequestId, "failed", files.length, {
-      phase: "ocr_initialization_or_batch_failure",
-      engine: "PaddleOCR-browser"
-    }, "ocr_initialization_failed");
     const message = error && error.message ? error.message : String(error);
+
+    // OCR failures must be shown immediately; telemetry is best-effort only.
     setStatus("آماده‌سازی موتور OCR ناموفق بود:\n" + message);
     outputEl.textContent = "OCR اجرا نشد.";
+
+    if (activeUsageSessionToken && !usageTerminalEventSent) {
+      usageEventQueue = usageEventQueue
+        .then(async () => {
+          const failedRecorded = await sendUsageEvent(usageRequestId, "failed", files.length, {
+            phase: "ocr_initialization_or_batch_failure",
+            engine: "PaddleOCR-browser"
+          }, "ocr_initialization_failed", activeUsageTerminalEventId);
+          if (failedRecorded) {
+            usageTerminalEventSent = true;
+          } else if (sendUnknownUsageBeacon(
+            usageRequestId,
+            "failed_event_delivery_failed",
+            activeUsageTerminalEventId
+          )) {
+            usageTerminalEventSent = true;
+          }
+          if (usageTerminalEventSent && activeUsageRequestId === usageRequestId) {
+            activeUsageRequestId = null;
+            activeUsageSessionToken = null;
+          }
+          return failedRecorded;
+        })
+        .catch(error => {
+          console.warn("B2T-OCR failure telemetry could not be queued:", error);
+          return false;
+        });
+    } else {
+      // No verified session exists yet, so skip telemetry without waiting for Turnstile.
+      if (activeUsageRequestId === usageRequestId) {
+        activeUsageRequestId = null;
+        activeUsageSessionToken = null;
+      }
+    }
   } finally {
     runBtn.disabled = selectedFiles.length === 0;
   }
