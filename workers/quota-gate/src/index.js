@@ -280,20 +280,27 @@ export class QuotaGate {
     const id = body.request_id;
     const now = Math.floor(Date.now() / 1000);
     if (!validRequestId(id)) return json({ error: "invalid_request_id" }, 400);
-    const changed = rows(this.sql.exec(`
-      UPDATE usage_reservations
-      SET status = 'sent', updated_at = ?
-      WHERE request_id = ? AND status = 'reserved' AND expires_at > ?
-      RETURNING request_id
-    `, now, id, now));
-    if (changed.length) {
-      const reservation = rows(this.sql.exec(
-        "SELECT * FROM usage_reservations WHERE request_id = ?", id,
-      ))[0];
-      this.recordEvent("sent", reservation, now);
-      return json({ updated: true, status: "sent" });
-    }
-    return json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
+
+    let updated = false;
+    this.ctx.storage.transactionSync(() => {
+      const changed = rows(this.sql.exec(`
+        UPDATE usage_reservations
+        SET status = 'sent', updated_at = ?
+        WHERE request_id = ? AND status = 'reserved' AND expires_at > ?
+        RETURNING request_id
+      `, now, id, now));
+      if (changed.length) {
+        const reservation = rows(this.sql.exec(
+          "SELECT * FROM usage_reservations WHERE request_id = ?", id,
+        ))[0];
+        this.recordEvent("sent", reservation, now);
+        updated = true;
+      }
+    });
+
+    return updated
+      ? json({ updated: true, status: "sent" })
+      : json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
   }
 
   complete(body) {
