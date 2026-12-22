@@ -614,6 +614,7 @@ export default {
     const id = env.QUOTA_GATE.idFromName("b2t-ocr-global-quota");
     const stub = env.QUOTA_GATE.get(id);
     if (new URL(request.url).pathname === "/sync-d1") {
+      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
       if (!env.USAGE_DB) return json({ error: "d1_not_configured" }, 503);
       try {
         return json(await syncOutbox(stub, env.USAGE_DB));
