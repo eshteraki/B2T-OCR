@@ -10,12 +10,12 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`, `/outbox`, `/ack-outbox`; the Worker also exposes `/sync-d1`.
 - Tehran-day accounting (UTC+03:30).
 - Transactional event outbox inside Durable Object SQLite; events are retained until acknowledged.
-- Idempotent `POST /sync-d1` endpoint and D1 audit-event schema migration in `migrations/0001_usage_events.sql`; D1 binding is not configured yet.
+- Idempotent `POST /sync-d1` endpoint and D1 audit-event schema migration in `migrations/0001_usage_events.sql`; The integration-test configuration provisions a separate local D1 database; the production D1 binding is not configured yet.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 binding and live synchronization have not been configured or tested against the existing database; end-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 sync is tested against an isolated local database, but the production binding and existing database migration have not been configured; end-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
@@ -27,7 +27,7 @@ npm test
 
 GitHub Actions also runs these tests when quota-gate files change on this prototype branch.
 
-The test suite covers quota constants, token estimates, time-window boundaries, Durable Object SQLite transactions, concurrent reservations, unknown-reservation reconciliation, and the authentication boundary. Vitest uses a dummy test-only token supplied through `vitest.config.js`; it is not a production credential.
+The test suite covers quota constants, token estimates, time-window boundaries, Durable Object SQLite transactions, concurrent reservations, unknown-reservation reconciliation, and the authentication boundary. Vitest uses an isolated local D1 database defined in `wrangler.test.toml` and a dummy test-only token supplied through `vitest.config.js`; neither is a production credential.
 
 ## Authentication setup
 
