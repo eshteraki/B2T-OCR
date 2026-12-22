@@ -295,10 +295,35 @@ export class QuotaGate {
         ))[0];
         if (!reservation) throw new Error("sent_reservation_not_found");
 
+        const overLimits = [];
         for (const [type, start] of [
           ["minute", reservation.minute_window_start],
           ["day", reservation.day_window_start],
         ]) {
+          const counter = rows(this.sql.exec(
+            "SELECT * FROM usage_counters WHERE window_type = ? AND window_start = ?",
+            type, start,
+          ))[0];
+          if (!counter) throw new Error("usage_counter_not_found");
+
+          const nextInput = counter.input_tokens +
+            counter.reserved_input_tokens - reservation.estimated_input_tokens + actualInput;
+          const nextOutput = counter.output_tokens +
+            counter.reserved_output_tokens - reservation.reserved_output_tokens + actualOutput;
+          const checks = type === "minute"
+            ? [
+                ["itpm", nextInput, LIMITS.itpm],
+                ["otpm", nextOutput, LIMITS.otpm],
+                ["tpm", nextInput + nextOutput, LIMITS.tpm],
+              ]
+            : [["tpd", nextInput + nextOutput, LIMITS.tpd]];
+
+          for (const [name, value, limit] of checks) {
+            if (value > limit) overLimits.push(name);
+          }
+
+          // Always record actual provider usage, even if it exceeds a quota.
+          // Future reservations will then be blocked by the updated counters.
           this.sql.exec(`
             UPDATE usage_counters
             SET reserved_input_tokens = MAX(0, reserved_input_tokens - ?),
@@ -314,12 +339,20 @@ export class QuotaGate {
         this.sql.exec(`
           UPDATE usage_reservations
           SET actual_input_tokens = ?, actual_output_tokens = ?,
-              status = 'succeeded', updated_at = ?
+              status = 'succeeded', error_code = ?, updated_at = ?
           WHERE request_id = ? AND status IN ('sent','unknown')
-        `, actualInput, actualOutput, now, id);
+        `, actualInput, actualOutput,
+          overLimits.length ? 'quota_overrun:' || overLimits.join(',') : null,
+          now, id);
       });
-      return json({ completed: true, actual_input_tokens: actualInput,
-        actual_output_tokens: actualOutput });
+      const overrun = rows(this.sql.exec(
+        "SELECT error_code FROM usage_reservations WHERE request_id = ?",
+        id,
+      ))[0]?.error_code;
+      const exceeded = typeof overrun === "string" && overrun.startsWith("quota_overrun:");
+      return json({ completed: true, quota_overrun: exceeded,
+        exceeded_limits: exceeded ? overrun.slice("quota_overrun:".length).split(",") : [],
+        actual_input_tokens: actualInput, actual_output_tokens: actualOutput });
     } catch (error) {
       const message = error instanceof Error ? error.message : "completion_failed";
       return json({ completed: false,
