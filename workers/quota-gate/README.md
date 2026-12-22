@@ -7,13 +7,13 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - SQLite-backed counters and reservations inside one Durable Object.
 - Atomic reservation using `ctx.storage.transactionSync()`.
 - Global singleton name: `b2t-ocr-global-quota`.
-- Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/release`, `/release-expired`.
+- Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`.
 - Tehran-day accounting (UTC+03:30).
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: request validation, failure handling, and D1 reconciliation remain incomplete, so do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 persistence/reconciliation and end-to-end Groq/OCR integration remain incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
@@ -32,7 +32,7 @@ The test suite covers quota constants, token estimates, time-window boundaries, 
 For any future deployment, create a strong random secret of at least 32 characters and set it with Wrangler (never commit it or put it in `wrangler.toml`):
 
 ```sh
- npx wrangler secret put QUOTA_GATE_TOKEN
+npx wrangler secret put QUOTA_GATE_TOKEN
 ```
 
 The Worker returns `503 service_not_configured` if the secret is absent and `401 unauthorized` for missing or incorrect Bearer credentials.
