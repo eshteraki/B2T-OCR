@@ -41,6 +41,11 @@
     <pre id="priceDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی قیمت انجام نشده است.</pre>
   </div>
   <div class="panel">
+    <div class="section-head"><b>آزمایش ۲۱: جداسازی دو بخش قیمت</b><button class="copy-btn" type="button" data-copy-target="priceSplitDebug">کپی گزارش آزمایش ۲۱</button></div>
+    <p class="muted">این آزمایش فقط برای بررسی تشخیصی است: ناحیه قیمت به دو برش مستقل (ابتدای عدد و ادامه عدد) تقسیم می‌شود و هر برش جداگانه به OCR داده می‌شود. نتیجه آن در تأیید خودکار قیمت دخالت ندارد.</p>
+    <pre id="priceSplitDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">آزمایش ۲۱ هنوز اجرا نشده است.</pre>
+  </div>
+  <div class="panel">
     <div class="section-head"><b>بازخوانی اختصاصی حافظه داخلی</b><button class="copy-btn" type="button" data-copy-target="memoryDebug">کپی اطلاعات حافظه</button></div>
     <p class="muted">مقدار حافظه داخلی جداگانه از ناحیه مقابل برچسب آن بازخوانی می‌شود؛ اگر اطمینان کافی نباشد، مقدار قطعی اعلام نمی‌شود.</p>
     <pre id="memoryDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی حافظه داخلی انجام نشده است.</pre>
@@ -112,6 +117,7 @@ async function copyAllReport(button) {
     ["متن استخراج‌شده", "output"],
     ["جزئیات تشخیص (JSON)", "debug"],
     ["بازخوانی اختصاصی ناحیه قیمت", "priceDebug"],
+    ["آزمایش ۲۱: جداسازی دو بخش قیمت", "priceSplitDebug"],
     ["بازخوانی اختصاصی حافظه داخلی", "memoryDebug"]
   ];
   const report = sections.map(([title, id]) => {
@@ -792,6 +798,143 @@ async function runMemorySecondPass(engine, items) {
   return runFieldSecondPass(engine, items, /حافظه\s*داخلی/, memoryDebugEl, "حافظه داخلی");
 }
 
+const priceSplitDebugEl = document.getElementById("priceSplitDebug");
+
+async function runPriceSplitDiagnostic(engine, items) {
+  priceSplitDebugEl.textContent = "در حال آماده‌سازی دو برش مستقل قیمت…";
+  const labelItem = items.find(item => {
+    const text = normalizedPersianText(item.text);
+    const reversedText = Array.from(text).reverse().join("");
+    return /قیمت/.test(text) || /قیمت/.test(reversedText);
+  });
+  if (!labelItem) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "label_not_found",
+      message: "برچسب قیمت در OCR اصلی پیدا نشد؛ امکان تعیین ناحیه قیمت وجود ندارد."
+    }, null, 2);
+    return;
+  }
+  const labelBounds = getItemBounds(labelItem);
+  if (!labelBounds) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "invalid_label_bounds"
+    }, null, 2);
+    return;
+  }
+  const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
+  const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
+  const candidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
+    .filter(entry => entry.bounds && entry.item !== labelItem)
+    .map(entry => {
+      const overlap = Math.max(0,
+        Math.min(labelBounds.bottom, entry.bounds.bottom) -
+        Math.max(labelBounds.top, entry.bounds.top));
+      const minHeight = Math.max(1, Math.min(
+        labelBounds.bottom - labelBounds.top,
+        entry.bounds.bottom - entry.bounds.top
+      ));
+      return {
+        ...entry,
+        overlapRatio: overlap / minHeight,
+        centerX: (entry.bounds.left + entry.bounds.right) / 2
+      };
+    })
+    .filter(entry => entry.centerX < labelCenterX && entry.overlapRatio >= 0.35)
+    .sort((a, b) => b.overlapRatio - a.overlapRatio ||
+      ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
+  if (!candidates.length) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "price_value_region_not_found",
+      label: normalizedPersianText(labelItem.text)
+    }, null, 2);
+    return;
+  }
+
+  const bounds = candidates[0].bounds;
+  const padX = Math.max(10, Math.round(labelHeight * 0.22));
+  const padY = Math.max(8, Math.round(labelHeight * 0.18));
+  const sx = Math.max(0, Math.floor(bounds.left - padX));
+  const sy = Math.max(0, Math.floor(bounds.top - padY));
+  const ex = Math.min(previewEl.naturalWidth, Math.ceil(bounds.right + padX));
+  const ey = Math.min(previewEl.naturalHeight, Math.ceil(bounds.bottom + padY));
+  const cropWidth = Math.max(1, ex - sx);
+  const cropHeight = Math.max(1, ey - sy);
+  const splitX = Math.max(1, Math.min(cropWidth - 1, Math.round(cropWidth * 0.38)));
+  const overlap = Math.max(2, Math.round(cropWidth * 0.06));
+  const scale = 3.5;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(selectedFile);
+    const makeCrop = (left, width) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(cropHeight * scale));
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, sx + left, sy, width, cropHeight,
+        0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    // Numerals are laid out left-to-right: the first two digits occupy the
+    // left segment; the remaining digits and separators occupy the right.
+    const firstWidth = Math.min(cropWidth, splitX + overlap);
+    const restLeft = Math.max(0, splitX - overlap);
+    const restWidth = cropWidth - restLeft;
+    const firstCanvas = makeCrop(0, firstWidth);
+    const restCanvas = makeCrop(restLeft, restWidth);
+    const results = await engine.predict([firstCanvas, restCanvas], {
+      textDetLimitSideLen: 1280,
+      textDetLimitType: "max",
+      textDetMaxSideLimit: 4000
+    });
+    const serialize = result => (result.items || []).map(item => ({
+      rawText: item.text,
+      normalizedText: normalizedPersianText(item.text),
+      score: item.score,
+      poly: item.poly || null
+    }));
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "completed",
+      note: "این خروجی تشخیصی است و در منطق تأیید قیمت استفاده نمی‌شود.",
+      sourceImage: {
+        name: selectedFile.name,
+        width: previewEl.naturalWidth,
+        height: previewEl.naturalHeight
+      },
+      originalPriceCrop: { left: sx, top: sy, right: ex, bottom: ey, width: cropWidth, height: cropHeight },
+      split: {
+        direction: "left_to_right",
+        firstPart: "دو رقم ابتدایی قیمت",
+        remainingPart: "باقی‌مانده عدد و جداکننده‌ها",
+        splitAt: splitX,
+        overlapPixels: overlap,
+        scale
+      },
+      firstPart: {
+        crop: { left: 0, width: firstWidth },
+        items: serialize(results[0] || {})
+      },
+      remainingPart: {
+        crop: { left: restLeft, width: restWidth },
+        items: serialize(results[1] || {})
+      }
+    }, null, 2);
+  } catch (error) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "error",
+      message: error && error.message ? error.message : String(error)
+    }, null, 2);
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") bitmap.close();
+  }
+}
+
 fileEl.addEventListener("change", () => {
   selectedFile = fileEl.files && fileEl.files[0] ? fileEl.files[0] : null;
   runBtn.disabled = !selectedFile;
@@ -809,6 +952,7 @@ runBtn.addEventListener("click", async () => {
   outputEl.textContent = "";
   debugEl.textContent = "در حال جمع‌آوری جزئیات…";
   priceDebugEl.textContent = "در انتظار بازخوانی قیمت…";
+  priceSplitDebugEl.textContent = "در انتظار اجرای آزمایش ۲۱…";
   memoryDebugEl.textContent = "در انتظار بازخوانی حافظه داخلی…";
   try {
     const engine = await initializeOcr();
@@ -817,6 +961,7 @@ runBtn.addEventListener("click", async () => {
     const items = result.items || [];
     const metrics = result.metrics || {};
     const priceResult = await runPriceSecondPass(engine, items);
+    await runPriceSplitDiagnostic(engine, items);
     const memoryResult = await runMemorySecondPass(engine, items);
 
     const lines = items.map(item => restoreArabicReadingOrder(item.text));
