@@ -342,7 +342,7 @@ export class QuotaGate {
               status = 'succeeded', error_code = ?, updated_at = ?
           WHERE request_id = ? AND status IN ('sent','unknown')
         `, actualInput, actualOutput,
-          overLimits.length ? 'quota_overrun:' || overLimits.join(',') : null,
+          overLimits.length ? "quota_overrun:" + overLimits.join(",") : null,
           now, id);
       });
       const overrun = rows(this.sql.exec(
