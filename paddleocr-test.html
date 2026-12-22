@@ -424,13 +424,34 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
     }
     contrastContext.putImageData(pixels, 0, 0);
 
-    const results = await engine.predict([plainCanvas, contrastCanvas], {
+    const canvases = [plainCanvas, contrastCanvas];
+    const variantNames = ["برش بزرگ‌نمایی‌شده", "برش با کنتراست بیشتر"];
+    // For internal memory, also OCR the full value-side row. The detector's
+    // original box can be too tight around Persian text and split/miss digits.
+    if (fieldName === "حافظه داخلی") {
+      const wideRight = Math.max(1, Math.min(
+        previewEl.naturalWidth,
+        Math.ceil(labelBounds.left - padX)
+      ));
+      const wideCanvas = document.createElement("canvas");
+      wideCanvas.width = Math.round(wideRight * scale);
+      wideCanvas.height = Math.round(cropHeight * scale);
+      const wideContext = wideCanvas.getContext("2d", { willReadFrequently: true });
+      wideContext.imageSmoothingEnabled = true;
+      wideContext.imageSmoothingQuality = "high";
+      wideContext.drawImage(bitmap, 0, sy, wideRight, cropHeight,
+        0, 0, wideCanvas.width, wideCanvas.height);
+      canvases.push(wideCanvas);
+      variantNames.push("برش گسترده تمام ردیف حافظه");
+    }
+
+    const results = await engine.predict(canvases, {
       textDetLimitSideLen: 1280,
       textDetLimitType: "max",
       textDetMaxSideLimit: 4000
     });
     const passes = results.map((result, index) => ({
-      variant: index === 0 ? "برش بزرگ‌نمایی‌شده" : "برش با کنتراست بیشتر",
+      variant: variantNames[index],
       items: (result.items || []).map(item => ({
         text: normalizedPersianText(item.text),
         rawText: item.text,
