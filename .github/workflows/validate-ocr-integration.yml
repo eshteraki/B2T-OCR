@@ -2,11 +2,14 @@ name: Validate B2T-OCR integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'security/**']
     paths:
       - "integration-test.html"
+      - "integration-telemetry-test.html"
       - "worker/index.js"
       - "worker/test.mjs"
+      - "worker/wrangler.toml"
+      - "worker/README.md"
       - ".github/workflows/validate-ocr-integration.yml"
   workflow_dispatch:
 
@@ -25,6 +28,24 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate Wrangler and D1 configuration
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("worker/wrangler.toml").read_text(encoding="utf-8"))
+          assert config.get("name") == "b2t-ocr-quota-worker", "Unexpected Worker name"
+          assert config.get("main") == "index.js", "Unexpected Worker entry point"
+          databases = config.get("d1_databases", [])
+          assert len(databases) == 1, "Expected exactly one D1 database binding"
+          database = databases[0]
+          assert database.get("binding") == "DB", "D1 binding must be DB"
+          assert database.get("database_name") == "b2t-ocr-usage", "Unexpected D1 database name"
+          assert database.get("database_id") == "54013fdc-8f83-4399-884f-26e0aeffea34", "Unexpected D1 database ID"
+          print("Wrangler and D1 configuration is valid.")
+          PY
+
       - name: Check Worker JavaScript syntax
         run: node --check worker/index.js
       - name: Test Worker API behavior
@@ -35,11 +56,17 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          html = Path("integration-test.html").read_text(encoding="utf-8")
-          marker = '<script type="module">'
-          if html.count(marker) != 1:
-              raise SystemExit("Expected exactly one module script in integration-test.html")
-          script = html.split(marker, 1)[1].split("</script>", 1)[0]
-          Path("/tmp/integration-test.mjs").write_text(script, encoding="utf-8")
+
+          for source_name, output_name in (
+              ("integration-test.html", "/tmp/integration-test.mjs"),
+              ("integration-telemetry-test.html", "/tmp/integration-telemetry-test.mjs"),
+          ):
+              html = Path(source_name).read_text(encoding="utf-8")
+              marker = '<script type="module">'
+              if html.count(marker) != 1:
+                  raise SystemExit(f"Expected exactly one module script in {source_name}")
+              script = html.split(marker, 1)[1].split("</script>", 1)[0]
+              Path(output_name).write_text(script, encoding="utf-8")
           PY
           node --check /tmp/integration-test.mjs
+          node --check /tmp/integration-telemetry-test.mjs
