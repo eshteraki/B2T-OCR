@@ -675,7 +675,7 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
   }
   const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
   const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
-  const candidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
+  const alignedCandidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
     .filter(entry => entry.bounds && entry.item !== labelItem)
     .map(entry => {
       const overlap = Math.max(0,
@@ -685,13 +685,17 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         labelBounds.bottom - labelBounds.top,
         entry.bounds.bottom - entry.bounds.top
       ));
+      const centerX = (entry.bounds.left + entry.bounds.right) / 2;
       return {
         ...entry,
         overlapRatio: overlap / minHeight,
-        centerX: (entry.bounds.left + entry.bounds.right) / 2
+        centerX,
+        sideOfLabel: centerX < labelCenterX ? "left" : "right"
       };
     })
-    .filter(entry => entry.centerX < labelCenterX && entry.overlapRatio >= 0.35)
+    .filter(entry => entry.overlapRatio >= 0.35);
+  const candidates = alignedCandidates
+    .filter(entry => entry.sideOfLabel === "left")
     .sort((a, b) => b.overlapRatio - a.overlapRatio ||
       ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
   if (!candidates.length) {
@@ -951,6 +955,14 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       sourceText: candidate.item.text,
       sourceScore: candidate.item.score,
       cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+      selectionPolicy: "highest vertical overlap among OCR boxes left of the price label",
+      candidateRegions: alignedCandidates.map(entry => ({
+        text: entry.item.text,
+        score: entry.item.score,
+        bounds: entry.bounds,
+        overlapRatio: Number(entry.overlapRatio.toFixed(3)),
+        sideOfLabel: entry.sideOfLabel
+      })),
       passes,
       selected: best
     }, null, 2);
