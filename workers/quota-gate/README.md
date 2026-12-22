@@ -13,7 +13,7 @@ This isolated Worker prototype implements a single global Durable Object quota g
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. It has no authentication and must not be deployed publicly or used with real traffic until authentication, request validation, failure handling, tests, and D1 reconciliation are implemented.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: request validation, failure handling, and D1 reconciliation remain incomplete, so do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
@@ -25,9 +25,9 @@ npm test
 
 GitHub Actions also runs these tests when quota-gate files change on this prototype branch.
 
-The current tests cover agreed quota constants, token reservation estimates, UTC minute boundaries, and Tehran midnight boundaries. They do not yet exercise Durable Object SQLite transactions or concurrent requests.
+The test suite covers quota constants, token estimates, time-window boundaries, Durable Object SQLite transactions, concurrent reservations, unknown-reservation reconciliation, and the authentication boundary. Vitest uses a dummy test-only token supplied through `vitest.config.js`; it is not a production credential.
 
-## Local development
+## Authentication setup\n\nFor any future deployment, create a strong random secret of at least 32 characters and set it with Wrangler (never commit it or put it in `wrangler.toml`):\n\n```sh\n npx wrangler secret put QUOTA_GATE_TOKEN\n```\n\nThe Worker returns `503 service_not_configured` if the secret is absent and `401 unauthorized` for missing or incorrect Bearer credentials.\n\n## Local development
 
 From this directory:
 
