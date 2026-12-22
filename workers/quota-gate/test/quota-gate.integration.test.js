@@ -21,6 +21,7 @@ beforeEach(async () => {
   const stub = namespace.get(namespace.idFromName("b2t-ocr-global-quota"));
   const { runInDurableObject } = await import("cloudflare:test");
   await runInDurableObject(stub, async (_instance, state) => {
+    state.storage.sql.exec("DELETE FROM usage_event_outbox");
     state.storage.sql.exec("DELETE FROM usage_reservations");
     state.storage.sql.exec("DELETE FROM usage_counters");
   });
@@ -111,6 +112,32 @@ describe("QuotaGate Durable Object integration", () => {
     });
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not_found" });
+  });
+
+  it("persists state transitions in the transactional outbox and acknowledges them idempotently", async () => {
+    const request_id = id("outbox");
+    expect((await post("/reserve", {
+      request_id, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id })).status).toBe(200);
+    expect((await post("/complete", {
+      request_id, actual_input_tokens: 2150, actual_output_tokens: 120,
+    })).status).toBe(200);
+
+    const outbox = await post("/outbox", {});
+    expect(outbox.status).toBe(200);
+    expect(outbox.body.events.map((event) => event.event_type))
+      .toEqual(["reserved", "sent", "completed"]);
+
+    const eventIds = outbox.body.events.map((event) => event.event_id);
+    const ack = await post("/ack-outbox", { event_ids: eventIds });
+    expect(ack.status).toBe(200);
+    expect(ack.body.acknowledged).toBe(true);
+    expect((await post("/outbox", {})).body.events).toEqual([]);
+
+    const repeatedAck = await post("/ack-outbox", { event_ids: eventIds });
+    expect(repeatedAck.status).toBe(200);
+    expect(repeatedAck.body.deleted).toBe(0);
   });
 
   it("releases a sent reservation only after a confirmed provider non-processing failure", async () => {
