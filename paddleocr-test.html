@@ -37,7 +37,7 @@
   </div>
   <div class="panel">
     <div class="section-head"><b>بازخوانی اختصاصی ناحیه قیمت</b><button class="copy-btn" type="button" data-copy-target="priceDebug">کپی اطلاعات قیمت</button></div>
-    <p class="muted">پس از OCR اصلی، ناحیه روبه‌روی برچسب «قیمت» به‌صورت خودکار برش می‌خورد و در دو نسخه بزرگ‌نمایی‌شده (عادی و افزایش کنتراست) دوباره خوانده می‌شود.</p>
+    <p class="muted">پس از OCR اصلی، ناحیه روبه‌روی برچسب «قیمت» به‌صورت خودکار برش می‌خورد و در سه نسخه پیش‌پردازش (بزرگ‌نمایی، افزایش کنتراست و آستانه‌گذاری تطبیقی ملایم) دوباره خوانده می‌شود.</p>
     <pre id="priceDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی قیمت انجام نشده است.</pre>
   </div>
   <div class="panel">
@@ -588,8 +588,8 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
           integral[y * integralWidth + (x + 1)] + rowSum;
       }
     }
-    const thresholdRadius = 15;
-    const thresholdBias = 10;
+    const thresholdRadius = 25;
+    const thresholdBias = 5;
     for (let y = 0; y < imageHeight; y++) {
       const y1 = Math.max(0, y - thresholdRadius);
       const y2 = Math.min(imageHeight - 1, y + thresholdRadius);
