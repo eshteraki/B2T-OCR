@@ -1,0 +1,27 @@
+name: Quota Gate Prototype Tests
+
+on:
+  push:
+    branches:
+      - durable-object-quota-prototype
+    paths:
+      - "workers/quota-gate/**"
+      - ".github/workflows/quota-gate-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "workers/quota-gate/**"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workers/quota-gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
