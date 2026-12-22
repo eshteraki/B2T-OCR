@@ -157,6 +157,10 @@ describe("QuotaGate Durable Object integration", () => {
     expect((await post("/reserve", {
       request_id: sentId, image_count: 1, prompt_tokens_estimate: 100,
     })).status).toBe(200);
+    const pendingId = id("overrun-pending");
+    expect((await post("/reserve", {
+      request_id: pendingId, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
     expect((await post("/mark-sent", { request_id: sentId })).status).toBe(200);
 
     const completed = await post("/complete", {
@@ -167,6 +171,7 @@ describe("QuotaGate Durable Object integration", () => {
     expect(completed.body.quota_overrun).toBe(true);
     expect(completed.body.exceeded_limits).toContain("itpm");
 
+    expect((await post("/release", { request_id: pendingId })).status).toBe(200);
     const blockedId = id("overrun-blocked");
     const blocked = await post("/reserve", {
       request_id: blockedId, image_count: 1, prompt_tokens_estimate: 100,
