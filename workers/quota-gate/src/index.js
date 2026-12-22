@@ -599,7 +599,7 @@ export default {
     }
 
     const authorization = request.headers.get("authorization") || "";
-    const match = /^Bearer ([^\\s]+)$/.exec(authorization);
+    const match = /^Bearer ([^\s]+)$/.exec(authorization);
     if (!match || !constantTimeTokenMatch(match[1], expected)) {
       return json({ error: "unauthorized" }, 401);
     }
@@ -616,7 +616,7 @@ export default {
     }
     return stub.fetch(request);
   },
-};;
+};
 
 export { LIMITS, getWindows, estimateInputTokens, constantTimeTokenMatch };
 
