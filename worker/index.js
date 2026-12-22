@@ -106,10 +106,52 @@ async function verifySessionToken(token, requestId, secret) {
   }
 }
 
+function isCanonicalUuid(value) {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
 async function readJsonBody(request, maxBytes = 12000) {
-  const rawBody = await request.text();
-  if (!rawBody || encoder.encode(rawBody).byteLength > maxBytes) {
-    return { error: "invalid_body_size", status: 413 };
+  const contentLength = request.headers.get("Content-Length");
+  if (contentLength !== null) {
+    if (!/^\\d+$/.test(contentLength) || Number(contentLength) > maxBytes) {
+      return { error: "invalid_body_size", status: 413 };
+    }
+  }
+
+  if (!request.body) return { error: "invalid_body_size", status: 413 };
+
+  const reader = request.body.getReader();
+  const chunks = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        return { error: "invalid_body_size", status: 413 };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { error: "invalid_body", status: 400 };
+  }
+
+  if (totalBytes === 0) return { error: "invalid_body_size", status: 413 };
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  let rawBody;
+  try {
+    rawBody = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { error: "invalid_json", status: 400 };
   }
   try {
     const body = JSON.parse(rawBody);
@@ -205,7 +247,7 @@ export default {
         return json({ success: false, error: parsed.error }, parsed.status, headers);
       }
       const requestId = typeof parsed.body.request_id === "string" ? parsed.body.request_id : "";
-      if (!/^[0-9a-f-]{36}$/i.test(requestId)) {
+      if (!isCanonicalUuid(requestId)) {
         return json({ success: false, error: "invalid_identifier" }, 400, headers);
       }
 
@@ -245,7 +287,7 @@ export default {
     const eventId = typeof body.event_id === "string" ? body.event_id : "";
     const requestId = typeof body.request_id === "string" ? body.request_id : "";
     const eventType = typeof body.event_type === "string" ? body.event_type : "";
-    const status = typeof body.status === "string" ? body.status : eventType;
+    const status = body.status === undefined ? eventType : body.status;
     const imageCount = body.image_count;
     const estimatedInputTokens = body.estimated_input_tokens ?? 0;
     const reservedOutputTokens = body.reserved_output_tokens ?? 0;
@@ -259,13 +301,13 @@ export default {
     if (!await verifySessionToken(body.session_token, requestId, env.TELEMETRY_SESSION_SECRET)) {
       return json({ success: false, error: "invalid_or_expired_session" }, 403, headers);
     }
-    if (!/^[0-9a-f-]{36}$/i.test(eventId) || !/^[0-9a-f-]{36}$/i.test(requestId)) {
+    if (!isCanonicalUuid(eventId) || !isCanonicalUuid(requestId)) {
       return json({ success: false, error: "invalid_identifier" }, 400, headers);
     }
     if (!ALLOWED_EVENT_TYPES.has(eventType)) {
       return json({ success: false, error: "invalid_event_type" }, 400, headers);
     }
-    if (!status || status.length > 40) {
+    if (typeof status !== "string" || status !== eventType) {
       return json({ success: false, error: "invalid_status" }, 400, headers);
     }
     if (!isIntegerInRange(imageCount, 0, 1000000) ||
