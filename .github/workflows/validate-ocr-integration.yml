@@ -1,0 +1,42 @@
+name: Validate B2T-OCR integration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "integration-test.html"
+      - "worker/index.js"
+      - ".github/workflows/validate-ocr-integration.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Check Worker JavaScript syntax
+        run: node --check worker/index.js
+
+      - name: Extract and check browser module syntax
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("integration-test.html").read_text(encoding="utf-8")
+          marker = '<script type="module">'
+          if html.count(marker) != 1:
+              raise SystemExit("Expected exactly one module script in integration-test.html")
+          script = html.split(marker, 1)[1].split("</script>", 1)[0]
+          Path("/tmp/integration-test.mjs").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/integration-test.mjs
