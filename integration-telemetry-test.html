@@ -47,7 +47,7 @@
   </div>
   <div class="panel">
     <div class="section-head"><b>آزمایش ۲۱: جداسازی دو بخش قیمت</b><button class="copy-btn" type="button" data-copy-target="priceSplitDebug">کپی گزارش آزمایش ۲۱</button></div>
-    <p class="muted">این آزمایش فقط برای بررسی تشخیصی است: ناحیه قیمت به دو برش مستقل (ابتدای عدد و ادامه عدد) تقسیم می‌شود و هر برش جداگانه به OCR داده می‌شود. نتیجه آن در تأیید خودکار قیمت دخالت ندارد.</p>
+    <p class="muted">این آزمایش فقط برای بررسی تشخیصی است: ناحیه قیمت به دو برش هندسی چپ و راست تقسیم می‌شود و هر برش جداگانه به OCR داده می‌شود. این تقسیم‌بندی هیچ فرضی درباره مرز رقم‌ها یا واژه واحد پول ندارد و نتیجه آن در تأیید خودکار قیمت دخالت نمی‌کند.</p>
     <pre id="priceSplitDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">آزمایش ۲۱ هنوز اجرا نشده است.</pre>
   </div>
   <div class="panel">
@@ -971,7 +971,7 @@ async function runMemorySecondPass(engine, items) {
 const priceSplitDebugEl = document.getElementById("priceSplitDebug");
 
 async function runPriceSplitDiagnostic(engine, items) {
-  priceSplitDebugEl.textContent = "در حال آماده‌سازی دو برش مستقل قیمت…";
+  priceSplitDebugEl.textContent = "در حال آماده‌سازی دو برش هندسی قیمت…";
   const labelItem = items.find(item => {
     const text = normalizedPersianText(item.text);
     const reversedText = Array.from(text).reverse().join("");
@@ -1049,8 +1049,8 @@ async function runPriceSplitDiagnostic(engine, items) {
         0, 0, canvas.width, canvas.height);
       return canvas;
     };
-    // Numerals are laid out left-to-right: the first two digits occupy the
-    // left segment; the remaining digits and separators occupy the right.
+    // This is only a geometric split for diagnosis. Text, currency labels,
+    // and digit groups may cross either boundary; do not infer semantic parts.
     const firstWidth = Math.min(cropWidth, splitX + overlap);
     const restLeft = Math.max(0, splitX - overlap);
     const restWidth = cropWidth - restLeft;
@@ -1079,17 +1079,17 @@ async function runPriceSplitDiagnostic(engine, items) {
       originalPriceCrop: { left: sx, top: sy, right: ex, bottom: ey, width: cropWidth, height: cropHeight },
       split: {
         direction: "left_to_right",
-        firstPart: "دو رقم ابتدایی قیمت",
-        remainingPart: "باقی‌مانده عدد و جداکننده‌ها",
+        leftCrop: "برش هندسی سمت چپ؛ بدون فرض معنایی",
+        rightCrop: "برش هندسی سمت راست؛ بدون فرض معنایی",
         splitAt: splitX,
         overlapPixels: overlap,
         scale
       },
-      firstPart: {
+      leftCrop: {
         crop: { left: 0, width: firstWidth },
         items: serialize(results[0] || {})
       },
-      remainingPart: {
+      rightCrop: {
         crop: { left: restLeft, width: restWidth },
         items: serialize(results[1] || {})
       }
