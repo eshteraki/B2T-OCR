@@ -402,44 +402,43 @@ async function initializeOcr() {
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
   // OCR returns Arabic-script phrases in reversed reading order.
-  // Reverse token order inside each RTL/numeric run, then reverse the
-  // characters of Arabic words only. Numeric tokens keep their digit order;
-  // Latin tokens (for example "Core i5") remain in their original position.
+  // Reverse word order inside each RTL/numeric run, then reverse Arabic
+  // characters within each word. Numeric tokens and Latin runs stay intact.
   const arabicChars = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
   const digitChars = /[0-9٠-٩۰-۹]/;
   const hasArabic = token => arabicChars.test(token);
   const isNumeric = token => digitChars.test(token) && !hasArabic(token);
   const tokens = String(text || "").match(/\S+|\s+/g) || [];
   const output = [];
-  let run = [];
+  let words = [];
+  let separators = [];
 
   function flushRun() {
-    if (!run.length) return;
-    run.reverse();
-    for (const token of run) {
+    if (!words.length) return;
+    const reversedWords = words.slice().reverse().map(token => {
       if (hasArabic(token) && !digitChars.test(token)) {
-        output.push(Array.from(token).reverse().join(""));
-      } else {
-        output.push(token);
+        return Array.from(token).reverse().join("");
       }
+      return token;
+    });
+    let rebuilt = "";
+    for (let i = 0; i < reversedWords.length; i++) {
+      if (i > 0) rebuilt += separators[i - 1] || " ";
+      rebuilt += reversedWords[i];
     }
-    run = [];
+    output.push(rebuilt);
+    words = [];
+    separators = [];
   }
 
   for (const token of tokens) {
     if (/^\s+$/.test(token)) {
-      if (run.length) {
-        flushRun();
-        output.push(token);
-      } else if (output.length) {
-        output.push(token);
-      }
+      if (words.length) separators.push(token);
+      else if (output.length) output.push(token);
       continue;
     }
-    // Arabic words and standalone numeric values belong to the same
-    // right-to-left phrase. Latin words form a boundary.
     if (hasArabic(token) || isNumeric(token)) {
-      run.push(token);
+      words.push(token);
     } else {
       flushRun();
       output.push(token);
