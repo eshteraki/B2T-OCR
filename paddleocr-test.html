@@ -18,6 +18,10 @@
     <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
     <button id="runBtn" disabled>شروع آزمایش OCR</button>
   </div>
+  <div class="panel" style="text-align:center">
+    <button id="copyAllReportBtn" class="copy-btn" type="button">کپی کامل گزارش</button>
+    <p class="muted">با یک کلیک، وضعیت اجرا، متن استخراج‌شده و تمام جزئیات فنی پنج بخش در یک گزارش کپی می‌شود.</p>
+  </div>
   <div class="panel">
     <div class="section-head"><b>وضعیت اجرا</b><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button></div>
     <p id="status">در حال بارگذاری کد آزمایش…</p>
@@ -100,6 +104,53 @@ async function copySectionText(targetId, button) {
 
 document.querySelectorAll("[data-copy-target]").forEach(button => {
   button.addEventListener("click", () => copySectionText(button.dataset.copyTarget, button));
+});
+
+async function copyAllReport(button) {
+  const sections = [
+    ["وضعیت اجرا", "status"],
+    ["متن استخراج‌شده", "output"],
+    ["جزئیات تشخیص (JSON)", "debug"],
+    ["بازخوانی اختصاصی ناحیه قیمت", "priceDebug"],
+    ["بازخوانی اختصاصی حافظه داخلی", "memoryDebug"]
+  ];
+  const report = sections.map(([title, id]) => {
+    const element = document.getElementById(id);
+    const content = element ? (element.innerText || element.textContent || "").trim() : "بخش در دسترس نیست.";
+    return "========== " + title + " ==========\\n" + content;
+  }).join("\\n\\n");
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(report);
+    } else {
+      const temporary = document.createElement("textarea");
+      temporary.value = report;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "fixed";
+      temporary.style.opacity = "0";
+      document.body.appendChild(temporary);
+      temporary.select();
+      const copied = document.execCommand("copy");
+      temporary.remove();
+      if (!copied) throw new Error("copy command failed");
+    }
+    const originalLabel = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalLabel;
+    button.textContent = "گزارش کامل کپی شد ✓";
+    button.classList.add("copied");
+    window.setTimeout(() => {
+      button.textContent = originalLabel;
+      button.classList.remove("copied");
+    }, 2200);
+  } catch (error) {
+    button.textContent = "کپی انجام نشد؛ دوباره تلاش کن";
+    window.setTimeout(() => {
+      button.textContent = button.dataset.originalLabel || "کپی کامل گزارش";
+    }, 2200);
+  }
+}
+document.getElementById("copyAllReportBtn").addEventListener("click", event => {
+  copyAllReport(event.currentTarget);
 });
 let selectedFile = null;
 let ocrEngine = null;
