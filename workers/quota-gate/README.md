@@ -9,15 +9,16 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - Global singleton name: `b2t-ocr-global-quota`.
 - Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`.
 - Tehran-day accounting (UTC+03:30).
+- A D1 audit-event schema migration is prepared in `migrations/0001_usage_events.sql`; it is not applied or bound yet.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 persistence/reconciliation and end-to-end Groq/OCR integration remain incomplete. Do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 event persistence/reconciliation and end-to-end Groq/OCR integration remain incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
-From this directory, run the Node.js unit tests:
+From this directory, run the unit and Durable Object integration tests:
 
 ```sh
 npm test
