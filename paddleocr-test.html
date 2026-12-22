@@ -596,25 +596,121 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       }))
     }));
     const digitPattern = /[0-9٠-٩۰-۹]/g;
+    let best = null;
+    let priceDecision = null;
+
+    if (fieldName === "قیمت") {
+      const normalizeDigits = value => String(value || "")
+        .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06F0))
+        .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+
+      function extractPriceCandidates(text, score, source) {
+        const normalized = normalizeDigits(text);
+        const tokens = normalized.match(/[0-9](?:[0-9\\s,٬،.٫]*[0-9])?/g) || [];
+        return tokens.map(token => {
+          const digits = token.replace(/[^0-9]/g, "");
+          const separators = token.match(/[\\s,٬،.٫]/g) || [];
+          const groups = token.trim().split(/[\\s,٬،.٫]+/).filter(Boolean);
+          const hasSeparators = separators.length > 0;
+          const validGrouping = !hasSeparators ||
+            (groups.length >= 2 && groups[0].length >= 1 && groups[0].length <= 3 &&
+             groups.slice(1).every(group => group.length === 3));
+          const validLength = digits.length >= 5 && digits.length <= 12;
+          return {
+            source,
+            rawText: text,
+            token: token.trim(),
+            digits,
+            value: validLength && validGrouping ? digits : null,
+            score: Number(score) || 0,
+            validLength,
+            validGrouping,
+            structurallyValid: validLength && validGrouping
+          };
+        }).filter(item => item.digits.length > 0);
+      }
+
+      const priceCandidates = [
+        ...extractPriceCandidates(candidate.item.text, candidate.item.score, "OCR اصلی"),
+        ...passes.flatMap(pass => pass.items.flatMap(item =>
+          extractPriceCandidates(item.rawText, item.score, pass.variant)
+        ))
+      ];
+      const validCandidates = priceCandidates.filter(item => item.structurallyValid);
+      const valueGroups = new Map();
+      for (const item of validCandidates) {
+        if (!valueGroups.has(item.value)) valueGroups.set(item.value, []);
+        valueGroups.get(item.value).push(item);
+      }
+      const consensus = [...valueGroups.entries()]
+        .map(([value, entries]) => ({
+          value,
+          count: entries.length,
+          sources: [...new Set(entries.map(entry => entry.source))],
+          entries,
+          averageScore: entries.reduce((sum, entry) => sum + entry.score, 0) / entries.length
+        }))
+        .filter(group => group.sources.length >= 2)
+        .sort((a, b) => b.sources.length - a.sources.length ||
+          b.count - a.count || b.averageScore - a.averageScore);
+
+      if (consensus.length === 1 ||
+          (consensus.length > 1 && consensus[0].sources.length > consensus[1].sources.length)) {
+        const winner = consensus[0];
+        const chosen = winner.entries.slice().sort((a, b) => b.score - a.score)[0];
+        best = {
+          text: chosen.rawText,
+          digits: winner.value,
+          score: chosen.score,
+          status: "confirmed_by_independent_passes",
+          consensusSources: winner.sources
+        };
+        priceDecision = "تأیید بر اساس توافق حداقل دو بازخوانی مستقل";
+      } else {
+        priceDecision = validCandidates.length === 0
+          ? "هیچ عدد قیمت با ساختار معتبر پیدا نشد"
+          : "نتایج معتبر بین بازخوانی‌ها توافق کافی ندارند؛ قیمت نیازمند بررسی دستی است";
+      }
+
+      debugEl.textContent = JSON.stringify({
+        field: fieldName,
+        label: normalizedPersianText(labelItem.text),
+        sourceText: candidate.item.text,
+        sourceScore: candidate.item.score,
+        cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+        passes,
+        priceCandidates,
+        validCandidates,
+        valueGroups: [...valueGroups.entries()].map(([value, entries]) => ({
+          value,
+          sources: [...new Set(entries.map(entry => entry.source))],
+          count: entries.length
+        })),
+        decision: priceDecision,
+        selected: best
+      }, null, 2);
+      return best ? {
+        text: best.text,
+        digits: best.digits,
+        score: best.score,
+        status: best.status,
+        consensusSources: best.consensusSources
+      } : {
+        status: "needs_manual_review",
+        reason: priceDecision,
+        candidates: priceCandidates
+      };
+    }
+
     const candidatesText = passes.flatMap(pass => pass.items.map(item => ({
       ...item,
       digits: (item.rawText.match(digitPattern) || []).join("")
     }))).filter(item => item.digits.length > 0);
-    const minDigits = fieldName === "قیمت" ? 5 : 2;
     const eligibleCandidates = candidatesText
-      .filter(item => item.digits.length >= minDigits && Number(item.score) >= 0.60);
-    const best = eligibleCandidates
-      .sort((a, b) => {
-        // Memory values such as 128 GB must not lose to a higher-confidence
-        // partial read such as 12. Prefer the longest numeric sequence first.
-        if (fieldName === "حافظه داخلی") {
-          return b.digits.length - a.digits.length ||
-            Number(b.score) - Number(a.score);
-        }
-        // Keep the established price-selection behavior unchanged.
-        return Number(b.score) - Number(a.score) ||
-          b.digits.length - a.digits.length;
-      })[0] || null;
+      .filter(item => item.digits.length >= 2 && Number(item.score) >= 0.60);
+    best = eligibleCandidates.sort((a, b) =>
+      b.digits.length - a.digits.length || Number(b.score) - Number(a.score)
+    )[0] || null;
 
     debugEl.textContent = JSON.stringify({
       field: fieldName,
@@ -667,15 +763,22 @@ runBtn.addEventListener("click", async () => {
     const memoryResult = await runMemorySecondPass(engine, items);
 
     const lines = items.map(item => restoreArabicReadingOrder(item.text));
-    if (priceResult) {
-      lines.push("قیمت (بازخوانی اختصاصی): " + restoreArabicReadingOrder(priceResult.text));
+    if (priceResult && priceResult.status === "confirmed_by_independent_passes") {
+      lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
     } else {
-      lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی");
+      lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی دستی؛ بازخوانی‌ها توافق کافی ندارند.");
     }
-    if (memoryResult) {
-      lines.push("حافظه داخلی (بازخوانی اختصاصی): " + restoreArabicReadingOrder(memoryResult.text));
-    } else {
-      lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
+    const hasMemoryLabel = items.some(item => {
+      const text = normalizedPersianText(item.text);
+      return /حافظه\\s*داخلی/.test(text) ||
+        /حافظه\\s*داخلی/.test(Array.from(text).reverse().join(""));
+    });
+    if (hasMemoryLabel) {
+      if (memoryResult) {
+        lines.push("حافظه داخلی (بازخوانی اختصاصی): " + restoreArabicReadingOrder(memoryResult.text));
+      } else {
+        lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
+      }
     }
     outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     debugEl.textContent = JSON.stringify({
