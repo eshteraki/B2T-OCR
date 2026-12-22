@@ -1,10 +1,13 @@
 import { describe, it, expect } from "vitest";
 import { SELF } from "cloudflare:test";
+import worker from "../src/index.js";
+
+const TEST_TOKEN = "test-only-quota-gate-token-32chars";
 
 async function post(path, body) {
   const response = await SELF.fetch(`https://quota-gate.test${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", authorization: `Bearer ${TEST_TOKEN}` },
     body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
