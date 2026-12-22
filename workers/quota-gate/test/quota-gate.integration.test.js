@@ -102,6 +102,44 @@ describe("QuotaGate Durable Object integration", () => {
     expect(await response.json()).toEqual({ error: "not_found" });
   });
 
+  it("releases a sent reservation only after a confirmed provider non-processing failure", async () => {
+    const confirmedId = id("confirmed-provider-failure");
+    expect((await post("/reserve", {
+      request_id: confirmedId, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id: confirmedId })).status).toBe(200);
+
+    const uncertain = await post("/fail", {
+      request_id: confirmedId, provider_confirmed_not_processed: false,
+    });
+    expect(uncertain.status).toBe(200);
+    expect(uncertain.body.status).toBe("unknown");
+    expect(uncertain.body.reservation_released).toBe(false);
+
+    const stillReserved = await post("/complete", {
+      request_id: confirmedId, actual_input_tokens: 2150, actual_output_tokens: 120,
+    });
+    expect(stillReserved.status).toBe(200);
+
+    const failedId = id("confirmed-provider-failure-release");
+    expect((await post("/reserve", {
+      request_id: failedId, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id: failedId })).status).toBe(200);
+
+    const failed = await post("/fail", {
+      request_id: failedId, provider_confirmed_not_processed: true,
+    });
+    expect(failed.status).toBe(200);
+    expect(failed.body.status).toBe("failed");
+    expect(failed.body.reservation_released).toBe(true);
+
+    const duplicate = await post("/fail", {
+      request_id: failedId, provider_confirmed_not_processed: true,
+    });
+    expect(duplicate.status).toBe(409);
+  });
+
   it("records actual usage and flags an overrun instead of hiding provider consumption", async () => {
     const sentId = id("overrun-sent");
     const reservedId = id("overrun-pending");
