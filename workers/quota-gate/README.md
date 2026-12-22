@@ -31,6 +31,18 @@ GitHub Actions also runs these tests when quota-gate files change on this protot
 
 The test suite covers quota constants, token estimates, time-window boundaries, Durable Object SQLite transactions, concurrent reservations, unknown-reservation reconciliation, and the authentication boundary. Vitest uses an isolated local D1 database defined in `wrangler.test.toml` and a dummy test-only token supplied through `vitest.config.js`; neither is a production credential.
 
+## Production D1 migration
+
+The production `wrangler.toml` now points to the existing `b2t-ocr-usage` database. The migration only adds the new `usage_events` audit table and its indexes; it does not alter the existing `usage_counters` or `usage_reservations` tables.
+
+After reviewing the SQL file, apply it from this directory with:
+
+```sh
+npx wrangler d1 migrations apply b2t-ocr-usage --remote
+```
+
+Do not deploy the Worker until the migration is confirmed and the production `QUOTA_GATE_TOKEN` secret has been set.
+
 ## Authentication setup
 
 For any future deployment, create a strong random secret of at least 32 characters and set it with Wrangler (never commit it or put it in `wrangler.toml`):
