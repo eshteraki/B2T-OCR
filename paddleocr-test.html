@@ -344,7 +344,13 @@ function normalizedPersianText(text) {
 
 async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldName) {
   debugEl.textContent = "در حال بازخوانی اختصاصی «" + fieldName + "»…";
-  const labelItem = items.find(item => labelPattern.test(normalizedPersianText(item.text)));
+  const labelItem = items.find(item => {
+    const text = normalizedPersianText(item.text);
+    const reversedText = Array.from(text).reverse().join("");
+    // Arabic-script OCR may return Persian labels with character order reversed.
+    // Match either representation without changing the source text or numeric runs.
+    return labelPattern.test(text) || labelPattern.test(reversedText);
+  });
   if (!labelItem) {
     debugEl.textContent = "برچسب «" + fieldName + "» در OCR پیدا نشد.";
     return null;
