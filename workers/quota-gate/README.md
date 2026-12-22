@@ -10,7 +10,7 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`, `/outbox`, `/ack-outbox`; the Worker also exposes `/sync-d1`.
 - Tehran-day accounting (UTC+03:30).
 - Transactional event outbox inside Durable Object SQLite; events are retained until acknowledged.
-- Idempotent `POST /sync-d1` endpoint and D1 audit-event schema migration in `migrations/0001_usage_events.sql`; The integration-test configuration provisions a separate local D1 database; the production D1 binding is not configured yet.
+- Idempotent `POST /sync-d1` endpoint plus a one-minute scheduled retry for retained outbox events; D1 audit-event schema migration is in `migrations/0001_usage_events.sql`; The integration-test configuration provisions a separate local D1 database; the production D1 binding is not configured yet.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
