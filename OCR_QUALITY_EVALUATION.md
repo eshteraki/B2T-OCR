@@ -74,8 +74,8 @@ Normalization may unify Persian/Arabic character variants and digit scripts for 
 
 ## Current known investigation items
 
-- The price split diagnostic (experiment 21) assumes a fixed left-to-right split into an initial digit segment and remainder. In a recent real screenshot, the first crop detected the currency word instead of the leading digits. This assumption is not valid for all layouts and must not feed production price decisions.
-- The current price consensus groups outputs from multiple transformations of the same PaddleOCR model. These are useful candidate readings but should not be called independent model confirmations.
+- Experiment 21 now treats its left/right split strictly as a geometric diagnostic. Text, currency labels, and digit groups may cross either crop boundary; these results do not feed price decisions.
+- The current price consensus groups outputs from multiple transformations of the same PaddleOCR model. Matching candidates are now labeled as correlated preprocessing corroboration, not independent confirmation, and remain subject to manual review. The UI only displays a confirmed price if a future, genuinely independent validation path explicitly returns `independent_validation_passed`.
 - The earlier `terminal_event_delivery_failed` event should be monitored; a later run completed successfully with all three lifecycle events.
 - The public `index.html` has not yet been migrated and must remain unchanged during quality work.
 
