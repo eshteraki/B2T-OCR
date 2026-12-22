@@ -142,13 +142,9 @@ describe("QuotaGate Durable Object integration", () => {
 
   it("records actual usage and flags an overrun instead of hiding provider consumption", async () => {
     const sentId = id("overrun-sent");
-    const reservedId = id("overrun-pending");
 
     expect((await post("/reserve", {
       request_id: sentId, image_count: 1, prompt_tokens_estimate: 100,
-    })).status).toBe(200);
-    expect((await post("/reserve", {
-      request_id: reservedId, image_count: 1, prompt_tokens_estimate: 100,
     })).status).toBe(200);
     expect((await post("/mark-sent", { request_id: sentId })).status).toBe(200);
 
@@ -160,6 +156,10 @@ describe("QuotaGate Durable Object integration", () => {
     expect(completed.body.quota_overrun).toBe(true);
     expect(completed.body.exceeded_limits).toContain("itpm");
 
-    expect((await post("/release", { request_id: reservedId })).status).toBe(200);
+    const blockedId = id("overrun-blocked");
+    const blocked = await post("/reserve", {
+      request_id: blockedId, image_count: 1, prompt_tokens_estimate: 100,
+    });
+    expect(blocked.status).toBe(429);
   });
 });
