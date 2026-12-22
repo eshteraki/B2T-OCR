@@ -107,7 +107,7 @@ export class QuotaGate {
     const url = new URL(request.url);
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-    const routes = ["/reserve", "/mark-sent", "/complete", "/release", "/release-expired"];
+    const routes = ["/reserve", "/mark-sent", "/complete", "/fail", "/release", "/release-expired"];
     if (!routes.includes(url.pathname)) return json({ error: "not_found" }, 404);
 
     let body;
@@ -122,6 +122,7 @@ export class QuotaGate {
       if (url.pathname === "/reserve") return this.reserve(body);
       if (url.pathname === "/mark-sent") return this.markSent(body);
       if (url.pathname === "/complete") return this.complete(body);
+      if (url.pathname === "/fail") return this.fail(body);
       if (url.pathname === "/release") return this.release(body);
       return this.releaseExpired();
     } catch {
@@ -357,6 +358,42 @@ export class QuotaGate {
       const message = error instanceof Error ? error.message : "completion_failed";
       return json({ completed: false,
         error: message === "sent_reservation_not_found" ? message : "completion_failed" },
+        message === "sent_reservation_not_found" ? 409 : 500);
+    }
+  }
+
+  fail(body) {
+    const id = body.request_id;
+    const confirmedNotProcessed = body.provider_confirmed_not_processed;
+    if (!validRequestId(id) || typeof confirmedNotProcessed !== "boolean") {
+      return json({ failed: false, error: "invalid_failure_confirmation" }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const reservation = rows(this.sql.exec(
+          "SELECT * FROM usage_reservations WHERE request_id = ? AND status IN ('sent','unknown')",
+          id,
+        ))[0];
+        if (!reservation) throw new Error("sent_reservation_not_found");
+
+        if (confirmedNotProcessed) {
+          this.releaseReservation(reservation, now, "failed");
+        } else {
+          this.sql.exec(
+            "UPDATE usage_reservations SET status = 'unknown', updated_at = ? WHERE request_id = ?",
+            now, id,
+          );
+        }
+      });
+      return confirmedNotProcessed
+        ? json({ failed: true, status: "failed", reservation_released: true })
+        : json({ failed: false, status: "unknown", reservation_released: false });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "failure_recording_failed";
+      return json({ failed: false,
+        error: message === "sent_reservation_not_found" ? message : "failure_recording_failed" },
         message === "sent_reservation_not_found" ? 409 : 500);
     }
   }
