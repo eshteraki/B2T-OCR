@@ -96,6 +96,14 @@ export class QuotaGate {
 
       CREATE INDEX IF NOT EXISTS idx_reservations_status_expiry
       ON usage_reservations(status, expires_at);
+
+      CREATE TABLE IF NOT EXISTS usage_event_outbox (
+        event_id TEXT PRIMARY KEY NOT NULL,
+        request_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      );
     `);
   }
 
@@ -107,7 +115,7 @@ export class QuotaGate {
     const url = new URL(request.url);
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-    const routes = ["/reserve", "/mark-sent", "/complete", "/fail", "/release", "/release-expired"];
+    const routes = ["/reserve", "/mark-sent", "/complete", "/fail", "/release", "/release-expired", "/outbox", "/ack-outbox"];
     if (!routes.includes(url.pathname)) return json({ error: "not_found" }, 404);
 
     let body;
@@ -123,6 +131,8 @@ export class QuotaGate {
       if (url.pathname === "/mark-sent") return this.markSent(body);
       if (url.pathname === "/complete") return this.complete(body);
       if (url.pathname === "/fail") return this.fail(body);
+      if (url.pathname === "/outbox") return this.readOutbox();
+      if (url.pathname === "/ack-outbox") return this.ackOutbox(body);
       if (url.pathname === "/release") return this.release(body);
       return this.releaseExpired();
     } catch {
@@ -188,6 +198,11 @@ export class QuotaGate {
           ) VALUES (?, ?, ?, ?, ?, ?, 'reserved', ?, ?, ?)
         `, requestId, minuteStart, dayStart, imageCount,
           estimatedInput, reservedOutput, now, now, expiresAt);
+        this.recordEvent("reserved", {
+          request_id: requestId, status: "reserved", image_count: imageCount,
+          estimated_input_tokens: estimatedInput, reserved_output_tokens: reservedOutput,
+          minute_window_start: minuteStart, day_window_start: dayStart,
+        }, now);
       });
       return json({
         accepted: true,
@@ -271,9 +286,14 @@ export class QuotaGate {
       WHERE request_id = ? AND status = 'reserved' AND expires_at > ?
       RETURNING request_id
     `, now, id, now));
-    return changed.length
-      ? json({ updated: true, status: "sent" })
-      : json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
+    if (changed.length) {
+      const reservation = rows(this.sql.exec(
+        "SELECT * FROM usage_reservations WHERE request_id = ?", id,
+      ))[0];
+      this.recordEvent("sent", reservation, now);
+      return json({ updated: true, status: "sent" });
+    }
+    return json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
   }
 
   complete(body) {
@@ -345,6 +365,11 @@ export class QuotaGate {
         `, actualInput, actualOutput,
           overLimits.length ? "quota_overrun:" + overLimits.join(",") : null,
           now, id);
+        this.recordEvent("completed", {
+          ...reservation, status: "succeeded", actual_input_tokens: actualInput,
+          actual_output_tokens: actualOutput,
+          error_code: overLimits.length ? "quota_overrun:" + overLimits.join(",") : null,
+        }, now);
       });
       const overrun = rows(this.sql.exec(
         "SELECT error_code FROM usage_reservations WHERE request_id = ?",
@@ -385,6 +410,7 @@ export class QuotaGate {
             "UPDATE usage_reservations SET status = 'unknown', updated_at = ? WHERE request_id = ?",
             now, id,
           );
+          this.recordEvent("unknown", { ...reservation, status: "unknown" }, now);
         }
       });
       return confirmedNotProcessed
@@ -396,6 +422,51 @@ export class QuotaGate {
         error: message === "sent_reservation_not_found" ? message : "failure_recording_failed" },
         message === "sent_reservation_not_found" ? 409 : 500);
     }
+  }
+
+  recordEvent(eventType, reservation, now) {
+    const eventId = crypto.randomUUID();
+    const payload = {
+      event_id: eventId,
+      request_id: reservation.request_id,
+      event_type: eventType,
+      status: reservation.status,
+      image_count: reservation.image_count ?? 0,
+      estimated_input_tokens: reservation.estimated_input_tokens ?? 0,
+      reserved_output_tokens: reservation.reserved_output_tokens ?? 0,
+      actual_input_tokens: reservation.actual_input_tokens ?? null,
+      actual_output_tokens: reservation.actual_output_tokens ?? null,
+      minute_window_start: reservation.minute_window_start ?? null,
+      day_window_start: reservation.day_window_start ?? null,
+      error_code: reservation.error_code ?? null,
+      occurred_at: now,
+    };
+    this.sql.exec(
+      "INSERT INTO usage_event_outbox (event_id, request_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?, ?)",
+      eventId, reservation.request_id, eventType, JSON.stringify(payload), now,
+    );
+  }
+
+  readOutbox() {
+    const events = rows(this.sql.exec(
+      "SELECT event_id, payload_json FROM usage_event_outbox ORDER BY created_at, event_id LIMIT 100",
+    )).map((row) => JSON.parse(row.payload_json));
+    return json({ events });
+  }
+
+  ackOutbox(body) {
+    const ids = body.event_ids;
+    if (!Array.isArray(ids) || ids.length < 1 || ids.length > 100 ||
+        ids.some((id) => typeof id !== "string" || id.length > 64)) {
+      return json({ acknowledged: false, error: "invalid_event_ids" }, 400);
+    }
+    const uniqueIds = [...new Set(ids)];
+    const placeholders = uniqueIds.map(() => "?").join(",");
+    const result = this.sql.exec(
+      `DELETE FROM usage_event_outbox WHERE event_id IN (${placeholders})`,
+      ...uniqueIds,
+    );
+    return json({ acknowledged: true, deleted: result.rowsWritten });
   }
 
   release(body) {
@@ -440,6 +511,8 @@ export class QuotaGate {
       "UPDATE usage_reservations SET status = ?, updated_at = ? WHERE request_id = ?",
       status, now, reservation.request_id,
     );
+    this.recordEvent(status === "failed" ? "failed" : "released",
+      { ...reservation, status }, now);
   }
 
   releaseExpired() {
@@ -461,6 +534,7 @@ export class QuotaGate {
             "UPDATE usage_reservations SET status = 'unknown', updated_at = ? WHERE request_id = ? AND status = 'sent'",
             now, reservation.request_id,
           );
+          this.recordEvent("unknown", { ...reservation, status: "unknown" }, now);
           markedUnknown++;
         }
       }
