@@ -895,10 +895,10 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
           text: chosen.rawText,
           digits: winner.value,
           score: chosen.score,
-          status: "confirmed_by_independent_passes",
+          status: "corroborated_across_preprocessing_variants_not_independent",
           consensusSources: winner.sources
         };
-        priceDecision = "تأیید بر اساس توافق حداقل دو بازخوانی مستقل";
+        priceDecision = "هم‌خوانی در چند نسخه پیش‌پردازش؛ این بازخوانی‌ها مستقل نیستند و قیمت همچنان نیازمند تأیید دستی است";
       } else {
         priceDecision = validCandidates.length === 0
           ? "هیچ عدد قیمت با ساختار معتبر پیدا نشد"
@@ -1199,7 +1199,7 @@ runBtn.addEventListener("click", async () => {
         if (priceResult && priceResult.status === "confirmed_by_independent_passes") {
           lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
         } else {
-          lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی دستی؛ بازخوانی‌ها توافق کافی ندارند.");
+          lines.push("قیمت (بازخوانی اختصاصی): نیازمند تأیید دستی؛ هم‌خوانی نسخه‌های پیش‌پردازش به‌تنهایی تأیید مستقل محسوب نمی‌شود.");
         }
         const hasMemoryLabel = items.some(item => {
           const text = normalizedPersianText(item.text);
