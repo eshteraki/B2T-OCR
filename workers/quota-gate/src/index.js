@@ -181,8 +181,10 @@ export class QuotaGate {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "reservation_failed";
-      const status = message === "duplicate_request_id" ? 409 : 429;
-      return json({ accepted: false, error: message }, status);
+      const status = message === "duplicate_request_id" ? 409
+        : message === "minute_quota_exceeded" || message === "daily_quota_exceeded" ? 429
+        : 500;
+      return json({ accepted: false, error: status === 500 ? "reservation_failed" : message }, status);
     }
   }
 
@@ -204,19 +206,19 @@ export class QuotaGate {
       reservedOutput: current.reserved_output_tokens + delta.reservedOutput,
     };
 
+    const committedAndReservedInput = next.input + next.reservedInput;
+    const committedAndReservedOutput = next.output + next.reservedOutput;
     const checks = type === "minute"
       ? [
           [next.requests, LIMITS.rpm],
           [next.images, LIMITS.imagesPerMinute],
-          [next.input + next.reservedInput - delta.inputTokens, LIMITS.itpm],
-          [next.output + next.reservedOutput, LIMITS.otpm],
-          [next.input + next.output + next.reservedInput + next.reservedOutput -
-            delta.inputTokens, LIMITS.tpm],
+          [committedAndReservedInput, LIMITS.itpm],
+          [committedAndReservedOutput, LIMITS.otpm],
+          [committedAndReservedInput + committedAndReservedOutput, LIMITS.tpm],
         ]
       : [
           [next.requests, LIMITS.rpd],
-          [next.input + next.output + next.reservedInput + next.reservedOutput -
-            delta.inputTokens, LIMITS.tpd],
+          [committedAndReservedInput + committedAndReservedOutput, LIMITS.tpd],
         ];
 
     if (checks.some(([value, limit]) => value > limit)) {
@@ -244,12 +246,13 @@ export class QuotaGate {
   markSent(body) {
     const id = String(body.request_id || "").trim();
     const now = Math.floor(Date.now() / 1000);
+    if (!id || id.length > 128) return json({ error: "invalid_request_id" }, 400);
     const changed = rows(this.sql.exec(`
       UPDATE usage_reservations
       SET status = 'sent', updated_at = ?
-      WHERE request_id = ? AND status = 'reserved'
+      WHERE request_id = ? AND status = 'reserved' AND expires_at > ?
       RETURNING request_id
-    `, now, id));
+    `, now, id, now));
     return changed.length
       ? json({ updated: true, status: "sent" })
       : json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
@@ -259,8 +262,9 @@ export class QuotaGate {
     const id = String(body.request_id || "").trim();
     const actualInput = Number(body.actual_input_tokens);
     const actualOutput = Number(body.actual_output_tokens);
-    if (!Number.isInteger(actualInput) || actualInput < 0 ||
-        !Number.isInteger(actualOutput) || actualOutput < 0) {
+    if (!id || id.length > 128 ||
+        !Number.isSafeInteger(actualInput) || actualInput < 0 ||
+        !Number.isSafeInteger(actualOutput) || actualOutput < 0) {
       return json({ error: "invalid_actual_usage" }, 400);
     }
 
@@ -299,13 +303,16 @@ export class QuotaGate {
       return json({ completed: true, actual_input_tokens: actualInput,
         actual_output_tokens: actualOutput });
     } catch (error) {
+      const message = error instanceof Error ? error.message : "completion_failed";
       return json({ completed: false,
-        error: error instanceof Error ? error.message : "completion_failed" }, 409);
+        error: message === "sent_reservation_not_found" ? message : "completion_failed" },
+        message === "sent_reservation_not_found" ? 409 : 500);
     }
   }
 
   release(body) {
     const id = String(body.request_id || "").trim();
+    if (!id || id.length > 128) return json({ error: "invalid_request_id" }, 400);
     const now = Math.floor(Date.now() / 1000);
     try {
       this.ctx.storage.transactionSync(() => {
