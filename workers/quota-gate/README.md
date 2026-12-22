@@ -10,12 +10,14 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - Endpoints: `POST /reserve`, `/mark-sent`, `/complete`, `/fail`, `/release`, `/release-expired`, `/outbox`, `/ack-outbox`; the Worker also exposes `/sync-d1`.
 - Tehran-day accounting (UTC+03:30).
 - Transactional event outbox inside Durable Object SQLite; events are retained until acknowledged.
-- Idempotent `POST /sync-d1` endpoint plus a one-minute scheduled retry for retained outbox events; D1 audit-event schema migration is in `migrations/0001_usage_events.sql`; The integration-test configuration provisions a separate local D1 database; the production D1 binding is not configured yet.
+- Idempotent `POST /sync-d1` endpoint and a one-minute scheduled retry for retained outbox events.
+- D1 audit-event schema migration: `migrations/0001_usage_events.sql`.
+- Integration tests use a separate local D1 database; the production D1 binding is not configured yet.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The public Worker entry point now requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. This is still a prototype: the authenticated internal API has strict input validation and explicit handling for confirmed versus uncertain provider failures, but D1 sync is tested against an isolated local database, but the production binding and existing database migration have not been configured; end-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The Worker requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. The authenticated API has strict input validation and explicit handling for confirmed versus uncertain provider failures. D1 synchronization is tested against an isolated local database, but the production binding and migration have not been configured. End-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
