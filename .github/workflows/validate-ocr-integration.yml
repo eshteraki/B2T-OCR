@@ -6,6 +6,7 @@ on:
     paths:
       - "integration-test.html"
       - "worker/index.js"
+      - "worker/test.mjs"
       - ".github/workflows/validate-ocr-integration.yml"
   workflow_dispatch:
 
