@@ -31,9 +31,17 @@ No per-user or service-wide consumption limits are implemented. The minute/day w
 
 PaddleOCR currently runs locally in the browser. It does not make an LLM token-metered inference request, so the browser records estimated and reserved token counts as zero and actual token counts as NULL. Do not interpret these fields as model-token billing.
 
-## Security note
+## API validation
 
-The usage endpoint is write-only and currently accepts browser telemetry without a shared secret. A secret embedded in public JavaScript would not be secret. Events are client-reported and should be treated as analytics, not tamper-proof billing records. Before relying on the endpoint in production, add an anti-abuse verification mechanism such as Cloudflare Turnstile or another server-verifiable control.
+The Worker validates the request body size, JSON structure, event type, identifiers, status length, numeric ranges, and details size. Malformed JSON and invalid payloads receive client errors. Internal database error details are logged server-side and are not returned to callers.
+
+The test suite covers health, missing database binding, CORS preflight, malformed/oversized payloads, invalid payload values, valid insertion, duplicate event idempotency, NULL minute/day windows, and generic database failure responses.
+
+## Security note — production blocker
+
+The current usage endpoint is write-only and accepts browser telemetry without authentication. CORS is not authentication: non-browser clients can call the endpoint directly, and an Origin header can be forged. Events are client-reported and must be treated as analytics, not tamper-proof billing records.
+
+Before production, add server-verified anti-abuse validation such as Cloudflare Turnstile. The Turnstile secret must be stored as a Worker secret and verified by the Worker; never put the secret in browser JavaScript. No consumption cap or user/global quota should be introduced as part of this protection.
 
 ## Deployment status
 
