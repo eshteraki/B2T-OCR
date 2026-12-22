@@ -401,16 +401,52 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
-  // Reverse contiguous RTL text spans, including spaces and common punctuation.
-  // Digits and Latin runs are boundaries, so values such as "Core i5" and "١٢٨"
-  // keep their internal order and remain in their original positions.
-  const rtlSpan = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s،,:؛.!؟()\-]+/g;
-  return String(text || "").replace(rtlSpan, span => {
-    if (!/[\u0621-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(span)) {
-      return span;
+  // OCR returns Arabic-script phrases in reversed reading order.
+  // Reverse token order inside each RTL/numeric run, then reverse the
+  // characters of Arabic words only. Numeric tokens keep their digit order;
+  // Latin tokens (for example "Core i5") remain in their original position.
+  const arabicChars = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  const digitChars = /[0-9٠-٩۰-۹]/;
+  const hasArabic = token => arabicChars.test(token);
+  const isNumeric = token => digitChars.test(token) && !hasArabic(token);
+  const tokens = String(text || "").match(/\S+|\s+/g) || [];
+  const output = [];
+  let run = [];
+
+  function flushRun() {
+    if (!run.length) return;
+    run.reverse();
+    for (const token of run) {
+      if (hasArabic(token) && !digitChars.test(token)) {
+        output.push(Array.from(token).reverse().join(""));
+      } else {
+        output.push(token);
+      }
     }
-    return Array.from(span).reverse().join("");
-  }).replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+    run = [];
+  }
+
+  for (const token of tokens) {
+    if (/^\s+$/.test(token)) {
+      if (run.length) {
+        flushRun();
+        output.push(token);
+      } else if (output.length) {
+        output.push(token);
+      }
+      continue;
+    }
+    // Arabic words and standalone numeric values belong to the same
+    // right-to-left phrase. Latin words form a boundary.
+    if (hasArabic(token) || isNumeric(token)) {
+      run.push(token);
+    } else {
+      flushRun();
+      output.push(token);
+    }
+  }
+  flushRun();
+  return output.join("").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
 }
 
 
