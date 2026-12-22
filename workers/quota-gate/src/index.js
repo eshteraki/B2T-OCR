@@ -386,11 +386,36 @@ export class QuotaGate {
   }
 }
 
+function constantTimeTokenMatch(provided, expected) {
+  const encoder = new TextEncoder();
+  const a = encoder.encode(provided);
+  const b = encoder.encode(expected);
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++) {
+    difference |= (a[i] || 0) ^ (b[i] || 0);
+  }
+  return difference === 0;
+}
+
 export default {
   async fetch(request, env) {
+    const expected = env.QUOTA_GATE_TOKEN;
+    if (typeof expected !== "string" || expected.length < 32) {
+      return json({ error: "service_not_configured" }, 503);
+    }
+
+    const authorization = request.headers.get("authorization") || "";
+    const match = /^Bearer ([^\\s]+)$/.exec(authorization);
+    if (!match || !constantTimeTokenMatch(match[1], expected)) {
+      return json({ error: "unauthorized" }, 401);
+    }
+
     const id = env.QUOTA_GATE.idFromName("b2t-ocr-global-quota");
     return env.QUOTA_GATE.get(id).fetch(request);
   },
 };
+
+export { LIMITS, getWindows, estimateInputTokens, constantTimeTokenMatch };
 
 export { LIMITS, getWindows, estimateInputTokens };
