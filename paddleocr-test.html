@@ -464,9 +464,20 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       digits: (item.rawText.match(digitPattern) || []).join("")
     }))).filter(item => item.digits.length > 0);
     const minDigits = fieldName === "قیمت" ? 5 : 2;
-    const best = candidatesText
-      .filter(item => item.digits.length >= minDigits && Number(item.score) >= 0.60)
-      .sort((a, b) => Number(b.score) - Number(a.score) || b.digits.length - a.digits.length)[0] || null;
+    const eligibleCandidates = candidatesText
+      .filter(item => item.digits.length >= minDigits && Number(item.score) >= 0.60);
+    const best = eligibleCandidates
+      .sort((a, b) => {
+        // Memory values such as 128 GB must not lose to a higher-confidence
+        // partial read such as 12. Prefer the longest numeric sequence first.
+        if (fieldName === "حافظه داخلی") {
+          return b.digits.length - a.digits.length ||
+            Number(b.score) - Number(a.score);
+        }
+        // Keep the established price-selection behavior unchanged.
+        return Number(b.score) - Number(a.score) ||
+          b.digits.length - a.digits.length;
+      })[0] || null;
 
     debugEl.textContent = JSON.stringify({
       field: fieldName,
