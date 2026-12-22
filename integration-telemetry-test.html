@@ -78,6 +78,7 @@ let activeUsageRequestId = null;
 let activeUsageImageCount = 0;
 let activeUsageSessionToken = null;
 let usageTerminalEventSent = false;
+let activeUsageTerminalEventId = null;
 let usageEventQueue = Promise.resolve();
 let turnstileScriptPromise = null;
 
@@ -166,9 +167,9 @@ async function createUsageSession(requestId) {
   return result.session_token;
 }
 
-function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null) {
+function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
   return {
-    event_id: crypto.randomUUID(),
+    event_id: eventId || crypto.randomUUID(),
     request_id: requestId,
     session_token: activeUsageSessionToken,
     event_type: eventType,
@@ -183,12 +184,12 @@ function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorC
   };
 }
 
-async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null) {
+async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
   if (!activeUsageSessionToken) return false;
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 5000);
   try {
-    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode);
+    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode, eventId);
     const response = await fetch(USAGE_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -206,13 +207,15 @@ async function sendUsageEvent(requestId, eventType, imageCount, details = {}, er
   }
 }
 
-function sendUnknownUsageBeacon(requestId, reason) {
+function sendUnknownUsageBeacon(requestId, reason, eventId = activeUsageTerminalEventId) {
   if (!requestId || !activeUsageSessionToken || !navigator.sendBeacon) return false;
   const payload = makeUsagePayload(
     requestId,
     "unknown",
     activeUsageImageCount,
-    { reason, engine: "PaddleOCR-browser" }
+    { reason, engine: "PaddleOCR-browser" },
+    null,
+    eventId
   );
   return navigator.sendBeacon(
     USAGE_API_URL,
@@ -1132,6 +1135,7 @@ runBtn.addEventListener("click", async () => {
   activeUsageImageCount = files.length;
   activeUsageSessionToken = null;
   usageTerminalEventSent = false;
+  activeUsageTerminalEventId = null;
   usageEventQueue = Promise.resolve();
   const usageSessionPromise = createUsageSession(usageRequestId).catch(error => {
     console.warn("B2T-OCR telemetry security session unavailable; OCR will continue without telemetry:", error);
@@ -1230,6 +1234,7 @@ runBtn.addEventListener("click", async () => {
       outputEl.textContent = outputReports.join("\n\n");
     }
 
+    activeUsageTerminalEventId = crypto.randomUUID();
     await usageEventQueue;
     const terminalRecorded = await sendUsageEvent(
       usageRequestId,
@@ -1241,12 +1246,17 @@ runBtn.addEventListener("click", async () => {
         failed,
         partial: succeeded > 0 && failed > 0
       },
-      succeeded > 0 ? null : "all_images_failed"
+      succeeded > 0 ? null : "all_images_failed",
+      activeUsageTerminalEventId
     );
 
     if (terminalRecorded) {
       usageTerminalEventSent = true;
-    } else if (sendUnknownUsageBeacon(usageRequestId, "terminal_event_delivery_failed")) {
+    } else if (sendUnknownUsageBeacon(
+      usageRequestId,
+      "terminal_event_delivery_failed",
+      activeUsageTerminalEventId
+    )) {
       // sendBeacon=true means the browser accepted the fallback for delivery.
       usageTerminalEventSent = true;
     }
@@ -1270,15 +1280,20 @@ runBtn.addEventListener("click", async () => {
     outputEl.textContent = "OCR اجرا نشد.";
 
     if (activeUsageSessionToken && !usageTerminalEventSent) {
+      activeUsageTerminalEventId = crypto.randomUUID();
       usageEventQueue = usageEventQueue
         .then(async () => {
           const failedRecorded = await sendUsageEvent(usageRequestId, "failed", files.length, {
             phase: "ocr_initialization_or_batch_failure",
             engine: "PaddleOCR-browser"
-          }, "ocr_initialization_failed");
+          }, "ocr_initialization_failed", activeUsageTerminalEventId);
           if (failedRecorded) {
             usageTerminalEventSent = true;
-          } else if (sendUnknownUsageBeacon(usageRequestId, "failed_event_delivery_failed")) {
+          } else if (sendUnknownUsageBeacon(
+            usageRequestId,
+            "failed_event_delivery_failed",
+            activeUsageTerminalEventId
+          )) {
             usageTerminalEventSent = true;
           }
           if (usageTerminalEventSent && activeUsageRequestId === usageRequestId) {
