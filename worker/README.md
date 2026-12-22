@@ -22,7 +22,7 @@ Set these Worker environment values/secrets:
 - `TURNSTILE_SECRET_KEY` (Worker secret): the secret key from the Turnstile widget. Never put this value in HTML, JavaScript, GitHub, or chat.
 - `TELEMETRY_SESSION_SECRET` (Worker secret): a separate high-entropy random secret used to sign short-lived telemetry session tokens. Never put this value in browser code or version control.
 
-The public Turnstile sitekey belongs in `integration-test.html` as `TURNSTILE_SITE_KEY`. It is designed to be public. The current value is a placeholder until the widget is created and configured for `eshteraki.github.io`.
+The public Turnstile sitekey belongs in `integration-test.html` as `TURNSTILE_SITE_KEY`. It is designed to be public. The current sitekey has been configured for the `eshteraki.github.io` hostname.
 
 The Turnstile widget must use the action `b2t_ocr_usage`. The Worker verifies the token server-side and checks both the returned action and hostname. A successful challenge creates a signed session token valid for 30 minutes and bound to one OCR request ID. Each event in that batch reuses the signed session token; the single-use Turnstile token itself is never reused.
 
@@ -72,4 +72,4 @@ The test suite covers allowed/blocked origins, missing security configuration, T
 
 ## Deployment status
 
-The Turnstile integration is being prepared on a separate Git branch for review. The Worker and integration test page have **not** been deployed. The existing main page and original `paddleocr-test.html` remain unchanged.
+The Turnstile integration is prepared on the separate `security/turnstile-telemetry` branch and its automated validation has passed. The Worker and integration test page have **not** been deployed. The existing `main` branch, main OCR page, and original `paddleocr-test.html` remain unchanged.
