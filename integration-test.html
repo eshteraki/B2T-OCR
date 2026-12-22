@@ -1012,8 +1012,8 @@ runBtn.addEventListener("click", async () => {
         }
         const hasMemoryLabel = items.some(item => {
           const text = normalizedPersianText(item.text);
-          return /حافظه\\s*داخلی/.test(text) ||
-            /حافظه\\s*داخلی/.test(Array.from(text).reverse().join(""));
+          return /حافظه\s*داخلی/.test(text) ||
+            /حافظه\s*داخلی/.test(Array.from(text).reverse().join(""));
         });
         if (hasMemoryLabel) {
           if (memoryResult) {
