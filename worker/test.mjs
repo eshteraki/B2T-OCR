@@ -208,6 +208,31 @@ const duplicate = await worker.fetch(request("/api/usage", event), env);
 assert.equal(duplicate.status, 200);
 assert.equal((await duplicate.json()).recorded, false);
 
+const oversizedByHeader = await worker.fetch(new Request("https://worker.test/api/usage", {
+  method: "POST",
+  headers: { Origin: ORIGIN, "Content-Type": "application/json", "Content-Length": "12001" },
+  body: "{}"
+}), env);
+assert.equal(oversizedByHeader.status, 413);
+assert.equal((await oversizedByHeader.json()).error, "invalid_body_size");
+
+let streamCancelled = false;
+const oversizedStream = new Request("https://worker.test/api/usage", {
+  method: "POST",
+  headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+  body: new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(8000));
+      controller.enqueue(new Uint8Array(8000));
+    },
+    cancel() { streamCancelled = true; }
+  }),
+  duplex: "half"
+});
+const oversizedByStream = await worker.fetch(oversizedStream, env);
+assert.equal(oversizedByStream.status, 413);
+assert.equal((await oversizedByStream.json()).error, "invalid_body_size");
+
 const malformedJson = await worker.fetch(new Request("https://worker.test/api/usage", {
   method: "POST",
   headers: { Origin: ORIGIN, "Content-Type": "application/json" },
@@ -222,14 +247,41 @@ const invalidEvent = await worker.fetch(request("/api/usage", {
 assert.equal(invalidEvent.status, 400);
 assert.equal((await invalidEvent.json()).error, "invalid_event_type");
 
+const malformedUuid = await worker.fetch(request("/api/usage", {
+  ...event, event_id: "gggggggg-gggg-4ggg-8ggg-gggggggggggg"
+}), env);
+assert.equal(malformedUuid.status, 400);
+assert.equal((await malformedUuid.json()).error, "invalid_identifier");
+
+const nonCanonicalUuid = await worker.fetch(request("/api/usage", {
+  ...event, event_id: "11111111111141118111111111111111"
+}), env);
+assert.equal(nonCanonicalUuid.status, 400);
+assert.equal((await nonCanonicalUuid.json()).error, "invalid_identifier");
+
+const mismatchedStatus = await worker.fetch(request("/api/usage", {
+  ...event, event_id: "99999999-9999-4999-8999-999999999999", status: "completed"
+}), env);
+assert.equal(mismatchedStatus.status, 400);
+assert.equal((await mismatchedStatus.json()).error, "invalid_status");
+
 const invalidNumbers = await worker.fetch(request("/api/usage", {
-  ...event, event_id: "99999999-9999-4999-8999-999999999999", image_count: -1
+  ...event, event_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", image_count: -1
 }), env);
 assert.equal(invalidNumbers.status, 400);
 assert.equal((await invalidNumbers.json()).error, "invalid_usage_values");
 
+const releasedEvent = await worker.fetch(request("/api/usage", {
+  ...event,
+  event_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  event_type: "released",
+  status: "released"
+}), env);
+assert.equal(releasedEvent.status, 201);
+assert.equal((await releasedEvent.json()).recorded, true);
+
 const tooMuchDetails = await worker.fetch(request("/api/usage", {
-  ...event, event_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  ...event, event_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
   details: { note: "x".repeat(5000) }
 }), env);
 assert.equal(tooMuchDetails.status, 400);
