@@ -97,7 +97,7 @@ export default {
       }
 
       const occurredAt = Math.floor(Date.now() / 1000);
-      await env.DB.prepare(
+      const insertResult = await env.DB.prepare(
         `INSERT OR IGNORE INTO usage_events (
           event_id,
           request_id,
@@ -129,7 +129,11 @@ export default {
         details
       ).run();
 
-      return json({ success: true, recorded: true, event_id: eventId }, 201);
+      const recorded = Number(insertResult?.meta?.changes || 0) > 0;
+      return json(
+        { success: true, recorded, event_id: eventId },
+        recorded ? 201 : 200
+      );
     } catch (error) {
       return json({
         success: false,
