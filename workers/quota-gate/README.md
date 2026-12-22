@@ -12,12 +12,12 @@ This isolated Worker prototype implements a single global Durable Object quota g
 - Transactional event outbox inside Durable Object SQLite; events are retained until acknowledged.
 - Idempotent `POST /sync-d1` endpoint and a one-minute scheduled retry for retained outbox events.
 - D1 audit-event schema migration: `migrations/0001_usage_events.sql`.
-- Integration tests use a separate local D1 database; the production D1 binding is not configured yet.
+- Integration tests use a separate local D1 database; the production D1 binding now targets the existing `b2t-ocr-usage` database; the migration has not yet been applied.
 - Limits are defined in `src/index.js`.
 
 ## Not connected yet
 
-This prototype is not connected to Groq, the existing D1 database, or the OCR page. The Worker requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. The authenticated API has strict input validation and explicit handling for confirmed versus uncertain provider failures. D1 synchronization is tested against an isolated local database, but the production binding and migration have not been configured. End-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
+This prototype is not connected to Groq, the existing D1 database, or the OCR page. The Worker requires a Bearer token and fails closed when `QUOTA_GATE_TOKEN` is missing or shorter than 32 characters. The authenticated API has strict input validation and explicit handling for confirmed versus uncertain provider failures. D1 synchronization is tested against an isolated local database, but the production migration has not yet been applied to the existing database. End-to-end Groq/OCR integration remains incomplete. Do not deploy it publicly or use it with real traffic.
 
 ## Tests
 
