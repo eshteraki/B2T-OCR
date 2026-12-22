@@ -98,8 +98,8 @@ globalThis.fetch = async (url, init) => {
   }
   return new Response(JSON.stringify({
     success: true,
-    hostname: "eshteraki.github.io",
-    action: "b2t_ocr_usage"
+    hostname: turnstileMode === "wrong_hostname" ? "attacker.example" : "eshteraki.github.io",
+    action: turnstileMode === "wrong_action" ? "unrelated_action" : "b2t_ocr_usage"
   }), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 
@@ -115,6 +115,23 @@ assert.equal(sessionBody.expires_in, 1800);
 assert.equal(typeof sessionBody.session_token, "string");
 assert.ok(sessionBody.session_token.length > 30);
 
+turnstileMode = "wrong_hostname";
+const wrongHostnameChallenge = await worker.fetch(request("/api/session", {
+  request_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+  turnstile_token: "valid-token"
+}), env);
+assert.equal(wrongHostnameChallenge.status, 403);
+assert.equal((await wrongHostnameChallenge.json()).error, "verification_failed");
+
+turnstileMode = "wrong_action";
+const wrongActionChallenge = await worker.fetch(request("/api/session", {
+  request_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+  turnstile_token: "valid-token"
+}), env);
+assert.equal(wrongActionChallenge.status, 403);
+assert.equal((await wrongActionChallenge.json()).error, "verification_failed");
+
+turnstileMode = "valid";
 turnstileMode = "invalid";
 const invalidChallenge = await worker.fetch(request("/api/session", {
   request_id: "33333333-3333-4333-8333-333333333333",
