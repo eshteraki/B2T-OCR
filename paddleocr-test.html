@@ -401,12 +401,16 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
-  // Reverse Persian/Arabic phrases while preserving spaces at Latin and numeric boundaries.
-  // This keeps mixed values such as "Core i5" and "١٢٨" in their original order.
-  const arabicPhrase = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+(?:\s+[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+)*/g;
-  return String(text || "").replace(arabicPhrase, phrase =>
-    Array.from(phrase).reverse().join("")
-  ).replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+  // Reverse contiguous RTL text spans, including spaces and common punctuation.
+  // Digits and Latin runs are boundaries, so values such as "Core i5" and "١٢٨"
+  // keep their internal order and remain in their original positions.
+  const rtlSpan = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF\s،,:؛.!؟()\-]+/g;
+  return String(text || "").replace(rtlSpan, span => {
+    if (!/[\u0621-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(span)) {
+      return span;
+    }
+    return Array.from(span).reverse().join("");
+  }).replace(/[يى]/g, "ی").replace(/ك/g, "ک");
 }
 
 
