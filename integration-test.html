@@ -206,18 +206,27 @@ async function sendUsageEvent(requestId, eventType, imageCount, details = {}, er
   }
 }
 
-window.addEventListener("pagehide", () => {
-  if (!activeUsageRequestId || !activeUsageSessionToken || usageTerminalEventSent || !navigator.sendBeacon) return;
+function sendUnknownUsageBeacon(requestId, reason) {
+  if (!requestId || !activeUsageSessionToken || !navigator.sendBeacon) return false;
   const payload = makeUsagePayload(
-    activeUsageRequestId,
+    requestId,
     "unknown",
     activeUsageImageCount,
-    { reason: "pagehide_before_terminal_event", engine: "PaddleOCR-browser" }
+    { reason, engine: "PaddleOCR-browser" }
   );
-  navigator.sendBeacon(
+  return navigator.sendBeacon(
     USAGE_API_URL,
     new Blob([JSON.stringify(payload)], { type: "text/plain;charset=UTF-8" })
   );
+}
+
+window.addEventListener("pagehide", () => {
+  if (!activeUsageRequestId || !activeUsageSessionToken || usageTerminalEventSent) return;
+  // A terminal fetch that has not been confirmed is not proof of delivery.
+  // Prefer an at-least-once UNKNOWN beacon over silently losing the batch outcome.
+  if (sendUnknownUsageBeacon(activeUsageRequestId, "pagehide_before_terminal_confirmation")) {
+    usageTerminalEventSent = true;
+  }
 });
 
 const statusEl = document.getElementById("status");
@@ -1222,8 +1231,7 @@ runBtn.addEventListener("click", async () => {
     }
 
     await usageEventQueue;
-    usageTerminalEventSent = true;
-    await sendUsageEvent(
+    const terminalRecorded = await sendUsageEvent(
       usageRequestId,
       succeeded > 0 ? "completed" : "failed",
       files.length,
@@ -1235,8 +1243,17 @@ runBtn.addEventListener("click", async () => {
       },
       succeeded > 0 ? null : "all_images_failed"
     );
-    activeUsageRequestId = null;
-    activeUsageSessionToken = null;
+
+    if (terminalRecorded) {
+      usageTerminalEventSent = true;
+    } else if (sendUnknownUsageBeacon(usageRequestId, "terminal_event_delivery_failed")) {
+      // sendBeacon=true means the browser accepted the fallback for delivery.
+      usageTerminalEventSent = true;
+    }
+    if (usageTerminalEventSent) {
+      activeUsageRequestId = null;
+      activeUsageSessionToken = null;
+    }
 
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
@@ -1253,21 +1270,26 @@ runBtn.addEventListener("click", async () => {
     outputEl.textContent = "OCR اجرا نشد.";
 
     if (activeUsageSessionToken && !usageTerminalEventSent) {
-      usageTerminalEventSent = true;
       usageEventQueue = usageEventQueue
-        .then(() => sendUsageEvent(usageRequestId, "failed", files.length, {
-          phase: "ocr_initialization_or_batch_failure",
-          engine: "PaddleOCR-browser"
-        }, "ocr_initialization_failed"))
-        .catch(error => {
-          console.warn("B2T-OCR failure telemetry could not be queued:", error);
-          return false;
-        })
-        .finally(() => {
-          if (activeUsageRequestId === usageRequestId) {
+        .then(async () => {
+          const failedRecorded = await sendUsageEvent(usageRequestId, "failed", files.length, {
+            phase: "ocr_initialization_or_batch_failure",
+            engine: "PaddleOCR-browser"
+          }, "ocr_initialization_failed");
+          if (failedRecorded) {
+            usageTerminalEventSent = true;
+          } else if (sendUnknownUsageBeacon(usageRequestId, "failed_event_delivery_failed")) {
+            usageTerminalEventSent = true;
+          }
+          if (usageTerminalEventSent && activeUsageRequestId === usageRequestId) {
             activeUsageRequestId = null;
             activeUsageSessionToken = null;
           }
+          return failedRecorded;
+        })
+        .catch(error => {
+          console.warn("B2T-OCR failure telemetry could not be queued:", error);
+          return false;
         });
     } else {
       // No verified session exists yet, so skip telemetry without waiting for Turnstile.
