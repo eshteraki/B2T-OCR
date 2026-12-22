@@ -911,16 +911,18 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
             (groups.length >= 2 && groups[0].length >= 1 && groups[0].length <= 3 &&
              groups.slice(1).every(group => group.length === 3));
           const validLength = digits.length >= 5 && digits.length <= 12;
+          const nonZeroValue = /[1-9]/.test(digits);
           return {
             source,
             rawText: text,
             token: token.trim(),
             digits,
-            value: validLength && validGrouping ? digits : null,
+            value: validLength && validGrouping && nonZeroValue ? digits : null,
             score: Number(score) || 0,
             validLength,
             validGrouping,
-            structurallyValid: validLength && validGrouping
+            nonZeroValue,
+            structurallyValid: validLength && validGrouping && nonZeroValue
           };
         }).filter(item => item.digits.length > 0);
       }
@@ -942,18 +944,33 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         { state: "free", pattern: /رایگان/ },
         { state: "contact_for_price", pattern: /تماس\s*بگیرید/ }
       ];
-      const semanticSignals = passes.flatMap(pass => pass.items.flatMap(item => {
-        const text = normalizedPersianText(item.rawText);
+      const semanticObservations = [
+        ...rowCandidates.map(entry => ({
+          source: "OCR اصلی - ردیف قیمت",
+          text: entry.item.text,
+          score: entry.item.score,
+          bounds: entry.bounds
+        })),
+        ...passes.flatMap(pass => pass.items.map(item => ({
+          source: pass.variant,
+          text: item.rawText,
+          score: item.score,
+          bounds: null
+        })))
+      ];
+      const semanticSignals = semanticObservations.flatMap(item => {
+        const text = normalizedPersianText(item.text);
         const reversed = Array.from(text).reverse().join("");
         return semanticPatterns
           .filter(entry => entry.pattern.test(text) || entry.pattern.test(reversed))
           .map(entry => ({
-            source: pass.variant,
+            source: item.source,
             state: entry.state,
-            text: item.rawText,
-            score: item.score
+            text: item.text,
+            score: item.score,
+            bounds: item.bounds
           }));
-      }));
+      });
       const validCandidates = priceCandidates.filter(item => item.structurallyValid);
       const valueGroups = new Map();
       for (const item of validCandidates) {
