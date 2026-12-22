@@ -1196,7 +1196,7 @@ runBtn.addEventListener("click", async () => {
         const memoryResult = await runMemorySecondPass(engine, items);
 
         const lines = items.map(item => restoreArabicReadingOrder(item.text));
-        if (priceResult && priceResult.status === "confirmed_by_independent_passes") {
+        if (priceResult && priceResult.status === "independent_validation_passed") {
           lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
         } else {
           lines.push("قیمت (بازخوانی اختصاصی): نیازمند تأیید دستی؛ هم‌خوانی نسخه‌های پیش‌پردازش به‌تنهایی تأیید مستقل محسوب نمی‌شود.");
