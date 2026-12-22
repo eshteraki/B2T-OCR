@@ -624,6 +624,13 @@ export default {
     }
     return stub.fetch(request);
   },
+
+  async scheduled(_controller, env, ctx) {
+    if (!env.USAGE_DB) return;
+    const id = env.QUOTA_GATE.idFromName("b2t-ocr-global-quota");
+    const stub = env.QUOTA_GATE.get(id);
+    ctx.waitUntil(syncOutbox(stub, env.USAGE_DB).catch(() => undefined));
+  },
 };
 
 export { LIMITS, getWindows, estimateInputTokens, constantTimeTokenMatch };
