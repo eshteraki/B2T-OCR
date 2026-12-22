@@ -1,0 +1,67 @@
+import { describe, it, expect } from "vitest";
+import { SELF } from "cloudflare:test";
+
+async function post(path, body) {
+  const response = await SELF.fetch(`https://quota-gate.test${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+const id = (suffix) => `vitest-${suffix}-${crypto.randomUUID()}`;
+
+describe("QuotaGate Durable Object integration", () => {
+  it("atomically admits only three concurrent images in one minute", async () => {
+    const ids = [id("parallel-a"), id("parallel-b"), id("parallel-c"), id("parallel-d")];
+    const results = await Promise.all(ids.map((request_id) =>
+      post("/reserve", { request_id, image_count: 1, prompt_tokens_estimate: 100 })
+    ));
+
+    expect(results.filter((r) => r.status === 200)).toHaveLength(3);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(1);
+
+    for (let i = 0; i < ids.length; i++) {
+      if (results[i].status === 200) {
+        const released = await post("/release", { request_id: ids[i] });
+        expect(released.status).toBe(200);
+        expect(released.body.released).toBe(true);
+      }
+    }
+  });
+
+  it("reconciles actual usage after a sent reservation becomes unknown", async () => {
+    const request_id = id("unknown-reconcile");
+    expect((await post("/reserve", { request_id, image_count: 1, prompt_tokens_estimate: 100 })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id })).status).toBe(200);
+
+    // Expire the sent reservation through the DO's own SQLite store.
+    const { env } = await import("cloudflare:workers");
+    const namespace = env.QUOTA_GATE;
+    const stub = namespace.get(namespace.idFromName("b2t-ocr-global-quota"));
+    const { runInDurableObject } = await import("cloudflare:test");
+    await runInDurableObject(stub, async (_instance, state) => {
+      state.storage.sql.exec(
+        "UPDATE usage_reservations SET expires_at = ? WHERE request_id = ?",
+        Math.floor(Date.now() / 1000) - 1,
+        request_id,
+      );
+    });
+
+    const expired = await post("/release-expired", {});
+    expect(expired.status).toBe(200);
+    expect(expired.body.marked_unknown).toBeGreaterThanOrEqual(1);
+
+    const completed = await post("/complete", {
+      request_id, actual_input_tokens: 2150, actual_output_tokens: 120,
+    });
+    expect(completed.status).toBe(200);
+    expect(completed.body.completed).toBe(true);
+
+    const duplicate = await post("/complete", {
+      request_id, actual_input_tokens: 2150, actual_output_tokens: 120,
+    });
+    expect(duplicate.status).toBe(409);
+  });
+});
