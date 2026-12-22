@@ -20,6 +20,7 @@ beforeEach(async () => {
   const namespace = env.QUOTA_GATE;
   const stub = namespace.get(namespace.idFromName("b2t-ocr-global-quota"));
   const { runInDurableObject } = await import("cloudflare:test");
+  await env.USAGE_DB.prepare("DELETE FROM usage_events").run();
   await runInDurableObject(stub, async (_instance, state) => {
     state.storage.sql.exec("DELETE FROM usage_event_outbox");
     state.storage.sql.exec("DELETE FROM usage_reservations");
@@ -105,13 +106,38 @@ describe("QuotaGate Durable Object integration", () => {
     expect(coerced.body.error).toBe("invalid_request_id");
   });
 
-  it("fails closed when D1 synchronization is requested without a D1 binding", async () => {
-    const response = await SELF.fetch("https://quota-gate.test/sync-d1", {
+  it("syncs outbox events to D1 idempotently before acknowledging them", async () => {
+    const request_id = id("d1-sync");
+    expect((await post("/reserve", {
+      request_id, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id })).status).toBe(200);
+    expect((await post("/complete", {
+      request_id, actual_input_tokens: 2150, actual_output_tokens: 120,
+    })).status).toBe(200);
+
+    const sync = await SELF.fetch("https://quota-gate.test/sync-d1", {
       method: "POST",
       headers: { authorization: `Bearer ${TEST_TOKEN}` },
     });
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ error: "d1_not_configured" });
+    expect(sync.status).toBe(200);
+    expect(await sync.json()).toEqual({ synced_count: 3 });
+
+    const { env } = await import("cloudflare:workers");
+    const saved = await env.USAGE_DB.prepare(
+      "SELECT event_type, request_id FROM usage_events WHERE request_id = ? ORDER BY rowid",
+    ).bind(request_id).all();
+    expect(saved.results.map((event) => event.event_type))
+      .toEqual(["reserved", "sent", "completed"]);
+
+    expect((await post("/outbox", {})).body.events).toEqual([]);
+
+    const repeatSync = await SELF.fetch("https://quota-gate.test/sync-d1", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    expect(repeatSync.status).toBe(200);
+    expect(await repeatSync.json()).toEqual({ synced_count: 0 });
   });
 
   it("returns not_found for unknown routes without parsing a body", async () => {
