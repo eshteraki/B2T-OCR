@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, it, expect } from "vitest";
 import { SELF } from "cloudflare:test";
 import worker from "../src/index.js";
 
@@ -14,6 +14,17 @@ async function post(path, body) {
 }
 
 const id = (suffix) => `vitest-${suffix}-${crypto.randomUUID()}`;
+
+beforeEach(async () => {
+  const { env } = await import("cloudflare:workers");
+  const namespace = env.QUOTA_GATE;
+  const stub = namespace.get(namespace.idFromName("b2t-ocr-global-quota"));
+  const { runInDurableObject } = await import("cloudflare:test");
+  await runInDurableObject(stub, async (_instance, state) => {
+    state.storage.sql.exec("DELETE FROM usage_reservations");
+    state.storage.sql.exec("DELETE FROM usage_counters");
+  });
+});
 
 describe("QuotaGate Durable Object integration", () => {
   it("atomically admits only three concurrent images in one minute", async () => {
