@@ -18,6 +18,10 @@ const LIMITS = Object.freeze({
 
 const TEHRAN_OFFSET_MINUTES = 210;
 
+function estimateInputTokens(imageCount, promptTokens) {
+  return imageCount * 2048 + promptTokens;
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -131,7 +135,7 @@ export class QuotaGate {
 
     const now = Math.floor(Date.now() / 1000);
     const { minuteStart, dayStart } = getWindows(now * 1000);
-    const estimatedInput = imageCount * 2048 + promptTokens;
+    const estimatedInput = estimateInputTokens(imageCount, promptTokens);
     const reservedOutput = LIMITS.maxOutputTokens;
     const expiresAt = now + 180;
 
@@ -389,4 +393,4 @@ export default {
   },
 };
 
-export { LIMITS, getWindows };
+export { LIMITS, getWindows, estimateInputTokens };
