@@ -101,4 +101,27 @@ describe("QuotaGate Durable Object integration", () => {
     expect(response.status).toBe(404);
     expect(await response.json()).toEqual({ error: "not_found" });
   });
+
+  it("records actual usage and flags an overrun instead of hiding provider consumption", async () => {
+    const sentId = id("overrun-sent");
+    const reservedId = id("overrun-pending");
+
+    expect((await post("/reserve", {
+      request_id: sentId, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/reserve", {
+      request_id: reservedId, image_count: 1, prompt_tokens_estimate: 100,
+    })).status).toBe(200);
+    expect((await post("/mark-sent", { request_id: sentId })).status).toBe(200);
+
+    const completed = await post("/complete", {
+      request_id: sentId, actual_input_tokens: 7000, actual_output_tokens: 300,
+    });
+    expect(completed.status).toBe(200);
+    expect(completed.body.completed).toBe(true);
+    expect(completed.body.quota_overrun).toBe(true);
+    expect(completed.body.exceeded_limits).toContain("itpm");
+
+    expect((await post("/release", { request_id: reservedId })).status).toBe(200);
+  });
 });
