@@ -1135,7 +1135,7 @@ runBtn.addEventListener("click", async () => {
   activeUsageImageCount = files.length;
   activeUsageSessionToken = null;
   usageTerminalEventSent = false;
-  activeUsageTerminalEventId = null;
+  activeUsageTerminalEventId = crypto.randomUUID();
   usageEventQueue = Promise.resolve();
   const usageSessionPromise = createUsageSession(usageRequestId).catch(error => {
     console.warn("B2T-OCR telemetry security session unavailable; OCR will continue without telemetry:", error);
@@ -1234,7 +1234,6 @@ runBtn.addEventListener("click", async () => {
       outputEl.textContent = outputReports.join("\n\n");
     }
 
-    activeUsageTerminalEventId = crypto.randomUUID();
     await usageEventQueue;
     const terminalRecorded = await sendUsageEvent(
       usageRequestId,
@@ -1280,7 +1279,6 @@ runBtn.addEventListener("click", async () => {
     outputEl.textContent = "OCR اجرا نشد.";
 
     if (activeUsageSessionToken && !usageTerminalEventSent) {
-      activeUsageTerminalEventId = crypto.randomUUID();
       usageEventQueue = usageEventQueue
         .then(async () => {
           const failedRecorded = await sendUsageEvent(usageRequestId, "failed", files.length, {
