@@ -11,5 +11,11 @@ class_name = "QuotaGate"
 tag = "v1"
 new_sqlite_classes = ["QuotaGate"]
 
+[[d1_databases]]
+binding = "USAGE_DB"
+database_name = "b2t-ocr-usage"
+database_id = "54013fdc-8f83-4399-884f-26e0aeffea34"
+migrations_dir = "./migrations"
+
 [triggers]
 crons = ["* * * * *"]
