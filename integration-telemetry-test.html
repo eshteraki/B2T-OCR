@@ -675,7 +675,7 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
   }
   const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
   const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
-  const alignedCandidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
+  const rowCandidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
     .filter(entry => entry.bounds && entry.item !== labelItem)
     .map(entry => {
       const overlap = Math.max(0,
@@ -692,18 +692,17 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         centerX,
         sideOfLabel: centerX < labelCenterX ? "left" : "right"
       };
-    })
-    .filter(entry => entry.overlapRatio >= 0.35);
+    });
+  const alignedCandidates = rowCandidates.filter(entry => entry.overlapRatio >= 0.35);
   const candidates = alignedCandidates
     .filter(entry => entry.sideOfLabel === "left")
     .sort((a, b) => b.overlapRatio - a.overlapRatio ||
       ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
-  if (!candidates.length) {
-    debugEl.textContent = "متن هم‌ردیف و سمت چپ برچسب «" + fieldName + "» پیدا نشد.";
-    return null;
-  }
 
-  const candidate = candidates[0];
+  // Keep the legacy narrow pass diagnostic even when its left-of-label
+  // heuristic finds nothing; in that case OCR the label area, but never
+  // treat that fallback crop as a selected price region.
+  const candidate = candidates[0] || { item: labelItem, bounds: labelBounds };
   const bounds = candidate.bounds;
   const padX = Math.max(10, Math.round(labelHeight * 0.22));
   const padY = Math.max(8, Math.round(labelHeight * 0.18));
@@ -800,6 +799,46 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       "برش با کنتراست بیشتر",
       "سیاه‌وسفید با آستانه‌گذاری تطبیقی"
     ];
+    let priceRowBounds = null;
+    if (fieldName === "قیمت") {
+      const rowPad = Math.max(8, Math.round(labelHeight * 0.8));
+      const rowTop = Math.max(0, Math.floor(labelBounds.top - rowPad));
+      const rowBottom = Math.min(
+        previewEl.naturalHeight,
+        Math.ceil(labelBounds.bottom + rowPad)
+      );
+      // Diagnostic-only full-width strip: retain both sides of the label so
+      // RTL/LTR layout assumptions cannot discard adjacent text or digits.
+      priceRowBounds = {
+        left: 0,
+        top: rowTop,
+        right: previewEl.naturalWidth,
+        bottom: rowBottom
+      };
+      const rowCanvas = document.createElement("canvas");
+      rowCanvas.width = Math.max(1, Math.round(
+        (priceRowBounds.right - priceRowBounds.left) * scale
+      ));
+      rowCanvas.height = Math.max(1, Math.round(
+        (priceRowBounds.bottom - priceRowBounds.top) * scale
+      ));
+      const rowContext = rowCanvas.getContext("2d", { willReadFrequently: true });
+      rowContext.imageSmoothingEnabled = true;
+      rowContext.imageSmoothingQuality = "high";
+      rowContext.drawImage(
+        bitmap,
+        priceRowBounds.left,
+        priceRowBounds.top,
+        priceRowBounds.right - priceRowBounds.left,
+        priceRowBounds.bottom - priceRowBounds.top,
+        0,
+        0,
+        rowCanvas.width,
+        rowCanvas.height
+      );
+      canvases.push(rowCanvas);
+      variantNames.push("نوار تشخیصی تمام عرض ردیف قیمت");
+    }
     // For internal memory, also OCR the full value-side row. The detector's
     // original box can be too tight around Persian text and split/miss digits.
     if (fieldName === "حافظه داخلی") {
@@ -873,6 +912,24 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
           extractPriceCandidates(item.rawText, item.score, pass.variant)
         ))
       ];
+      const semanticPatterns = [
+        { state: "fixed_or_cut_price", pattern: /مقطوع/ },
+        { state: "negotiable", pattern: /توافقی/ },
+        { state: "free", pattern: /رایگان/ },
+        { state: "contact_for_price", pattern: /تماس\s*بگیرید/ }
+      ];
+      const semanticSignals = passes.flatMap(pass => pass.items.flatMap(item => {
+        const text = normalizedPersianText(item.rawText);
+        const reversed = Array.from(text).reverse().join("");
+        return semanticPatterns
+          .filter(entry => entry.pattern.test(text) || entry.pattern.test(reversed))
+          .map(entry => ({
+            source: pass.variant,
+            state: entry.state,
+            text: item.rawText,
+            score: item.score
+          }));
+      }));
       const validCandidates = priceCandidates.filter(item => item.structurallyValid);
       const valueGroups = new Map();
       for (const item of validCandidates) {
@@ -915,6 +972,17 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         sourceText: candidate.item.text,
         sourceScore: candidate.item.score,
         cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+        narrowCropFallbackUsed: candidates.length === 0,
+        labelBounds,
+        priceRowBounds,
+        candidateRegions: rowCandidates.map(entry => ({
+          text: entry.item.text,
+          score: entry.item.score,
+          bounds: entry.bounds,
+          overlapRatio: Number(entry.overlapRatio.toFixed(3)),
+          sideOfLabel: entry.sideOfLabel
+        })),
+        semanticSignals,
         passes,
         priceCandidates,
         validCandidates,
