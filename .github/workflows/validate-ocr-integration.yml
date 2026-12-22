@@ -26,6 +26,8 @@ jobs:
 
       - name: Check Worker JavaScript syntax
         run: node --check worker/index.js
+      - name: Test Worker API behavior
+        run: node worker/test.mjs
 
       - name: Extract and check browser module syntax
         shell: bash
