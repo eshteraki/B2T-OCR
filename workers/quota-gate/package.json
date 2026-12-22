@@ -1,0 +1,8 @@
+{
+  "name": "b2t-ocr-quota-gate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
