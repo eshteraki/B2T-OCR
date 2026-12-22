@@ -1246,18 +1246,36 @@ runBtn.addEventListener("click", async () => {
       "\nموفق: " + succeeded + "\nناموفق: " + failed +
       "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
   } catch (error) {
-    activeUsageSessionToken = await usageSessionPromise;
-    await usageEventQueue;
-    usageTerminalEventSent = true;
-    await sendUsageEvent(usageRequestId, "failed", files.length, {
-      phase: "ocr_initialization_or_batch_failure",
-      engine: "PaddleOCR-browser"
-    }, "ocr_initialization_failed");
-    activeUsageRequestId = null;
-    activeUsageSessionToken = null;
     const message = error && error.message ? error.message : String(error);
+
+    // OCR failures must be shown immediately; telemetry is best-effort only.
     setStatus("آماده‌سازی موتور OCR ناموفق بود:\n" + message);
     outputEl.textContent = "OCR اجرا نشد.";
+
+    if (activeUsageSessionToken && !usageTerminalEventSent) {
+      usageTerminalEventSent = true;
+      usageEventQueue = usageEventQueue
+        .then(() => sendUsageEvent(usageRequestId, "failed", files.length, {
+          phase: "ocr_initialization_or_batch_failure",
+          engine: "PaddleOCR-browser"
+        }, "ocr_initialization_failed"))
+        .catch(error => {
+          console.warn("B2T-OCR failure telemetry could not be queued:", error);
+          return false;
+        })
+        .finally(() => {
+          if (activeUsageRequestId === usageRequestId) {
+            activeUsageRequestId = null;
+            activeUsageSessionToken = null;
+          }
+        });
+    } else {
+      // No verified session exists yet, so skip telemetry without waiting for Turnstile.
+      if (activeUsageRequestId === usageRequestId) {
+        activeUsageRequestId = null;
+        activeUsageSessionToken = null;
+      }
+    }
   } finally {
     runBtn.disabled = selectedFiles.length === 0;
   }
