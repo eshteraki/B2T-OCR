@@ -1,3 +1,4 @@
+// Client telemetry only: this API does not enforce per-user or global usage limits.
 const ALLOWED_EVENT_TYPES = new Set([
   "reserved",
   "sent",
