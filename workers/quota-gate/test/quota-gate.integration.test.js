@@ -67,4 +67,38 @@ describe("QuotaGate Durable Object integration", () => {
     });
     expect(duplicate.status).toBe(409);
   });
+
+  it("rejects malformed JSON, non-object bodies, and coerced field types", async () => {
+    const headers = {
+      "content-type": "application/json",
+      authorization: `Bearer ${TEST_TOKEN}`,
+    };
+
+    const malformed = await SELF.fetch("https://quota-gate.test/reserve", {
+      method: "POST", headers, body: "{",
+    });
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({ error: "invalid_json" });
+
+    const arrayBody = await SELF.fetch("https://quota-gate.test/reserve", {
+      method: "POST", headers, body: "[]",
+    });
+    expect(arrayBody.status).toBe(400);
+    expect(await arrayBody.json()).toEqual({ error: "invalid_body" });
+
+    const coerced = await post("/reserve", {
+      request_id: { value: "bad" }, image_count: "1", prompt_tokens_estimate: "10",
+    });
+    expect(coerced.status).toBe(400);
+    expect(coerced.body.error).toBe("invalid_request_id");
+  });
+
+  it("returns not_found for unknown routes without parsing a body", async () => {
+    const response = await SELF.fetch("https://quota-gate.test/unknown", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not_found" });
+  });
 });
