@@ -1,0 +1,385 @@
+/**
+ * B2T-OCR quota prototype — Cloudflare Durable Object (SQLite).
+ * Prototype only: not wired to Groq, D1, or the OCR page.
+ */
+
+const LIMITS = Object.freeze({
+  rpm: 10,
+  rpd: 100,
+  imagesPerMinute: 3,
+  itpm: 7000,
+  otpm: 1000,
+  tpm: 8000,
+  tpd: 200000,
+  maxImagesPerRequest: 3,
+  maxPromptTokens: 400,
+  maxOutputTokens: 300,
+});
+
+const TEHRAN_OFFSET_MINUTES = 210;
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8" },
+  });
+}
+
+function getWindows(nowMs = Date.now()) {
+  const minuteStart = Math.floor(nowMs / 60000) * 60;
+  const tehran = new Date(nowMs + TEHRAN_OFFSET_MINUTES * 60000);
+  const y = tehran.getUTCFullYear();
+  const m = tehran.getUTCMonth() + 1;
+  const d = tehran.getUTCDate();
+  const tehranMidnightUtcMs =
+    Date.UTC(y, m - 1, d) - TEHRAN_OFFSET_MINUTES * 60000;
+
+  return {
+    minuteStart,
+    dayStart: Math.floor(tehranMidnightUtcMs / 1000),
+  };
+}
+
+function rows(result) {
+  return result.toArray();
+}
+
+export class QuotaGate {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS usage_counters (
+        window_type TEXT NOT NULL CHECK (window_type IN ('minute','day')),
+        window_start INTEGER NOT NULL,
+        request_count INTEGER NOT NULL DEFAULT 0,
+        image_count INTEGER NOT NULL DEFAULT 0,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        reserved_input_tokens INTEGER NOT NULL DEFAULT 0,
+        reserved_output_tokens INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (window_type, window_start)
+      );
+
+      CREATE TABLE IF NOT EXISTS usage_reservations (
+        request_id TEXT PRIMARY KEY NOT NULL,
+        minute_window_start INTEGER NOT NULL,
+        day_window_start INTEGER NOT NULL,
+        image_count INTEGER NOT NULL CHECK (image_count BETWEEN 1 AND 3),
+        estimated_input_tokens INTEGER NOT NULL,
+        reserved_output_tokens INTEGER NOT NULL,
+        actual_input_tokens INTEGER,
+        actual_output_tokens INTEGER,
+        status TEXT NOT NULL CHECK (
+          status IN ('reserved','sent','succeeded','failed','unknown','released')
+        ),
+        error_code TEXT,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_reservations_status_expiry
+      ON usage_reservations(status, expires_at);
+    `);
+  }
+
+  fetch(request) {
+    return this.handle(request);
+  }
+
+  async handle(request) {
+    const url = new URL(request.url);
+    if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+    try {
+      const body = await request.json();
+
+      if (url.pathname === "/reserve") return this.reserve(body);
+      if (url.pathname === "/mark-sent") return this.markSent(body);
+      if (url.pathname === "/complete") return this.complete(body);
+      if (url.pathname === "/release") return this.release(body);
+      if (url.pathname === "/release-expired") return this.releaseExpired();
+
+      return json({ error: "not_found" }, 404);
+    } catch (error) {
+      return json({
+        error: "request_failed",
+        message: error instanceof Error ? error.message : "unknown_error",
+      }, 400);
+    }
+  }
+
+  reserve(body) {
+    const requestId = String(body.request_id || "").trim();
+    const imageCount = Number(body.image_count);
+    const promptTokens = Number(body.prompt_tokens_estimate ?? LIMITS.maxPromptTokens);
+
+    if (!requestId || requestId.length > 128) {
+      return json({ error: "invalid_request_id" }, 400);
+    }
+    if (!Number.isInteger(imageCount) || imageCount < 1 ||
+        imageCount > LIMITS.maxImagesPerRequest) {
+      return json({ error: "invalid_image_count" }, 400);
+    }
+    if (!Number.isInteger(promptTokens) || promptTokens < 0 ||
+        promptTokens > LIMITS.maxPromptTokens) {
+      return json({ error: "invalid_prompt_tokens" }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    const { minuteStart, dayStart } = getWindows(now * 1000);
+    const estimatedInput = imageCount * 2048 + promptTokens;
+    const reservedOutput = LIMITS.maxOutputTokens;
+    const expiresAt = now + 180;
+
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const duplicate = rows(this.sql.exec(
+          "SELECT status FROM usage_reservations WHERE request_id = ?",
+          requestId,
+        ));
+        if (duplicate.length) throw new Error("duplicate_request_id");
+
+        this.bumpWindow("minute", minuteStart, {
+          requestCount: 1,
+          imageCount,
+          inputTokens: estimatedInput,
+          outputTokens: 0,
+          reservedInput: estimatedInput,
+          reservedOutput,
+          now,
+        });
+        this.bumpWindow("day", dayStart, {
+          requestCount: 1,
+          imageCount: 0,
+          inputTokens: estimatedInput,
+          outputTokens: 0,
+          reservedInput: estimatedInput,
+          reservedOutput,
+          now,
+        });
+
+        this.sql.exec(`
+          INSERT INTO usage_reservations (
+            request_id, minute_window_start, day_window_start, image_count,
+            estimated_input_tokens, reserved_output_tokens, status,
+            created_at, updated_at, expires_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'reserved', ?, ?, ?)
+        `, requestId, minuteStart, dayStart, imageCount,
+          estimatedInput, reservedOutput, now, now, expiresAt);
+      });
+      return json({
+        accepted: true,
+        request_id: requestId,
+        reserved_input_tokens: estimatedInput,
+        reserved_output_tokens: reservedOutput,
+        minute_window_start: minuteStart,
+        day_window_start: dayStart,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "reservation_failed";
+      const status = message === "duplicate_request_id" ? 409 : 429;
+      return json({ accepted: false, error: message }, status);
+    }
+  }
+
+  bumpWindow(type, start, delta) {
+    const current = rows(this.sql.exec(
+      "SELECT * FROM usage_counters WHERE window_type = ? AND window_start = ?",
+      type, start,
+    ))[0] || {
+      request_count: 0, image_count: 0, input_tokens: 0, output_tokens: 0,
+      reserved_input_tokens: 0, reserved_output_tokens: 0,
+    };
+
+    const next = {
+      requests: current.request_count + delta.requestCount,
+      images: current.image_count + delta.imageCount,
+      input: current.input_tokens + delta.inputTokens,
+      output: current.output_tokens + delta.outputTokens,
+      reservedInput: current.reserved_input_tokens + delta.reservedInput,
+      reservedOutput: current.reserved_output_tokens + delta.reservedOutput,
+    };
+
+    const checks = type === "minute"
+      ? [
+          [next.requests, LIMITS.rpm],
+          [next.images, LIMITS.imagesPerMinute],
+          [next.input + next.reservedInput - delta.inputTokens, LIMITS.itpm],
+          [next.output + next.reservedOutput, LIMITS.otpm],
+          [next.input + next.output + next.reservedInput + next.reservedOutput -
+            delta.inputTokens, LIMITS.tpm],
+        ]
+      : [
+          [next.requests, LIMITS.rpd],
+          [next.input + next.output + next.reservedInput + next.reservedOutput -
+            delta.inputTokens, LIMITS.tpd],
+        ];
+
+    if (checks.some(([value, limit]) => value > limit)) {
+      throw new Error(type === "minute" ? "minute_quota_exceeded" : "daily_quota_exceeded");
+    }
+
+    this.sql.exec(`
+      INSERT INTO usage_counters (
+        window_type, window_start, request_count, image_count,
+        input_tokens, output_tokens, reserved_input_tokens,
+        reserved_output_tokens, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(window_type, window_start) DO UPDATE SET
+        request_count = excluded.request_count,
+        image_count = excluded.image_count,
+        input_tokens = excluded.input_tokens,
+        output_tokens = excluded.output_tokens,
+        reserved_input_tokens = excluded.reserved_input_tokens,
+        reserved_output_tokens = excluded.reserved_output_tokens,
+        updated_at = excluded.updated_at
+    `, type, start, next.requests, next.images, next.input, next.output,
+      next.reservedInput, next.reservedOutput, delta.now);
+  }
+
+  markSent(body) {
+    const id = String(body.request_id || "").trim();
+    const now = Math.floor(Date.now() / 1000);
+    const changed = rows(this.sql.exec(`
+      UPDATE usage_reservations
+      SET status = 'sent', updated_at = ?
+      WHERE request_id = ? AND status = 'reserved'
+      RETURNING request_id
+    `, now, id));
+    return changed.length
+      ? json({ updated: true, status: "sent" })
+      : json({ updated: false, error: "reservation_not_found_or_not_reserved" }, 409);
+  }
+
+  complete(body) {
+    const id = String(body.request_id || "").trim();
+    const actualInput = Number(body.actual_input_tokens);
+    const actualOutput = Number(body.actual_output_tokens);
+    if (!Number.isInteger(actualInput) || actualInput < 0 ||
+        !Number.isInteger(actualOutput) || actualOutput < 0) {
+      return json({ error: "invalid_actual_usage" }, 400);
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const reservation = rows(this.sql.exec(
+          "SELECT * FROM usage_reservations WHERE request_id = ? AND status = 'sent'",
+          id,
+        ))[0];
+        if (!reservation) throw new Error("sent_reservation_not_found");
+
+        for (const [type, start] of [
+          ["minute", reservation.minute_window_start],
+          ["day", reservation.day_window_start],
+        ]) {
+          this.sql.exec(`
+            UPDATE usage_counters
+            SET reserved_input_tokens = MAX(0, reserved_input_tokens - ?),
+                reserved_output_tokens = MAX(0, reserved_output_tokens - ?),
+                input_tokens = input_tokens + ?,
+                output_tokens = output_tokens + ?,
+                updated_at = ?
+            WHERE window_type = ? AND window_start = ?
+          `, reservation.estimated_input_tokens, reservation.reserved_output_tokens,
+            actualInput, actualOutput, now, type, start);
+        }
+
+        this.sql.exec(`
+          UPDATE usage_reservations
+          SET actual_input_tokens = ?, actual_output_tokens = ?,
+              status = 'succeeded', updated_at = ?
+          WHERE request_id = ? AND status = 'sent'
+        `, actualInput, actualOutput, now, id);
+      });
+      return json({ completed: true, actual_input_tokens: actualInput,
+        actual_output_tokens: actualOutput });
+    } catch (error) {
+      return json({ completed: false,
+        error: error instanceof Error ? error.message : "completion_failed" }, 409);
+    }
+  }
+
+  release(body) {
+    const id = String(body.request_id || "").trim();
+    const now = Math.floor(Date.now() / 1000);
+    try {
+      this.ctx.storage.transactionSync(() => {
+        const reservation = rows(this.sql.exec(
+          "SELECT * FROM usage_reservations WHERE request_id = ? AND status = 'reserved'",
+          id,
+        ))[0];
+        if (!reservation) throw new Error("only_unsent_reservations_can_be_released");
+
+        this.releaseReservation(reservation, now, "released");
+      });
+      return json({ released: true });
+    } catch (error) {
+      return json({ released: false,
+        error: error instanceof Error ? error.message : "release_failed" }, 409);
+    }
+  }
+
+  releaseReservation(reservation, now, status) {
+    for (const [type, start] of [
+      ["minute", reservation.minute_window_start],
+      ["day", reservation.day_window_start],
+    ]) {
+      this.sql.exec(`
+        UPDATE usage_counters
+        SET request_count = MAX(0, request_count - 1),
+            image_count = MAX(0, image_count - ?),
+            reserved_input_tokens = MAX(0, reserved_input_tokens - ?),
+            reserved_output_tokens = MAX(0, reserved_output_tokens - ?),
+            updated_at = ?
+        WHERE window_type = ? AND window_start = ?
+      `, type === "minute" ? reservation.image_count : 0,
+        reservation.estimated_input_tokens, reservation.reserved_output_tokens,
+        now, type, start);
+    }
+    this.sql.exec(
+      "UPDATE usage_reservations SET status = ?, updated_at = ? WHERE request_id = ?",
+      status, now, reservation.request_id,
+    );
+  }
+
+  releaseExpired() {
+    const now = Math.floor(Date.now() / 1000);
+    let released = 0;
+    let markedUnknown = 0;
+
+    this.ctx.storage.transactionSync(() => {
+      const expired = rows(this.sql.exec(
+        "SELECT * FROM usage_reservations WHERE status IN ('reserved','sent') AND expires_at <= ?",
+        now,
+      ));
+      for (const reservation of expired) {
+        if (reservation.status === "reserved") {
+          this.releaseReservation(reservation, now, "released");
+          released++;
+        } else {
+          this.sql.exec(
+            "UPDATE usage_reservations SET status = 'unknown', updated_at = ? WHERE request_id = ? AND status = 'sent'",
+            now, reservation.request_id,
+          );
+          markedUnknown++;
+        }
+      }
+    });
+
+    return json({ released, marked_unknown: markedUnknown });
+  }
+}
+
+export default {
+  async fetch(request, env) {
+    const id = env.QUOTA_GATE.idFromName("b2t-ocr-global-quota");
+    return env.QUOTA_GATE.get(id).fetch(request);
+  },
+};
+
+export { LIMITS, getWindows };
