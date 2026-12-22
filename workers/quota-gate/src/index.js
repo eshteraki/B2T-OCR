@@ -449,7 +449,7 @@ export class QuotaGate {
 
   readOutbox() {
     const events = rows(this.sql.exec(
-      "SELECT event_id, payload_json FROM usage_event_outbox ORDER BY created_at, event_id LIMIT 100",
+      "SELECT event_id, payload_json FROM usage_event_outbox ORDER BY rowid LIMIT 100",
     )).map((row) => JSON.parse(row.payload_json));
     return json({ events });
   }
