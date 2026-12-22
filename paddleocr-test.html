@@ -36,6 +36,11 @@
     <p class="muted">پس از OCR اصلی، ناحیه روبه‌روی برچسب «قیمت» به‌صورت خودکار برش می‌خورد و در دو نسخه بزرگ‌نمایی‌شده (عادی و افزایش کنتراست) دوباره خوانده می‌شود.</p>
     <pre id="priceDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی قیمت انجام نشده است.</pre>
   </div>
+  <div class="panel">
+    <b>بازخوانی اختصاصی حافظه داخلی</b>
+    <p class="muted">مقدار حافظه داخلی جداگانه از ناحیه مقابل برچسب آن بازخوانی می‌شود؛ اگر اطمینان کافی نباشد، مقدار قطعی اعلام نمی‌شود.</p>
+    <pre id="memoryDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی حافظه داخلی انجام نشده است.</pre>
+  </div>
   <div class="panel warn">
     این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
   </div>
@@ -305,35 +310,15 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
-  const raw = String(text || "");
-  // Keep numeric-only OCR output in the exact order returned by the model.
-  // The price second-pass test showed that rawText "٥٥،٠٠٠،٠٠٠" was correct;
-  // reversing it here changed it into the incorrect "٠٠٠،٠٠٠،٥٥".
-  // Preserve the model's digit order and normalize only elsewhere if needed.
-  const numericOnly = /^[\s0-9\u0660-\u0669\u06F0-\u06F9.,،٫٬:+()\-\/]+$/u;
-  if (numericOnly.test(raw) && /[0-9\u0660-\u0669\u06F0-\u06F9]/u.test(raw)) {
-    return raw;
-  }
-
-  const parts = [];
-  let leftToRightRun = "";
-  // In mixed text, preserve Latin text, digits, and numeric separators.
-  const isLeftToRight = /[a-zA-Z0-9\u0660-\u0669\u06F0-\u06F9 :*./%+(),\-\u060C\u066B\u066C]/;
-  for (const ch of raw) {
-    if (!isLeftToRight.test(ch)) {
-      if (leftToRightRun) parts.push(leftToRightRun);
-      parts.push(ch);
-      leftToRightRun = "";
-    } else {
-      leftToRightRun += ch;
-    }
-  }
-  if (leftToRightRun) parts.push(leftToRightRun);
-  return parts.reverse().join("");
+  // Do not reverse OCR output here. Reversing individual Persian characters
+  // corrupts mixed Persian/Latin text and can move numeric values out of order.
+  // Keep the model output intact; the browser handles bidirectional rendering.
+  return String(text || "");
 }
 
 
 const priceDebugEl = document.getElementById("priceDebug");
+const memoryDebugEl = document.getElementById("memoryDebug");
 
 function getItemBounds(item) {
   const points = item && Array.isArray(item.poly) ? item.poly : [];
@@ -357,20 +342,20 @@ function normalizedPersianText(text) {
     .trim();
 }
 
-async function runPriceSecondPass(engine, items) {
-  priceDebugEl.textContent = "در حال پیدا کردن برچسب قیمت و بازخوانی کادر مقابل آن…";
-  const labelItem = items.find(item => /قیمت/.test(normalizedPersianText(item.text)));
+async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldName) {
+  debugEl.textContent = "در حال بازخوانی اختصاصی «" + fieldName + "»…";
+  const labelItem = items.find(item => labelPattern.test(normalizedPersianText(item.text)));
   if (!labelItem) {
-    priceDebugEl.textContent = "برچسب «قیمت» در خروجی OCR پیدا نشد؛ بازخوانی اختصاصی انجام نشد.";
-    return;
+    debugEl.textContent = "برچسب «" + fieldName + "» در OCR پیدا نشد.";
+    return null;
   }
   const labelBounds = getItemBounds(labelItem);
   if (!labelBounds) {
-    priceDebugEl.textContent = "مختصات برچسب قیمت معتبر نیست؛ بازخوانی اختصاصی انجام نشد.";
-    return;
+    debugEl.textContent = "مختصات برچسب «" + fieldName + "» معتبر نیست.";
+    return null;
   }
   const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
-  const labelHeight = labelBounds.bottom - labelBounds.top;
+  const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
   const candidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
     .filter(entry => entry.bounds && entry.item !== labelItem)
     .map(entry => {
@@ -391,8 +376,8 @@ async function runPriceSecondPass(engine, items) {
     .sort((a, b) => b.overlapRatio - a.overlapRatio ||
       ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
   if (!candidates.length) {
-    priceDebugEl.textContent = "کادر متنی هم‌ردیف و سمت چپ برچسب قیمت پیدا نشد؛ بازخوانی اختصاصی انجام نشد.";
-    return;
+    debugEl.textContent = "متن هم‌ردیف و سمت چپ برچسب «" + fieldName + "» پیدا نشد.";
+    return null;
   }
 
   const candidate = candidates[0];
@@ -424,49 +409,59 @@ async function runPriceSecondPass(engine, items) {
     contrastContext.drawImage(plainCanvas, 0, 0);
     const pixels = contrastContext.getImageData(0, 0, contrastCanvas.width, contrastCanvas.height);
     const data = pixels.data;
-    const contrast = 1.3;
     for (let i = 0; i < data.length; i += 4) {
       const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      const enhanced = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
+      const enhanced = Math.max(0, Math.min(255, (gray - 128) * 1.3 + 128));
       data[i] = enhanced;
       data[i + 1] = enhanced;
       data[i + 2] = enhanced;
     }
     contrastContext.putImageData(pixels, 0, 0);
 
-    const params = {
+    const results = await engine.predict([plainCanvas, contrastCanvas], {
       textDetLimitSideLen: 1280,
       textDetLimitType: "max",
       textDetMaxSideLimit: 4000
-    };
-    const results = await engine.predict([plainCanvas, contrastCanvas], params);
+    });
     const passes = results.map((result, index) => ({
-      variant: index === 0 ? "برش بزرگ‌نمایی‌شده" : "برش خاکستری با کنتراست بیشتر",
-      image: result.image,
-      metrics: result.metrics,
+      variant: index === 0 ? "برش بزرگ‌نمایی‌شده" : "برش با کنتراست بیشتر",
       items: (result.items || []).map(item => ({
         text: normalizedPersianText(item.text),
         rawText: item.text,
-        score: item.score,
-        poly: item.poly
+        score: item.score
       }))
     }));
-    priceDebugEl.textContent = JSON.stringify({
-      target: {
-        label: normalizedPersianText(labelItem.text),
-        labelScore: labelItem.score,
-        sourceText: candidate.item.text,
-        sourceScore: candidate.item.score,
-        sourceBounds: bounds,
-        cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
-        cropSize: { width: cropWidth, height: cropHeight },
-        scale
-      },
-      passes
+    const digitPattern = /[0-9٠-٩۰-۹]/g;
+    const candidatesText = passes.flatMap(pass => pass.items.map(item => ({
+      ...item,
+      digits: (item.rawText.match(digitPattern) || []).join("")
+    }))).filter(item => item.digits.length > 0);
+    const minDigits = fieldName === "قیمت" ? 5 : 2;
+    const best = candidatesText
+      .filter(item => item.digits.length >= minDigits && Number(item.score) >= 0.60)
+      .sort((a, b) => Number(b.score) - Number(a.score) || b.digits.length - a.digits.length)[0] || null;
+
+    debugEl.textContent = JSON.stringify({
+      field: fieldName,
+      label: normalizedPersianText(labelItem.text),
+      sourceText: candidate.item.text,
+      sourceScore: candidate.item.score,
+      cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+      passes,
+      selected: best
     }, null, 2);
+    return best ? { text: best.rawText, digits: best.digits, score: Number(best.score) } : null;
   } finally {
     if (bitmap && typeof bitmap.close === "function") bitmap.close();
   }
+}
+
+async function runPriceSecondPass(engine, items) {
+  return runFieldSecondPass(engine, items, /قیمت/, priceDebugEl, "قیمت");
+}
+
+async function runMemorySecondPass(engine, items) {
+  return runFieldSecondPass(engine, items, /حافظه\s*داخلی/, memoryDebugEl, "حافظه داخلی");
 }
 
 fileEl.addEventListener("change", () => {
@@ -485,14 +480,29 @@ runBtn.addEventListener("click", async () => {
   runBtn.disabled = true;
   outputEl.textContent = "";
   debugEl.textContent = "در حال جمع‌آوری جزئیات…";
+  priceDebugEl.textContent = "در انتظار بازخوانی قیمت…";
+  memoryDebugEl.textContent = "در انتظار بازخوانی حافظه داخلی…";
   try {
     const engine = await initializeOcr();
     setStatus("در حال تشخیص متن تصویر …");
     const [result] = await engine.predict(selectedFile);
     const items = result.items || [];
-    const lines = items.map(item => restoreArabicReadingOrder(item.text));
-    outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     const metrics = result.metrics || {};
+    const priceResult = await runPriceSecondPass(engine, items);
+    const memoryResult = await runMemorySecondPass(engine, items);
+
+    const lines = items.map(item => restoreArabicReadingOrder(item.text));
+    if (priceResult) {
+      lines.push("قیمت (بازخوانی اختصاصی): " + priceResult.text);
+    } else {
+      lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی");
+    }
+    if (memoryResult) {
+      lines.push("حافظه داخلی (بازخوانی اختصاصی): " + memoryResult.text);
+    } else {
+      lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
+    }
+    outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     debugEl.textContent = JSON.stringify({
       image: {
         name: selectedFile.name,
@@ -501,18 +511,18 @@ runBtn.addEventListener("click", async () => {
       },
       metrics,
       itemCount: items.length,
-      items
+      items,
+      fieldSecondPass: { price: priceResult, internalMemory: memoryResult }
     }, null, 2);
-    await runPriceSecondPass(engine, items);
     setStatus(
       "پردازش تمام شد.\n" +
       "تعداد ناحیه‌های شناسایی‌شده: " + (metrics.detectedBoxes ?? "نامشخص") + "\n" +
-      "تعداد خطوط خوانده‌شده: " + (metrics.recognizedCount ?? lines.length) + "\n" +
+      "تعداد خطوط خوانده‌شده: " + (metrics.recognizedCount ?? items.length) + "\n" +
       "زمان کل: " + (metrics.totalMs ?? "نامشخص") + " میلی‌ثانیه"
     );
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
-    setStatus("خطا در اجرای آزمایش:\n" + message + "\n\nاگر خطا مربوط به دریافت مدل بود، ممکن است دسترسی CDN یا مخزن مدل محدود باشد.");
+    setStatus("خطا در اجرای آزمایش:\n" + message + "\n\nاگر خطا مربوط به دریافت مدل بود، ممکن است دسترسی اینترنت به مخزن مدل محدود باشد.");
     outputEl.textContent = "OCR اجرا نشد.";
   } finally {
     runBtn.disabled = !selectedFile;
