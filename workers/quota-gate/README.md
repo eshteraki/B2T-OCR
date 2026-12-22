@@ -27,7 +27,17 @@ GitHub Actions also runs these tests when quota-gate files change on this protot
 
 The test suite covers quota constants, token estimates, time-window boundaries, Durable Object SQLite transactions, concurrent reservations, unknown-reservation reconciliation, and the authentication boundary. Vitest uses a dummy test-only token supplied through `vitest.config.js`; it is not a production credential.
 
-## Authentication setup\n\nFor any future deployment, create a strong random secret of at least 32 characters and set it with Wrangler (never commit it or put it in `wrangler.toml`):\n\n```sh\n npx wrangler secret put QUOTA_GATE_TOKEN\n```\n\nThe Worker returns `503 service_not_configured` if the secret is absent and `401 unauthorized` for missing or incorrect Bearer credentials.\n\n## Local development
+## Authentication setup
+
+For any future deployment, create a strong random secret of at least 32 characters and set it with Wrangler (never commit it or put it in `wrangler.toml`):
+
+```sh
+ npx wrangler secret put QUOTA_GATE_TOKEN
+```
+
+The Worker returns `503 service_not_configured` if the secret is absent and `401 unauthorized` for missing or incorrect Bearer credentials.
+
+## Local development
 
 From this directory:
 
