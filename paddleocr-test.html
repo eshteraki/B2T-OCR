@@ -561,8 +561,65 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
     }
     contrastContext.putImageData(pixels, 0, 0);
 
-    const canvases = [plainCanvas, contrastCanvas];
-    const variantNames = ["برش بزرگ‌نمایی‌شده", "برش با کنتراست بیشتر"];
+    const adaptiveCanvas = document.createElement("canvas");
+    adaptiveCanvas.width = plainCanvas.width;
+    adaptiveCanvas.height = plainCanvas.height;
+    const adaptiveContext = adaptiveCanvas.getContext("2d", { willReadFrequently: true });
+    adaptiveContext.drawImage(plainCanvas, 0, 0);
+    const adaptivePixels = adaptiveContext.getImageData(0, 0, adaptiveCanvas.width, adaptiveCanvas.height);
+    const adaptiveData = adaptivePixels.data;
+    const imageWidth = adaptiveCanvas.width;
+    const imageHeight = adaptiveCanvas.height;
+    const integralWidth = imageWidth + 1;
+    const integral = new Float64Array(integralWidth * (imageHeight + 1));
+    const grayValues = new Uint8Array(imageWidth * imageHeight);
+    for (let y = 0; y < imageHeight; y++) {
+      let rowSum = 0;
+      for (let x = 0; x < imageWidth; x++) {
+        const pixelIndex = (y * imageWidth + x) * 4;
+        const gray = Math.round(
+          0.299 * adaptiveData[pixelIndex] +
+          0.587 * adaptiveData[pixelIndex + 1] +
+          0.114 * adaptiveData[pixelIndex + 2]
+        );
+        grayValues[y * imageWidth + x] = gray;
+        rowSum += gray;
+        integral[(y + 1) * integralWidth + (x + 1)] =
+          integral[y * integralWidth + (x + 1)] + rowSum;
+      }
+    }
+    const thresholdRadius = 15;
+    const thresholdBias = 10;
+    for (let y = 0; y < imageHeight; y++) {
+      const y1 = Math.max(0, y - thresholdRadius);
+      const y2 = Math.min(imageHeight - 1, y + thresholdRadius);
+      for (let x = 0; x < imageWidth; x++) {
+        const x1 = Math.max(0, x - thresholdRadius);
+        const x2 = Math.min(imageWidth - 1, x + thresholdRadius);
+        const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+        const sum =
+          integral[(y2 + 1) * integralWidth + (x2 + 1)] -
+          integral[y1 * integralWidth + (x2 + 1)] -
+          integral[(y2 + 1) * integralWidth + x1] +
+          integral[y1 * integralWidth + x1];
+        const localMean = sum / count;
+        const gray = grayValues[y * imageWidth + x];
+        const binary = gray < localMean - thresholdBias ? 0 : 255;
+        const pixelIndex = (y * imageWidth + x) * 4;
+        adaptiveData[pixelIndex] = binary;
+        adaptiveData[pixelIndex + 1] = binary;
+        adaptiveData[pixelIndex + 2] = binary;
+        adaptiveData[pixelIndex + 3] = 255;
+      }
+    }
+    adaptiveContext.putImageData(adaptivePixels, 0, 0);
+
+    const canvases = [plainCanvas, contrastCanvas, adaptiveCanvas];
+    const variantNames = [
+      "برش بزرگ‌نمایی‌شده",
+      "برش با کنتراست بیشتر",
+      "سیاه‌وسفید با آستانه‌گذاری تطبیقی"
+    ];
     // For internal memory, also OCR the full value-side row. The detector's
     // original box can be too tight around Persian text and split/miss digits.
     if (fieldName === "حافظه داخلی") {
