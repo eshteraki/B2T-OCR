@@ -7,6 +7,7 @@ on:
       - "integration-test.html"
       - "worker/index.js"
       - "worker/test.mjs"
+      - "worker/wrangler.toml"
       - "worker/README.md"
       - ".github/workflows/validate-ocr-integration.yml"
   workflow_dispatch:
@@ -25,6 +26,24 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Validate Wrangler and D1 configuration
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+
+          config = tomllib.loads(Path("worker/wrangler.toml").read_text(encoding="utf-8"))
+          assert config.get("name") == "b2t-ocr-quota-worker", "Unexpected Worker name"
+          assert config.get("main") == "index.js", "Unexpected Worker entry point"
+          databases = config.get("d1_databases", [])
+          assert len(databases) == 1, "Expected exactly one D1 database binding"
+          database = databases[0]
+          assert database.get("binding") == "DB", "D1 binding must be DB"
+          assert database.get("database_name") == "b2t-ocr-usage", "Unexpected D1 database name"
+          assert database.get("database_id") == "54013fdc-8f83-4399-884f-26e0aeffea34", "Unexpected D1 database ID"
+          print("Wrangler and D1 configuration is valid.")
+          PY
 
       - name: Check Worker JavaScript syntax
         run: node --check worker/index.js
