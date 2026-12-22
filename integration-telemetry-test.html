@@ -906,9 +906,14 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         }).filter(item => item.digits.length > 0);
       }
 
+      // The full-row OCR is diagnostic-only. Keep it visible in the report,
+      // but exclude it from the legacy candidate/consensus decision path.
+      const priceDecisionPasses = passes.filter(pass =>
+        pass.variant !== "نوار تشخیصی تمام عرض ردیف قیمت"
+      );
       const priceCandidates = [
         ...extractPriceCandidates(candidate.item.text, candidate.item.score, "OCR اصلی"),
-        ...passes.flatMap(pass => pass.items.flatMap(item =>
+        ...priceDecisionPasses.flatMap(pass => pass.items.flatMap(item =>
           extractPriceCandidates(item.rawText, item.score, pass.variant)
         ))
       ];
