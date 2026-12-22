@@ -606,11 +606,11 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
 
       function extractPriceCandidates(text, score, source) {
         const normalized = normalizeDigits(text);
-        const tokens = normalized.match(/[0-9](?:[0-9\\s,٬،.٫]*[0-9])?/g) || [];
+        const tokens = normalized.match(/[0-9](?:[0-9\s,٬،.٫]*[0-9])?/g) || [];
         return tokens.map(token => {
           const digits = token.replace(/[^0-9]/g, "");
-          const separators = token.match(/[\\s,٬،.٫]/g) || [];
-          const groups = token.trim().split(/[\\s,٬،.٫]+/).filter(Boolean);
+          const separators = token.match(/[\s,٬،.٫]/g) || [];
+          const groups = token.trim().split(/[\s,٬،.٫]+/).filter(Boolean);
           const hasSeparators = separators.length > 0;
           const validGrouping = !hasSeparators ||
             (groups.length >= 2 && groups[0].length >= 1 && groups[0].length <= 3 &&
@@ -770,8 +770,8 @@ runBtn.addEventListener("click", async () => {
     }
     const hasMemoryLabel = items.some(item => {
       const text = normalizedPersianText(item.text);
-      return /حافظه\\s*داخلی/.test(text) ||
-        /حافظه\\s*داخلی/.test(Array.from(text).reverse().join(""));
+      return /حافظه\s*داخلی/.test(text) ||
+        /حافظه\s*داخلی/.test(Array.from(text).reverse().join(""));
     });
     if (hasMemoryLabel) {
       if (memoryResult) {
