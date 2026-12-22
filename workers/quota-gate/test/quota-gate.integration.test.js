@@ -52,6 +52,57 @@ beforeEach(async () => {
   });
 });
 
+describe("QuotaGate authentication boundary", () => {
+  it("fails closed without a secret and rejects an incorrect bearer token", async () => {
+    const namespace = {
+      idFromName: () => "singleton",
+      get: () => ({ fetch: async () => new Response("unexpected", { status: 200 }) }),
+    };
+    const missing = await worker.fetch(
+      new Request("https://quota-gate.test/reserve", { method: "POST" }),
+      { QUOTA_GATE: namespace },
+    );
+    expect(missing.status).toBe(503);
+
+    const incorrect = await worker.fetch(
+      new Request("https://quota-gate.test/reserve", {
+        method: "POST", headers: { authorization: "Bearer incorrect-token" },
+      }),
+      { QUOTA_GATE_TOKEN: TEST_TOKEN, QUOTA_GATE: namespace },
+    );
+    expect(incorrect.status).toBe(401);
+  });
+
+  it("forwards a correctly authenticated request to the global Durable Object", async () => {
+    let requestedId = null;
+    let forwarded = false;
+    const namespace = {
+      idFromName: (name) => {
+        requestedId = name;
+        return "singleton";
+      },
+      get: (id) => ({
+        fetch: async () => {
+          forwarded = id === "singleton";
+          return new Response(JSON.stringify({ forwarded: true }), {
+            headers: { "content-type": "application/json" },
+          });
+        },
+      }),
+    };
+    const response = await worker.fetch(
+      new Request("https://quota-gate.test/reserve", {
+        method: "POST", headers: { authorization: `Bearer ${TEST_TOKEN}` },
+      }),
+      { QUOTA_GATE_TOKEN: TEST_TOKEN, QUOTA_GATE: namespace },
+    );
+    expect(response.status).toBe(200);
+    expect(requestedId).toBe("b2t-ocr-global-quota");
+    expect(forwarded).toBe(true);
+    expect(await response.json()).toEqual({ forwarded: true });
+  });
+});
+
 describe("QuotaGate Durable Object integration", () => {
   it("atomically admits only three concurrent images in one minute", async () => {
     const ids = [id("parallel-a"), id("parallel-b"), id("parallel-c"), id("parallel-d")];
