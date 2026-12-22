@@ -105,6 +105,15 @@ describe("QuotaGate Durable Object integration", () => {
     expect(coerced.body.error).toBe("invalid_request_id");
   });
 
+  it("fails closed when D1 synchronization is requested without a D1 binding", async () => {
+    const response = await SELF.fetch("https://quota-gate.test/sync-d1", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TEST_TOKEN}` },
+    });
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "d1_not_configured" });
+  });
+
   it("returns not_found for unknown routes without parsing a body", async () => {
     const response = await SELF.fetch("https://quota-gate.test/unknown", {
       method: "POST",
