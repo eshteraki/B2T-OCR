@@ -55,13 +55,22 @@ export default {
       return json({ success: false, error: "database_binding_missing" }, 503);
     }
 
+    let body;
     try {
       const rawBody = await request.text();
-      if (!rawBody || rawBody.length > 12000) {
+      if (!rawBody || new TextEncoder().encode(rawBody).byteLength > 12000) {
         return json({ success: false, error: "invalid_body_size" }, 413);
       }
+      body = JSON.parse(rawBody);
+    } catch {
+      return json({ success: false, error: "invalid_json" }, 400);
+    }
 
-      const body = JSON.parse(rawBody);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json({ success: false, error: "invalid_payload" }, 400);
+    }
+
+    try {
       const eventId = typeof body.event_id === "string" ? body.event_id : "";
       const requestId = typeof body.request_id === "string" ? body.request_id : "";
       const eventType = typeof body.event_type === "string" ? body.event_type : "";
@@ -92,7 +101,7 @@ export default {
           (actualOutputTokens !== null && !isIntegerInRange(actualOutputTokens, 0, 1000000000000))) {
         return json({ success: false, error: "invalid_usage_values" }, 400);
       }
-      if (details && details.length > 4000) {
+      if (details && new TextEncoder().encode(details).byteLength > 4000) {
         return json({ success: false, error: "details_too_large" }, 400);
       }
 
@@ -135,11 +144,9 @@ export default {
         recorded ? 201 : 200
       );
     } catch (error) {
-      return json({
-        success: false,
-        error: "usage_record_failed",
-        message: error && error.message ? error.message : "unknown_error"
-      }, 500);
+      // Keep database/internal error details out of the public API response.
+      console.error("B2T-OCR usage insert failed:", error);
+      return json({ success: false, error: "usage_record_failed" }, 500);
     }
   }
 };
