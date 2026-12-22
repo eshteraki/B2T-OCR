@@ -1,2 +1,10 @@
 include:
   - vendor
+
+exclude:
+  - integration-test.html
+  - integration-test.pre-telemetry-hardening.html
+  - paddleocr-test.html
+  - paddleocr-test.backup-*.html
+  - backups/
+  - worker/
