@@ -48,6 +48,15 @@ function rows(result) {
   return result.toArray();
 }
 
+function validRequestId(value) {
+  return typeof value === "string" &&
+    /^[A-Za-z0-9._:-]{1,128}$/.test(value);
+}
+
+function isJsonObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
 export class QuotaGate {
   constructor(ctx, env) {
     this.ctx = ctx;
@@ -98,30 +107,34 @@ export class QuotaGate {
     const url = new URL(request.url);
     if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
 
-    try {
-      const body = await request.json();
+    const routes = ["/reserve", "/mark-sent", "/complete", "/release", "/release-expired"];
+    if (!routes.includes(url.pathname)) return json({ error: "not_found" }, 404);
 
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json({ error: "invalid_json" }, 400);
+    }
+    if (!isJsonObject(body)) return json({ error: "invalid_body" }, 400);
+
+    try {
       if (url.pathname === "/reserve") return this.reserve(body);
       if (url.pathname === "/mark-sent") return this.markSent(body);
       if (url.pathname === "/complete") return this.complete(body);
       if (url.pathname === "/release") return this.release(body);
-      if (url.pathname === "/release-expired") return this.releaseExpired();
-
-      return json({ error: "not_found" }, 404);
-    } catch (error) {
-      return json({
-        error: "request_failed",
-        message: error instanceof Error ? error.message : "unknown_error",
-      }, 400);
+      return this.releaseExpired();
+    } catch {
+      return json({ error: "request_failed" }, 500);
     }
   }
 
   reserve(body) {
-    const requestId = String(body.request_id || "").trim();
-    const imageCount = Number(body.image_count);
-    const promptTokens = Number(body.prompt_tokens_estimate ?? LIMITS.maxPromptTokens);
+    const requestId = body.request_id;
+    const imageCount = body.image_count;
+    const promptTokens = body.prompt_tokens_estimate ?? LIMITS.maxPromptTokens;
 
-    if (!requestId || requestId.length > 128) {
+    if (!validRequestId(requestId)) {
       return json({ error: "invalid_request_id" }, 400);
     }
     if (!Number.isInteger(imageCount) || imageCount < 1 ||
@@ -248,9 +261,9 @@ export class QuotaGate {
   }
 
   markSent(body) {
-    const id = String(body.request_id || "").trim();
+    const id = body.request_id;
     const now = Math.floor(Date.now() / 1000);
-    if (!id || id.length > 128) return json({ error: "invalid_request_id" }, 400);
+    if (!validRequestId(id)) return json({ error: "invalid_request_id" }, 400);
     const changed = rows(this.sql.exec(`
       UPDATE usage_reservations
       SET status = 'sent', updated_at = ?
@@ -263,12 +276,13 @@ export class QuotaGate {
   }
 
   complete(body) {
-    const id = String(body.request_id || "").trim();
-    const actualInput = Number(body.actual_input_tokens);
-    const actualOutput = Number(body.actual_output_tokens);
-    if (!id || id.length > 128 ||
+    const id = body.request_id;
+    const actualInput = body.actual_input_tokens;
+    const actualOutput = body.actual_output_tokens;
+    if (!validRequestId(id) ||
         !Number.isSafeInteger(actualInput) || actualInput < 0 ||
-        !Number.isSafeInteger(actualOutput) || actualOutput < 0) {
+        !Number.isSafeInteger(actualOutput) || actualOutput < 0 ||
+        actualInput > LIMITS.itpm || actualOutput > LIMITS.maxOutputTokens) {
       return json({ error: "invalid_actual_usage" }, 400);
     }
 
@@ -315,8 +329,8 @@ export class QuotaGate {
   }
 
   release(body) {
-    const id = String(body.request_id || "").trim();
-    if (!id || id.length > 128) return json({ error: "invalid_request_id" }, 400);
+    const id = body.request_id;
+    if (!validRequestId(id)) return json({ error: "invalid_request_id" }, 400);
     const now = Math.floor(Date.now() / 1000);
     try {
       this.ctx.storage.transactionSync(() => {
