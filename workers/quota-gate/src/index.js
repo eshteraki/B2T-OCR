@@ -276,7 +276,7 @@ export class QuotaGate {
     try {
       this.ctx.storage.transactionSync(() => {
         const reservation = rows(this.sql.exec(
-          "SELECT * FROM usage_reservations WHERE request_id = ? AND status = 'sent'",
+          "SELECT * FROM usage_reservations WHERE request_id = ? AND status IN ('sent','unknown')",
           id,
         ))[0];
         if (!reservation) throw new Error("sent_reservation_not_found");
@@ -301,7 +301,7 @@ export class QuotaGate {
           UPDATE usage_reservations
           SET actual_input_tokens = ?, actual_output_tokens = ?,
               status = 'succeeded', updated_at = ?
-          WHERE request_id = ? AND status = 'sent'
+          WHERE request_id = ? AND status IN ('sent','unknown')
         `, actualInput, actualOutput, now, id);
       });
       return json({ completed: true, actual_input_tokens: actualInput,
