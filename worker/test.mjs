@@ -208,6 +208,12 @@ const duplicate = await worker.fetch(request("/api/usage", event), env);
 assert.equal(duplicate.status, 200);
 assert.equal((await duplicate.json()).recorded, false);
 
+const validContentLength = await worker.fetch(request("/api/session", {}, {
+  headers: { "Content-Length": "2" }
+}), env);
+assert.equal(validContentLength.status, 400);
+assert.equal((await validContentLength.json()).error, "invalid_identifier");
+
 const oversizedByHeader = await worker.fetch(new Request("https://worker.test/api/usage", {
   method: "POST",
   headers: { Origin: ORIGIN, "Content-Type": "application/json", "Content-Length": "12001" },
