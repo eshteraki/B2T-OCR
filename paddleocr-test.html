@@ -310,10 +310,20 @@ async function initializeOcr() {
 // while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
 // does not currently apply that Arabic-specific post-processing.
 function restoreArabicReadingOrder(text) {
-  // Do not reverse OCR output here. Reversing individual Persian characters
-  // corrupts mixed Persian/Latin text and can move numeric values out of order.
-  // Keep the model output intact; the browser handles bidirectional rendering.
-  return String(text || "");
+  // The Arabic recognizer returns Arabic-script text in reverse reading order.
+  // Reverse Persian/Arabic text runs, but keep Latin words and numeric tokens
+  // in their original order so mixed values such as "Core i5" and "١٢٨" survive.
+  const parts = String(text || "").split(/(\\d+|[٠-٩۰-۹]+|[A-Za-z][A-Za-z0-9.+-]*)/g);
+  return parts.map(part => {
+    if (!part || /^\\d+$/.test(part) || /^[٠-٩۰-۹]+$/.test(part) ||
+        /^[A-Za-z][A-Za-z0-9.+-]*$/.test(part)) return part;
+    if (/[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]/.test(part)) {
+      return Array.from(part).reverse().join("");
+    }
+    return part;
+  }).join("")
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک");
 }
 
 
