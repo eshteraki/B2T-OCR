@@ -412,13 +412,12 @@ function restoreArabicReadingOrder(text) {
   const output = [];
   let words = [];
   let separators = [];
+  let pendingSpace = "";
 
   function flushRun() {
     if (!words.length) return;
     const reversedWords = words.slice().reverse().map(token => {
-      if (hasArabic(token) && !digitChars.test(token)) {
-        return Array.from(token).reverse().join("");
-      }
+      if (hasArabic(token) && !digitChars.test(token)) return Array.from(token).reverse().join("");
       return token;
     });
     let rebuilt = "";
@@ -433,18 +432,24 @@ function restoreArabicReadingOrder(text) {
 
   for (const token of tokens) {
     if (/^\s+$/.test(token)) {
-      if (words.length) separators.push(token);
-      else if (output.length) output.push(token);
+      if (words.length) pendingSpace += token;
+      else output.push(token);
       continue;
     }
     if (hasArabic(token) || isNumeric(token)) {
+      if (words.length && pendingSpace) separators.push(pendingSpace);
+      else if (!words.length && pendingSpace) output.push(pendingSpace);
+      pendingSpace = "";
       words.push(token);
     } else {
       flushRun();
+      if (pendingSpace) output.push(pendingSpace);
+      pendingSpace = "";
       output.push(token);
     }
   }
   flushRun();
+  if (pendingSpace) output.push(pendingSpace);
   return output.join("").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
 }
 
@@ -663,12 +668,12 @@ runBtn.addEventListener("click", async () => {
 
     const lines = items.map(item => restoreArabicReadingOrder(item.text));
     if (priceResult) {
-      lines.push("قیمت (بازخوانی اختصاصی): " + priceResult.text);
+      lines.push("قیمت (بازخوانی اختصاصی): " + restoreArabicReadingOrder(priceResult.text));
     } else {
       lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی");
     }
     if (memoryResult) {
-      lines.push("حافظه داخلی (بازخوانی اختصاصی): " + memoryResult.text);
+      lines.push("حافظه داخلی (بازخوانی اختصاصی): " + restoreArabicReadingOrder(memoryResult.text));
     } else {
       lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
     }
