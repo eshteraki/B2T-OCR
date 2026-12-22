@@ -2,11 +2,12 @@ name: Validate B2T-OCR integration
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'security/**']
     paths:
       - "integration-test.html"
       - "worker/index.js"
       - "worker/test.mjs"
+      - "worker/README.md"
       - ".github/workflows/validate-ocr-integration.yml"
   workflow_dispatch:
 
