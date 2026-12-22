@@ -114,7 +114,7 @@ function isCanonicalUuid(value) {
 async function readJsonBody(request, maxBytes = 12000) {
   const contentLength = request.headers.get("Content-Length");
   if (contentLength !== null) {
-    if (!/^\\d+$/.test(contentLength) || Number(contentLength) > maxBytes) {
+    if (!/^\d+$/.test(contentLength) || Number(contentLength) > maxBytes) {
       return { error: "invalid_body_size", status: 413 };
     }
   }
