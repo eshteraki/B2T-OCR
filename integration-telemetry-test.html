@@ -800,6 +800,7 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       "سیاه‌وسفید با آستانه‌گذاری تطبیقی"
     ];
     let priceRowBounds = null;
+    let priceRowCanvasInfo = null;
     if (fieldName === "قیمت") {
       const rowPad = Math.max(8, Math.round(labelHeight * 0.8));
       const rowTop = Math.max(0, Math.floor(labelBounds.top - rowPad));
@@ -815,27 +816,45 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         right: previewEl.naturalWidth,
         bottom: rowBottom
       };
+      const rowSourceWidth = Math.max(1, priceRowBounds.right - priceRowBounds.left);
+      const rowSourceHeight = Math.max(1, priceRowBounds.bottom - priceRowBounds.top);
+      // Bound diagnostic canvas memory and dimensions on large screenshots.
+      // Keep the intended enlargement when safe; otherwise downscale only
+      // this diagnostic strip. It never participates in price selection.
+      const maxDiagnosticPixels = 12 * 1024 * 1024;
+      const maxDiagnosticDimension = 8192;
+      const safeRowScale = Math.min(
+        scale,
+        maxDiagnosticDimension / rowSourceWidth,
+        maxDiagnosticDimension / rowSourceHeight,
+        Math.sqrt(maxDiagnosticPixels / (rowSourceWidth * rowSourceHeight))
+      );
       const rowCanvas = document.createElement("canvas");
-      rowCanvas.width = Math.max(1, Math.round(
-        (priceRowBounds.right - priceRowBounds.left) * scale
-      ));
-      rowCanvas.height = Math.max(1, Math.round(
-        (priceRowBounds.bottom - priceRowBounds.top) * scale
-      ));
+      rowCanvas.width = Math.max(1, Math.floor(rowSourceWidth * safeRowScale));
+      rowCanvas.height = Math.max(1, Math.floor(rowSourceHeight * safeRowScale));
       const rowContext = rowCanvas.getContext("2d", { willReadFrequently: true });
+      if (!rowContext) throw new Error("امکان ساخت بوم تشخیصی ردیف قیمت وجود ندارد.");
       rowContext.imageSmoothingEnabled = true;
       rowContext.imageSmoothingQuality = "high";
       rowContext.drawImage(
         bitmap,
         priceRowBounds.left,
         priceRowBounds.top,
-        priceRowBounds.right - priceRowBounds.left,
-        priceRowBounds.bottom - priceRowBounds.top,
+        rowSourceWidth,
+        rowSourceHeight,
         0,
         0,
         rowCanvas.width,
         rowCanvas.height
       );
+      priceRowCanvasInfo = {
+        width: rowCanvas.width,
+        height: rowCanvas.height,
+        scale: Number(safeRowScale.toFixed(4)),
+        pixelCount: rowCanvas.width * rowCanvas.height,
+        maxDiagnosticPixels,
+        maxDiagnosticDimension
+      };
       canvases.push(rowCanvas);
       variantNames.push("نوار تشخیصی تمام عرض ردیف قیمت");
     }
@@ -980,6 +999,7 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         narrowCropFallbackUsed: candidates.length === 0,
         labelBounds,
         priceRowBounds,
+        priceRowCanvasInfo,
         candidateRegions: rowCandidates.map(entry => ({
           text: entry.item.text,
           score: entry.item.score,
