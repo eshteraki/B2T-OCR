@@ -20,6 +20,24 @@ beforeEach(async () => {
   const namespace = env.QUOTA_GATE;
   const stub = namespace.get(namespace.idFromName("b2t-ocr-global-quota"));
   const { runInDurableObject } = await import("cloudflare:test");
+  await env.USAGE_DB.exec(`
+    CREATE TABLE IF NOT EXISTS usage_events (
+      event_id TEXT PRIMARY KEY NOT NULL,
+      request_id TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      status TEXT NOT NULL,
+      image_count INTEGER NOT NULL DEFAULT 0,
+      estimated_input_tokens INTEGER NOT NULL DEFAULT 0,
+      reserved_output_tokens INTEGER NOT NULL DEFAULT 0,
+      actual_input_tokens INTEGER,
+      actual_output_tokens INTEGER,
+      minute_window_start INTEGER,
+      day_window_start INTEGER,
+      error_code TEXT,
+      occurred_at INTEGER NOT NULL,
+      details_json TEXT
+    );
+  `);
   await env.USAGE_DB.prepare("DELETE FROM usage_events").run();
   await runInDurableObject(stub, async (_instance, state) => {
     state.storage.sql.exec("DELETE FROM usage_event_outbox");
