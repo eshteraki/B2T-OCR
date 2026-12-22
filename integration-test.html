@@ -1023,8 +1023,8 @@ runBtn.addEventListener("click", async () => {
           }
         }
 
-        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\\n" +
-          (lines.join("\\n") || "متنی شناسایی نشد."));
+        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\n" +
+          (lines.join("\n") || "متنی شناسایی نشد."));
         debugReports.push({ file: file.name, metrics, itemCount: items.length, items,
           fieldSecondPass: { price: priceResult, internalMemory: memoryResult } });
         priceReports.push({ file: file.name, report: priceDebugEl.textContent });
@@ -1034,25 +1034,25 @@ runBtn.addEventListener("click", async () => {
       } catch (error) {
         failed++;
         const message = error && error.message ? error.message : String(error);
-        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\\nخطا: " + message);
+        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\nخطا: " + message);
         debugReports.push({ file: file.name, error: message });
         priceReports.push({ file: file.name, report: "برای این تصویر بازخوانی قیمت انجام نشد." });
         priceSplitReports.push({ file: file.name, report: "برای این تصویر آزمایش ۲۱ انجام نشد." });
         memoryReports.push({ file: file.name, report: "برای این تصویر بازخوانی حافظه انجام نشد." });
       }
-      outputEl.textContent = outputReports.join("\\n\\n");
+      outputEl.textContent = outputReports.join("\n\n");
     }
 
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
     priceSplitDebugEl.textContent = JSON.stringify(priceSplitReports, null, 2);
     memoryDebugEl.textContent = JSON.stringify(memoryReports, null, 2);
-    setStatus("پردازش مجموعه تصاویر تمام شد.\\nتعداد تصاویر: " + files.length +
-      "\\nموفق: " + succeeded + "\\nناموفق: " + failed +
-      "\\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
+    setStatus("پردازش مجموعه تصاویر تمام شد.\nتعداد تصاویر: " + files.length +
+      "\nموفق: " + succeeded + "\nناموفق: " + failed +
+      "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
-    setStatus("آماده‌سازی موتور OCR ناموفق بود:\\n" + message);
+    setStatus("آماده‌سازی موتور OCR ناموفق بود:\n" + message);
     outputEl.textContent = "OCR اجرا نشد.";
   } finally {
     runBtn.disabled = selectedFiles.length === 0;
