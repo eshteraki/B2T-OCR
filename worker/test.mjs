@@ -189,10 +189,12 @@ const wrongRequestId = await worker.fetch(request("/api/usage", {
 assert.equal(wrongRequestId.status, 403);
 assert.equal((await wrongRequestId.json()).error, "invalid_or_expired_session");
 
+const [tokenPayload, tokenSignature] = sessionBody.session_token.split(".");
+const changedSignatureFirstChar = (tokenSignature[0] === "A" ? "B" : "A") + tokenSignature.slice(1);
 const tamperedToken = await worker.fetch(request("/api/usage", {
   ...event,
   event_id: "66666666-6666-4666-8666-666666666666",
-  session_token: sessionBody.session_token.slice(0, -1) + "x"
+  session_token: tokenPayload + "." + changedSignatureFirstChar
 }), env);
 assert.equal(tamperedToken.status, 403);
 
