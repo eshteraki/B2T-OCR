@@ -14,6 +14,8 @@ The D1 binding name is `DB`. The database is configured in `wrangler.toml`.
 
 ## Event lifecycle
 
+The browser integration page sends telemetry asynchronously so a slow usage API does not hold up local OCR startup. Telemetry requests are aborted after five seconds, and terminal events use the Fetch keepalive option where supported.
+
 The browser integration page currently emits:
 
 - `reserved`: the user started an OCR batch. This is an activity marker only; it does not reserve tokens or enforce a quota.
