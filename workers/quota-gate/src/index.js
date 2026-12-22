@@ -556,6 +556,41 @@ function constantTimeTokenMatch(provided, expected) {
   return difference === 0;
 }
 
+async function syncOutbox(stub, db) {
+  const outboxResponse = await stub.fetch(new Request("https://quota-gate.internal/outbox", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  }));
+  if (!outboxResponse.ok) throw new Error("outbox_read_failed");
+  const { events } = await outboxResponse.json();
+  if (!Array.isArray(events) || events.length === 0) return { synced_count: 0 };
+
+  const statements = events.map((event) => db.prepare(`
+    INSERT OR IGNORE INTO usage_events (
+      event_id, request_id, event_type, status, image_count,
+      estimated_input_tokens, reserved_output_tokens, actual_input_tokens,
+      actual_output_tokens, minute_window_start, day_window_start,
+      error_code, occurred_at, details_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).bind(
+    event.event_id, event.request_id, event.event_type, event.status,
+    event.image_count, event.estimated_input_tokens, event.reserved_output_tokens,
+    event.actual_input_tokens, event.actual_output_tokens,
+    event.minute_window_start, event.day_window_start, event.error_code,
+    event.occurred_at, null,
+  ));
+  await db.batch(statements);
+
+  const ackResponse = await stub.fetch(new Request("https://quota-gate.internal/ack-outbox", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ event_ids: events.map((event) => event.event_id) }),
+  }));
+  if (!ackResponse.ok) throw new Error("outbox_ack_failed");
+  return { synced_count: events.length };
+}
+
 export default {
   async fetch(request, env) {
     const expected = env.QUOTA_GATE_TOKEN;
@@ -564,15 +599,24 @@ export default {
     }
 
     const authorization = request.headers.get("authorization") || "";
-    const match = /^Bearer ([^\s]+)$/.exec(authorization);
+    const match = /^Bearer ([^\\s]+)$/.exec(authorization);
     if (!match || !constantTimeTokenMatch(match[1], expected)) {
       return json({ error: "unauthorized" }, 401);
     }
 
     const id = env.QUOTA_GATE.idFromName("b2t-ocr-global-quota");
-    return env.QUOTA_GATE.get(id).fetch(request);
+    const stub = env.QUOTA_GATE.get(id);
+    if (new URL(request.url).pathname === "/sync-d1") {
+      if (!env.USAGE_DB) return json({ error: "d1_not_configured" }, 503);
+      try {
+        return json(await syncOutbox(stub, env.USAGE_DB));
+      } catch {
+        return json({ error: "d1_sync_failed" }, 502);
+      }
+    }
+    return stub.fetch(request);
   },
-};
+};;
 
 export { LIMITS, getWindows, estimateInputTokens, constantTimeTokenMatch };
 
