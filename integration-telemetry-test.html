@@ -559,7 +559,7 @@ async function initializeOcr() {
         textDetectionModelAsset: { url: detTarUrl },
         textRecognitionModelName: REC_MODEL_NAME,
         textRecognitionModelAsset: { url: recTarUrl },
-        ortOptions: { backend: "wasm", wasmPaths: new URL("./vendor/", document.baseURI).href, numThreads: 1, simd: true },
+        ortOptions: { backend: "wasm", wasmPaths: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/feature/paddleocr-main-migration/vendor/", numThreads: 1, simd: true },
         textDetectionBatchSize: 1,
         textRecognitionBatchSize: 2
       });
