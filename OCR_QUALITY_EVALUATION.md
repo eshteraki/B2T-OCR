@@ -125,3 +125,17 @@ The user supplied nine human-labeled reference prices and the corresponding OCR/
 ### Current decision
 
 Keep PaddleOCR on the feature branch and keep the public Tesseract page unchanged. Do not merge or deploy. The next code experiment should be diagnostic-only: broaden price-row observation and improve semantic classification, without allowing the new diagnostic to choose or confirm a price.
+
+
+### Repeat execution after ONNX Runtime WASM fix — sample 9 (2026-12-23)
+
+The user reran the same Golden Hermes Diesel shoes screenshot after the explicit ONNX Runtime WASM asset-path change (commit `538cb640671b045a0bb27502dbc182b89c073112`). This confirms the browser OCR engine now initializes and completes inference:
+
+- Image processing: 1/1 succeeded; detection 1,061.8 ms; recognition 5,886.1 ms; total 6,983.7 ms; 21 detected and recognized boxes.
+- Detection model (4.6 MB), Persian recognition model (7.7 MB), and dictionary all loaded successfully. The earlier WASM backend initialization failure is no longer present in this run.
+- Full-page text was partially readable (e.g. product title «کفش گلدن هرمس دیزل»), but multiple Persian words were still corrupted or reversed; this is not yet a full-text quality pass.
+- Normal price pass again found no structurally valid amount. OCR mixed the «قیمت» label with a stray digit («قامو١»); all normal/variant candidates were rejected.
+- Experiment 21 again isolated «مقطوع» on one side and «تومان» plus «۱۲،۰۰،۰۰۰» on the other. The recognized amount has confidence 0.6909 and is 12,000,000 toman, while the user's labeled reference for this sample is 14,000,000 toman: a 2,000,000-toman (14.3%) under-read. It remains diagnostic-only and must not be surfaced as a selected price.
+- This repeat confirms the previous observation rather than providing independent validation: same image, same OCR model family, same incorrect split-diagnostic amount.
+
+**Updated status:** WASM/runtime loading blocker resolved on the preview branch. OCR execution is operational, but price extraction still fails the labeled sample 9 and must remain manual-review-only. No production page change, merge, or deployment is authorized.
