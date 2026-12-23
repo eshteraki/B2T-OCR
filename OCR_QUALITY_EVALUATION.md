@@ -139,3 +139,17 @@ The user reran the same Golden Hermes Diesel shoes screenshot after the explicit
 - This repeat confirms the previous observation rather than providing independent validation: same image, same OCR model family, same incorrect split-diagnostic amount.
 
 **Updated status:** WASM/runtime loading blocker resolved on the preview branch. OCR execution is operational, but price extraction still fails the labeled sample 9 and must remain manual-review-only. No production page change, merge, or deployment is authorized.
+
+
+### Final price-extraction attempt — continuous value-side crop (2026-12-23)
+
+The final permitted code attempt adds one bounded OCR pass to `integration-telemetry-test.html`:
+
+- Detect the «قیمت» label from the original OCR geometry and crop the complete adjacent value-side strip from the left image edge to just before the label.
+- OCR that entire strip continuously at up to 3.5× scale, with the same 12-megapixel / 8,192-pixel memory caps. No arbitrary left/right split is used for this pass.
+- Preserve the existing narrow crop and full-width diagnostic. The full-width strip remains diagnostic-only; the new continuous value-side crop is included among price candidates and semantic observations.
+- Do not infer a corrected amount from context, price plausibility, or agreement between transforms. The same PaddleOCR model's repeated readings remain correlated; no amount is auto-confirmed by this change. Ambiguous or conflicting results stay manual-review-only.
+
+This is a single targeted geometry experiment, not evidence of improved accuracy yet. The required final evaluation is a fresh run against the same nine labeled samples, recording exact price matches, incorrect numeric candidates, candidate coverage, and manual-review rate. The nine source images are not all present in the Library; only the available stored images/reports can be checked locally, so the complete nine-image rerun still requires the user's local test selection. No Qwen-vs-Paddle comparison result is currently documented; the historical Groq logs establish request usage/limits, not per-image accuracy.
+
+**Attempt status:** code committed to `feature/paddleocr-main-migration` as `509bf920dfa3810ed67adc0c7050f327678bd06f`. Await CI and the one final preview run. Do not merge, change GitHub Pages `main`, or deploy the Worker.
