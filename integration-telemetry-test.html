@@ -801,6 +801,8 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
     ];
     let priceRowBounds = null;
     let priceRowCanvasInfo = null;
+    let priceValueBounds = null;
+    let priceValueCanvasInfo = null;
     if (fieldName === "قیمت") {
       const rowPad = Math.max(8, Math.round(labelHeight * 0.8));
       const rowTop = Math.max(0, Math.floor(labelBounds.top - rowPad));
@@ -857,6 +859,57 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
       };
       canvases.push(rowCanvas);
       variantNames.push("نوار تشخیصی تمام عرض ردیف قیمت");
+
+      // Final price-region attempt: OCR the complete value side of the price
+      // label as one continuous strip. Avoid arbitrary splits and single-box
+      // selection that can sever currency words or digit groups.
+      const valueGap = Math.max(3, Math.round(labelHeight * 0.08));
+      const valueRight = Math.max(1, Math.min(
+        previewEl.naturalWidth,
+        Math.floor(labelBounds.left - valueGap)
+      ));
+      priceValueBounds = {
+        left: 0,
+        top: rowTop,
+        right: valueRight,
+        bottom: rowBottom
+      };
+      const valueSourceWidth = Math.max(1, priceValueBounds.right - priceValueBounds.left);
+      const valueSourceHeight = Math.max(1, priceValueBounds.bottom - priceValueBounds.top);
+      const safeValueScale = Math.min(
+        3.5,
+        maxDiagnosticDimension / valueSourceWidth,
+        maxDiagnosticDimension / valueSourceHeight,
+        Math.sqrt(maxDiagnosticPixels / (valueSourceWidth * valueSourceHeight))
+      );
+      const valueCanvas = document.createElement("canvas");
+      valueCanvas.width = Math.max(1, Math.floor(valueSourceWidth * safeValueScale));
+      valueCanvas.height = Math.max(1, Math.floor(valueSourceHeight * safeValueScale));
+      const valueContext = valueCanvas.getContext("2d", { willReadFrequently: true });
+      if (!valueContext) throw new Error("امکان ساخت برش کامل سمت مقدار قیمت وجود ندارد.");
+      valueContext.imageSmoothingEnabled = true;
+      valueContext.imageSmoothingQuality = "high";
+      valueContext.drawImage(
+        bitmap,
+        priceValueBounds.left,
+        priceValueBounds.top,
+        valueSourceWidth,
+        valueSourceHeight,
+        0,
+        0,
+        valueCanvas.width,
+        valueCanvas.height
+      );
+      priceValueCanvasInfo = {
+        width: valueCanvas.width,
+        height: valueCanvas.height,
+        scale: Number(safeValueScale.toFixed(4)),
+        pixelCount: valueCanvas.width * valueCanvas.height,
+        maxDiagnosticPixels,
+        maxDiagnosticDimension
+      };
+      canvases.push(valueCanvas);
+      variantNames.push("برش پیوسته تمام سمت مقدار قیمت");
     }
     // For internal memory, also OCR the full value-side row. The detector's
     // original box can be too tight around Persian text and split/miss digits.
@@ -1017,6 +1070,8 @@ async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldNam
         labelBounds,
         priceRowBounds,
         priceRowCanvasInfo,
+        priceValueBounds,
+        priceValueCanvasInfo,
         candidateRegions: rowCandidates.map(entry => ({
           text: entry.item.text,
           score: entry.item.score,
