@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.06 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.07 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -76,7 +76,7 @@
 <main>
   <header class="hero">
     <div class="brand">B2T · POST BUILDER</div>
-    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.06 | زمان ایران: در حال تنظیم…</div>
+    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.07 | زمان ایران: در حال تنظیم…</div>
     <h1>ساخت پست آگهی</h1>
     <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
   </header>
@@ -173,20 +173,9 @@
   const mainInput = $('mainImage');
   const editedText = $('editedText');
   const caption = $('caption');
-  // Version is static; the displayed clock is always formatted in Iran time.
+  // Static build marker; live clock is intentionally omitted.
   const buildStamp = $('buildStamp');
-  if (buildStamp) {
-    try {
-      const iranTime = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-        timeZone: 'Asia/Tehran',
-        year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-      }).format(new Date());
-      buildStamp.textContent = 'نسخه 2026.12.24.06 | زمان ایران: ' + iranTime;
-    } catch (error) {
-      buildStamp.textContent = 'نسخه 2026.12.24.06 | ساعت ایران در این مرورگر قابل محاسبه نیست';
-    }
-  }
+  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.07';
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -295,7 +284,7 @@
       const originalLine = lines[index];
       // Ignore quoted/breadcrumb-like OCR rows when they appear in either of the first two lines.
       // Strip bidi controls before checking so RTL marks do not hide the leading > character.
-      if (index < 2 && originalLine.replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, '').trimStart().startsWith('>')) continue;
+      if (index < 2 && originalLine.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trimStart().startsWith('>')) continue;
       const line = normalize(originalLine);
       const nextLine = normalize(lines[index + 1] || '');
 
@@ -702,43 +691,17 @@
 
   mainInput.addEventListener('change', () => {
     const file = (mainInput.files || [])[0];
+    if (!file) return;
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    state.mainUrl = URL.createObjectURL(file);
     const liveWrap = $('mainImageLiveWrap');
     const liveImage = $('mainImageLivePreview');
-    if (!file) {
-      liveImage.removeAttribute('src');
-      liveWrap.classList.add('hidden');
-      return;
-    }
-    if (!file.type || !file.type.startsWith('image/')) {
-      setStatus('mainImageStatus','فایل انتخاب‌شده تصویر شناخته‌شده‌ای نیست: ' + (file.type || 'نوع نامشخص'));
-      return;
-    }
-    setStatus('mainImageStatus','در حال خواندن تصویر: ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
+    liveImage.onload = () => setStatus('mainImageStatus','عکس اصلی با موفقیت نمایش داده شد: ' + file.name);
+    liveImage.onerror = () => setStatus('mainImageStatus','فایل انتخاب شد اما مرورگر نتوانست تصویر را نمایش دهد. لطفاً JPG، PNG یا WEBP را امتحان کنید.');
+    liveImage.src = state.mainUrl;
     liveWrap.classList.remove('hidden');
-    liveWrap.style.display = 'block';
-    liveImage.style.display = 'block';
-    liveImage.style.maxWidth = '100%';
-    liveImage.style.maxHeight = '420px';
-    liveImage.style.width = 'auto';
-    liveImage.style.height = 'auto';
-    liveImage.onload = () => {
-      state.mainUrl = liveImage.src;
-      setStatus('mainImageStatus','تصویر با موفقیت بارگذاری شد · ' + file.name + ' · ' + liveImage.naturalWidth + '×' + liveImage.naturalHeight);
-      updatePreview();
-    };
-    liveImage.onerror = () => {
-      setStatus('mainImageStatus','خطا در نمایش تصویر · نوع: ' + (file.type || 'نامشخص') + ' · حجم: ' + file.size + ' بایت');
-    };
-    const reader = new FileReader();
-    reader.onerror = () => setStatus('mainImageStatus','مرورگر نتوانست فایل تصویر را بخواند. لطفاً فایل را دوباره انتخاب کنید.');
-    reader.onload = () => {
-      if (typeof reader.result !== 'string' || !reader.result.startsWith('data:image/')) {
-        setStatus('mainImageStatus','فایل خوانده شد اما دادهٔ تصویر معتبر تولید نشد.');
-        return;
-      }
-      liveImage.src = reader.result;
-    };
-    reader.readAsDataURL(file);
+    setStatus('mainImageStatus','در حال بارگذاری تصویر: ' + file.name);
+    updatePreview();
   });
 
   $('price').addEventListener('input', () => {
