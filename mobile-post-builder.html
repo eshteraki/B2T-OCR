@@ -514,9 +514,9 @@
     const priceLine = price ? 'قیمت: ' + price : '';
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
-    const categoryLines = [groupName, subgroupName].filter(Boolean).join('\\n');
+    const categoryLines = [groupName, subgroupName].filter(Boolean).join('\n');
     if (!text) {
-      caption.value = [categoryLines, priceLine].filter(Boolean).join('\\n');
+      caption.value = [categoryLines, priceLine].filter(Boolean).join('\n');
       return;
     }
 
