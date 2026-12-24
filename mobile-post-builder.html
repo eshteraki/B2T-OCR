@@ -152,7 +152,6 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -161,6 +160,33 @@
   const mainInput = $('mainImage');
   const editedText = $('editedText');
   const caption = $('caption');
+
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (window.__b2tTesseractLoading) return window.__b2tTesseractLoading;
+    window.__b2tTesseractLoading = new Promise((resolve, reject) => {
+      const sources = [
+        'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js',
+        'https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js'
+      ];
+      let index = 0;
+      const tryNext = () => {
+        if (index >= sources.length) { reject(new Error('بارگیری کتابخانه OCR از CDN ناموفق بود')); return; }
+        const script = document.createElement('script');
+        script.src = sources[index++];
+        script.onload = () => window.Tesseract ? resolve(window.Tesseract) : tryNext();
+        script.onerror = tryNext;
+        document.head.appendChild(script);
+      };
+      tryNext();
+    });
+    return window.__b2tTesseractLoading;
+  }
+
+  window.addEventListener('error', (event) => {
+    const status = $('ocrStatus');
+    if (status) status.textContent = 'خطای اجرای صفحه: ' + (event.message || 'خطای جاوااسکریپت');
+  });
 
   function setStatus(id, message) { $(id).textContent = message; }
   function showPhaseB() {
@@ -214,6 +240,7 @@
       const image = document.createElement('img');
       image.src = url;
       image.alt = 'تصویر OCR شماره ' + (index + 1);
+      image.onerror = () => { image.alt = 'نمایش تصویر ناموفق بود: ' + file.name; image.style.display = 'none'; item.textContent += ' · خطا در نمایش تصویر'; };
       const name = document.createElement('span');
       name.textContent = (index + 1) + '. ' + file.name + ' · برای بزرگ‌نمایی بزنید';
       card.append(image, name);
@@ -366,7 +393,8 @@
     editedText.value = '';
     const chunks = [];
     try {
-      setStatus('ocrStatus','در حال آماده‌سازی موتور OCR فارسی و انگلیسی…');
+      setStatus('ocrStatus','در حال بارگیری موتور OCR؛ لطفاً منتظر بمانید…');
+      const Tesseract = await loadTesseract();
       state.worker = await Tesseract.createWorker('fas+eng', 1, {
         workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/worker.min.js',
         corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
