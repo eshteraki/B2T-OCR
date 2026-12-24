@@ -100,6 +100,9 @@
     <div id="ocrStatus" class="status" role="status" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
     <label class="field-label" for="editedText">متن استخراج‌شده و قابل ویرایش</label>
     <textarea id="editedText" placeholder="خروجی OCR اینجا نمایش داده می‌شود. متن را بررسی و اصلاح کنید."></textarea>
+    <div class="actions">
+      <button id="copyExtractedText" class="soft" type="button">کپی متن و قیمت</button>
+    </div>
     <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود. قیمت را در مرحله بعد خودتان در فیلد جداگانه وارد می‌کنید.</div>
     <div class="actions">
       <button id="continue" class="dark" type="button">پایان ویرایش و ادامه</button>
@@ -281,6 +284,36 @@
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && !$('imageDialog').hidden) closeImageDialog();
+  });
+
+  $('copyExtractedText').addEventListener('click', async () => {
+    const text = editedText.value.trim();
+    const price = $('price').value.trim();
+    const combined = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\\n\\n');
+    if (!combined) {
+      setStatus('ocrStatus','هنوز متنی یا قیمتی برای کپی وجود ندارد.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(combined);
+      } else {
+        const temporary = document.createElement('textarea');
+        temporary.value = combined;
+        temporary.setAttribute('readonly', '');
+        temporary.style.position = 'fixed';
+        temporary.style.opacity = '0';
+        document.body.append(temporary);
+        temporary.select();
+        const copied = document.execCommand('copy');
+        temporary.remove();
+        if (!copied) throw new Error('Clipboard copy was not available');
+      }
+      setStatus('ocrStatus','متن و قیمت در کلیپ‌بورد کپی شد؛ حالا می‌توانید آن را اینجا ارسال کنید.');
+    } catch (error) {
+      console.error(error);
+      setStatus('ocrStatus','کپی خودکار انجام نشد. متن را انتخاب و دستی کپی کنید.');
+    }
   });
 
   $('continue').addEventListener('click', () => {
