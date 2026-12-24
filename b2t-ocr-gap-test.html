@@ -132,7 +132,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
    // A geometric gap is not sufficient by itself: both sides must contain
    // at least one meaningful letter/number token. This rejects isolated OCR
    // artifacts such as "~" and "<" being mistaken for field values.
-   const meaningful = token => /[\p{L}\\p{N}]/u.test(token.text || '');
+   const meaningful = token => /[\p{L}\p{N}]/u.test(token.text || '');
    const validBreaks = breaks.filter(b =>
      ws.slice(0,b.at+1).some(meaningful) &&
      ws.slice(b.at+1).some(meaningful)
