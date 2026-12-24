@@ -44,6 +44,18 @@
     .green{background:#ecfdf3;color:#17663a}
     .file-list{display:grid;gap:7px;margin-top:10px}
     .file-item{font-size:12px;color:#475569;background:#f7f9fc;padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
+    .ocr-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:12px}
+    .ocr-card{min-width:0;border:1px solid #dce4ef;border-radius:12px;background:#f8fafc;padding:7px;text-align:right;color:#334155}
+    .ocr-card img{display:block;width:100%;height:100px;object-fit:contain;background:#e8edf5;border-radius:8px}
+    .ocr-card span{display:block;font-size:11px;line-height:1.7;margin-top:6px;overflow-wrap:anywhere}
+    .image-dialog{position:fixed;inset:0;z-index:20;background:#071326e8;display:flex;align-items:center;justify-content:center;padding:18px}
+    .image-dialog[hidden]{display:none}
+    .image-dialog-content{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:10px}
+    .image-dialog img{display:block;max-width:100%;max-height:78vh;object-fit:contain;margin:auto;background:#fff;border-radius:10px}
+    .image-dialog-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff;font-size:13px}
+    .image-dialog-bar span{overflow-wrap:anywhere}
+    .price-entry{margin-top:16px;padding:14px;border:1px solid #cfe0d5;border-radius:13px;background:#f5fbf7}
+    .price-entry .field-label{margin-top:0}
     .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
     .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
     .preview-copy{padding:15px}
@@ -74,6 +86,13 @@
     <label class="field-label" for="ocrImages">انتخاب تصاویر OCR</label>
     <input id="ocrImages" type="file" accept="image/*" multiple>
     <div id="ocrFiles" class="file-list" aria-live="polite"></div>
+    <div id="ocrGallery" class="ocr-gallery" aria-label="پیش‌نمایش تصاویر انتخاب‌شده برای OCR"></div>
+    <div class="notice blue">برای دیدن نوشته‌ها و قیمت درج‌شده روی هر تصویر، روی تصویر کوچک آن بزنید تا بزرگ نمایش داده شود. تصاویر این بخش فقط منبع خواندن و OCR هستند.</div>
+    <div class="price-entry">
+      <label class="field-label" for="price">قیمت (ورود دستی از روی تصویر)</label>
+      <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
+      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد هیچ ارتباطی با OCR ندارد و فقط به‌صورت متن به کپشن اضافه می‌شود.</p>
+    </div>
     <div class="actions">
       <button id="runOcr" class="primary" type="button">شروع استخراج متن</button>
       <button id="clearOcr" class="soft" type="button">پاک‌کردن تصاویر</button>
@@ -93,10 +112,6 @@
     <label class="field-label" for="mainImage">عکس اصلی پست</label>
     <input id="mainImage" type="file" accept="image/*">
     <div id="mainImageStatus" class="status" role="status" aria-live="polite">هنوز عکس اصلی انتخاب نشده است.</div>
-
-    <label class="field-label" for="price">قیمت (ورود دستی)</label>
-    <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
-    <p class="hint">این فیلد مستقل از OCR است؛ هر مقدار وارد کنید فقط به‌صورت متن در کپشن قرار می‌گیرد.</p>
 
     <label class="field-label" for="caption">کپشن نهایی (قابل ویرایش)</label>
     <textarea id="caption" placeholder="متن نهایی پست..."></textarea>
@@ -124,11 +139,18 @@
   <div class="foot">پردازش OCR در مرورگر انجام می‌شود · پیش‌نویس تا زمان ارسال صریح، منتشر نخواهد شد.</div>
 </main>
 
+<div id="imageDialog" class="image-dialog" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر" hidden>
+  <div class="image-dialog-content">
+    <div class="image-dialog-bar"><span id="imageDialogName"></span><button id="closeImageDialog" class="soft" type="button">بستن تصویر</button></div>
+    <img id="imageDialogPreview" alt="نمایش بزرگ تصویر انتخاب‌شده">
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { mainUrl: null, worker: null, running: false };
+  const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
   const mainInput = $('mainImage');
   const editedText = $('editedText');
@@ -149,16 +171,50 @@
     $('stepB').className = 'step';
     window.scrollTo({top:0,behavior:'smooth'});
   }
+  function clearOcrUrls() {
+    state.ocrUrls.forEach((url) => URL.revokeObjectURL(url));
+    state.ocrUrls = [];
+  }
+  function closeImageDialog() {
+    $('imageDialog').hidden = true;
+    $('imageDialogPreview').removeAttribute('src');
+    if (state.dialogUrl) { URL.revokeObjectURL(state.dialogUrl); state.dialogUrl = null; }
+  }
+  function openImageDialog(file) {
+    closeImageDialog();
+    state.dialogUrl = URL.createObjectURL(file);
+    $('imageDialogPreview').src = state.dialogUrl;
+    $('imageDialogName').textContent = file.name;
+    $('imageDialog').hidden = false;
+    $('closeImageDialog').focus();
+  }
   function updateOcrFiles() {
     const files = Array.from(ocrInput.files || []);
+    clearOcrUrls();
     $('ocrFiles').replaceChildren();
+    $('ocrGallery').replaceChildren();
     files.forEach((file, index) => {
       const item = document.createElement('div');
       item.className = 'file-item';
       item.textContent = (index + 1) + '. ' + file.name;
       $('ocrFiles').append(item);
+
+      const url = URL.createObjectURL(file);
+      state.ocrUrls.push(url);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'ocr-card';
+      card.setAttribute('aria-label', 'نمایش بزرگ تصویر ' + file.name);
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = 'تصویر OCR شماره ' + (index + 1);
+      const name = document.createElement('span');
+      name.textContent = (index + 1) + '. ' + file.name + ' · برای بزرگ‌نمایی بزنید';
+      card.append(image, name);
+      card.addEventListener('click', () => openImageDialog(file));
+      $('ocrGallery').append(card);
     });
-    setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است.' : 'هنوز تصویری انتخاب نشده است.');
+    setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است. برای خواندن جزئیات، روی هر تصویر بزنید.' : 'هنوز تصویری انتخاب نشده است.');
   }
   function composeCaption() {
     const text = editedText.value.trim();
@@ -219,6 +275,14 @@
     updateOcrFiles();
   });
 
+  $('closeImageDialog').addEventListener('click', closeImageDialog);
+  $('imageDialog').addEventListener('click', (event) => {
+    if (event.target === $('imageDialog')) closeImageDialog();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('imageDialog').hidden) closeImageDialog();
+  });
+
   $('continue').addEventListener('click', () => {
     if (!editedText.value.trim()) {
       setStatus('ocrStatus','متن خالی است. ابتدا OCR را اجرا کنید یا متن را دستی وارد کنید.');
@@ -252,6 +316,8 @@
     if (!confirmed) return;
     if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
     state.mainUrl = null;
+    closeImageDialog();
+    clearOcrUrls();
     ocrInput.value = '';
     mainInput.value = '';
     editedText.value = '';
@@ -260,6 +326,7 @@
     $('postPreview').classList.add('hidden');
     $('previewImage').removeAttribute('src');
     $('ocrFiles').replaceChildren();
+    $('ocrGallery').replaceChildren();
     setStatus('ocrStatus','پیش‌نویس لغو شد. برای شروع دوباره تصویر انتخاب کنید.');
     setStatus('mainImageStatus','هنوز عکس اصلی انتخاب نشده است.');
     setStatus('publishStatus','پیش‌نویس لغو و پاک شد؛ چیزی منتشر نشد.');
@@ -268,6 +335,8 @@
 
   window.addEventListener('beforeunload', () => {
     if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    clearOcrUrls();
+    if (state.dialogUrl) URL.revokeObjectURL(state.dialogUrl);
   });
 })();
 </script>
