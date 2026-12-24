@@ -24,6 +24,7 @@ Generate the password salt/hash locally with `node generate-admin-credentials.mj
 - `GET /health`
 - `POST /api/login` JSON `{"password":"..."}`
 - `GET /api/session`
+- `GET /api/publish-status/:idempotencyKey` (authenticated status lookup; never resends)
 - `POST /api/logout`
 - `POST /api/publish` multipart fields: `photo`, `caption`, `idempotencyKey`; include `X-CSRF-Token`.
 
