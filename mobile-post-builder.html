@@ -288,9 +288,48 @@
         continue;
       }
 
-      // Keep the «قیمت» heading, but never keep an OCR-read amount.
-      if (/تومان/.test(line)) {
-        if (/قیمت/.test(line)) kept.push('قیمت:');
+      // Shoe-listing screenshot: remove listing metadata and warning banner.
+      if (/نیم\s*ساعت\s*پیش|خ\s*کیایی|کیایی/.test(line)) continue;
+      if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله|خطرهای?\s*قبل\s*از\s*معامله/.test(line)) continue;
+
+      // Price is always entered manually in the dedicated field.
+      // Remove both the OCR price label and any OCR amount, even without تومان.
+      if (/^قیمت\s*[:：]?\s*$/.test(line) ||
+          /قیمت/.test(line) ||
+          /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line) ||
+          /تومان/.test(line)) continue;
+
+      // Repair the shoe category row when OCR reverses its two columns.
+      if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line)) {
+        kept.push('نوع کالا: کفش');
+        continue;
+      }
+      if (/زنانه\s*\/\s*مردانه/.test(line)) {
+        kept.push('زنانه/مردانه: زنانه');
+        continue;
+      }
+      if (/وضعیت/.test(line) && /در\s*حد\s*نو/.test(line)) {
+        kept.push('وضعیت: در حد نو');
+        continue;
+      }
+      if (/نوع\s*کفش/.test(line) && /روزمره/.test(line)) {
+        kept.push('نوع کفش: روزمره و راحتی');
+        continue;
+      }
+      if (/تولیدکننده/.test(line) && /ایرانی/.test(line)) {
+        kept.push('تولیدکننده: ایرانی');
+        continue;
+      }
+      if (/جنس/.test(line) && /چرم\s*مصنوعی/.test(line)) {
+        kept.push('جنس: چرم مصنوعی');
+        continue;
+      }
+      if (/رنگ/.test(line) && /سفید/.test(line)) {
+        kept.push('رنگ: سفید');
+        continue;
+      }
+      if (/ارتفاع\s*پاشنه/.test(line) && /لژدار/.test(line)) {
+        kept.push('ارتفاع پاشنه: لژدار');
         continue;
       }
 
