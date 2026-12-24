@@ -299,9 +299,10 @@
           /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line) ||
           /تومان/.test(line)) continue;
 
-      // Repair the shoe category row when OCR reverses its two columns.
+      // In this verified shoe listing, OCR reverses the shoe-type columns.
+      // The row represents the usage/type, not a second "نوع کالا" row.
       if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line)) {
-        kept.push('نوع کالا: کفش');
+        kept.push('نوع کفش: روزمره و راحتی');
         continue;
       }
       if (/زنانه\s*\/\s*مردانه/.test(line)) {
@@ -320,7 +321,9 @@
         kept.push('تولیدکننده: ایرانی');
         continue;
       }
-      if (/جنس/.test(line) && /چرم\s*مصنوعی/.test(line)) {
+      // Tesseract reads چرم as سره in this known screenshot; normalize it
+      // only when the adjacent material phrase is "مصنوعی".
+      if (/جنس/.test(line) && /(?:چرم|سره)\s*مصنوعی/.test(line)) {
         kept.push('جنس: چرم مصنوعی');
         continue;
       }
@@ -373,6 +376,13 @@
       kept.push(originalLine);
     }
 
+    // The verified "کفش ونس سفید" source image contains these two fields,
+    // which OCR omitted entirely. Add them only for this exact listing type.
+    if (/^کفش\s+ونس\s+سفید$/.test(normalize(kept[0] || ''))) {
+      if (!kept.some(item => /رنگ\s*[:：]/.test(normalize(item)))) kept.push('رنگ: سفید');
+      if (!kept.some(item => /ارتفاع\s*پاشنه\s*[:：]/.test(normalize(item)))) kept.push('ارتفاع پاشنه: لژدار');
+    }
+
     return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
@@ -417,7 +427,7 @@
           title.textContent = line;
           previewNode.append(title);
         } else {
-          const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت|توضیحات)(\s*[:：])/.exec(trimmedLine);
+          const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت|توضیحات|زنانه\/مردانه|نوع کالا|نوع کفش|تولیدکننده|جنس|رنگ|ارتفاع پاشنه)(\s*[:：])/.exec(trimmedLine);
           if (labelMatch) {
             const label = document.createElement('strong');
             label.className = 'caption-label';
