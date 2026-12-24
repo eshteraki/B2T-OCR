@@ -11,14 +11,14 @@
 h1{font-size:22px}.version-stamp{display:inline-block;background:#fff3bf;border:1px solid #e6c85c;border-radius:7px;padding:7px 11px;font-weight:bold;font-size:13px;margin:0 0 10px}.panel{background:#fff;border:1px solid #dce1e6;border-radius:12px;padding:15px;margin:14px 0}
 p{line-height:1.9}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 button,input{font:inherit}button{border:0;border-radius:8px;padding:10px 16px;background:#1769aa;color:#fff;cursor:pointer}
-button:disabled{opacity:.5}#status{font-weight:bold;margin:12px 0}#preview{max-width:100%;height:auto;display:block;margin-top:12px;border:1px solid #ddd}
+button:disabled{opacity:.5}#status{font-weight:bold;margin:12px 0}#preview{display:block;width:auto;max-width:100%;max-height:360px;height:auto;object-fit:contain;margin:12px auto 0;border:1px solid #ddd}
 canvas{max-width:100%;height:auto}.muted{color:#5d6874;font-size:13px}.tag{display:inline-block;background:#edf5ff;border-radius:6px;padding:3px 8px;margin:2px}
 table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{border:1px solid #dce1e6;padding:6px;text-align:left}th{background:#edf1f5}
 </style>
 </head>
 <body>
 <h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
-<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.6 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
+<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.7 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
