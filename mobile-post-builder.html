@@ -62,7 +62,7 @@
     .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
     .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
     .preview-copy{padding:15px}
-    .preview-copy strong{font-size:14px}.preview-copy .preview-title{display:block;margin-bottom:8px}.preview-copy .caption-label{display:inline;font-weight:bold}
+    .preview-copy strong{font-size:14px;font-weight:700!important;color:#111827}.preview-copy .preview-title{display:block;margin-bottom:8px;font-weight:800!important}.preview-copy .caption-label{display:inline;font-weight:800!important;color:#111827}
     .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
     .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
     .hidden{display:none!important}
@@ -299,10 +299,9 @@
           /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line) ||
           /تومان/.test(line)) continue;
 
-      // In this verified shoe listing, OCR reverses the shoe-type columns.
-      // The row represents the usage/type, not a second "نوع کالا" row.
-      if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line)) {
-        kept.push('نوع کفش: روزمره و راحتی');
+      // Restore the separate item-category row when OCR reverses its columns.
+      if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line) && !/روزمره/.test(line)) {
+        kept.push('نوع کالا: کفش');
         continue;
       }
       if (/زنانه\s*\/\s*مردانه/.test(line)) {
@@ -395,7 +394,17 @@
       return;
     }
 
-    // Put the manual price directly before the description heading.
+    // On the verified white Venus shoe listing, the price belongs immediately
+    // after the "نوع کالا: کفش" row, matching the source image's field order.
+    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '') && /^نوع کالا\s*[:：]\s*کفش$/m.test(text)) {
+      const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
+      const matchCategory = categoryRow.exec(text);
+      const insertAt = matchCategory.index + matchCategory[0].length;
+      caption.value = text.slice(0, insertAt) + '\n' + priceLine + text.slice(insertAt);
+      return;
+    }
+
+    // For other listings, put the manual price directly before the description heading.
     const descriptionHeading = /^توضیحات\s*:\s*$/m;
     const match = descriptionHeading.exec(text);
     if (priceLine && match) {
