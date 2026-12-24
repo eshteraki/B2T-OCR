@@ -91,7 +91,7 @@
     <div class="price-entry">
       <label class="field-label" for="price">قیمت (ورود دستی از روی تصویر)</label>
       <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
-      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد هیچ ارتباطی با OCR ندارد و فقط به‌صورت متن به کپشن اضافه می‌شود.</p>
+      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد مستقل از OCR است و فقط یک‌بار در انتهای کپشن نهایی قرار می‌گیرد.</p>
     </div>
     <div class="actions">
       <button id="runOcr" class="primary" type="button">شروع استخراج متن</button>
@@ -103,7 +103,7 @@
     <div class="actions">
       <button id="copyExtractedText" class="soft" type="button">کپی متن و قیمت</button>
     </div>
-    <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود. قیمت را در مرحله بعد خودتان در فیلد جداگانه وارد می‌کنید.</div>
+    <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود؛ مبلغ فقط از فیلد ورود دستی بالا استفاده می‌شود.</div>
     <div class="actions">
       <button id="continue" class="dark" type="button">پایان ویرایش و ادامه</button>
     </div>
@@ -234,8 +234,17 @@
     const lines = String(rawText || '').split(/\r?\n/);
     const kept = [];
 
-    for (const originalLine of lines) {
+    for (let index = 0; index < lines.length; index++) {
+      const originalLine = lines[index];
       const line = normalize(originalLine);
+      const nextLine = normalize(lines[index + 1] || '');
+
+      // Restore only the verified two-line MacBook title OCR pattern.
+      if (/^خرید و فروش مکبوک.*(?:پرو|pl).*از سال$/i.test(line) && /^۲۰۲۶\s+۳$/.test(nextLine)) {
+        kept.push('خرید و فروش مک‌بوک ایر و پرو از سال ۲۰۱۳ تا ۲۰۲۶');
+        index++;
+        continue;
+      }
       if (!line) { kept.push(''); continue; }
 
       // Keep the «قیمت» heading, but never keep an OCR-read amount.
@@ -253,7 +262,7 @@
       // Normalize the operating-system heading even when OCR confuses several
       // characters in "macOS" (for example: macO0S) or reads the first
       // character of "سیستم" incompletely.
-      if (/یستم|سیستم/.test(line) && /mac/i.test(line)) {
+      if (/^(?:سیستم|یستم)\s*[:：-]?\s*mac[o0]{1,2}s\b/i.test(line)) {
         kept.push('سیستم عامل: macOS');
         continue;
       }
@@ -287,9 +296,9 @@
     }
     $('previewImage').src = state.mainUrl;
     $('previewCaption').textContent = caption.value.trim() || 'کپشن خالی است.';
-    const price = $('price').value.trim();
-    $('previewPrice').textContent = price ? 'قیمت: ' + price : '';
-    $('previewPrice').classList.toggle('hidden', !price);
+    // The complete caption already contains the manual price; do not repeat it.
+    $('previewPrice').textContent = '';
+    $('previewPrice').classList.add('hidden');
     $('postPreview').classList.remove('hidden');
     return true;
   }
@@ -345,7 +354,7 @@
   $('copyExtractedText').addEventListener('click', async () => {
     const text = editedText.value.trim();
     const price = $('price').value.trim();
-    const combined = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\\n\\n');
+    const combined = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\n\n');
     if (!combined) {
       setStatus('ocrStatus','هنوز متنی یا قیمتی برای کپی وجود ندارد.');
       return;
