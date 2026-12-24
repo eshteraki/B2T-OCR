@@ -18,7 +18,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 </head>
 <body>
 <h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
-<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.7 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
+<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.8 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
@@ -129,8 +129,16 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
      const gap=ws[i].x0-ws[i+1].x1;
      if(gap>threshold) breaks.push({at:i,gap});
    }
-   const boundary=breaks.length?breaks[0].at:-1;
-   return {index,words:ws,threshold,breaks,boundary,
+   // A geometric gap is not sufficient by itself: both sides must contain
+   // at least one meaningful letter/number token. This rejects isolated OCR
+   // artifacts such as "~" and "<" being mistaken for field values.
+   const meaningful = token => /[\\p{L}\\p{N}]/u.test(token.text || '');
+   const validBreaks = breaks.filter(b =>
+     ws.slice(0,b.at+1).some(meaningful) &&
+     ws.slice(b.at+1).some(meaningful)
+   );
+   const boundary=validBreaks.length?validBreaks[0].at:-1;
+   return {index,words:ws,threshold,breaks:validBreaks,boundary,
      title:boundary>=0?ws.slice(0,boundary+1).map(w=>w.text).join(' '):'',
      value:boundary>=0?ws.slice(boundary+1).map(w=>w.text).join(' '):''};
  }
