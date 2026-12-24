@@ -145,13 +145,20 @@ async function handle(request, env) {
     const row=await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
     if (!row) return json({success:false,status:"not_found"},404,corsHeaders(env.ALLOWED_ORIGIN));
     let status = row.status;
-    // A worker crash or failed DB finalization can strand a job in "sending".
-    // Surface it as unknown after 90 seconds; never retry it automatically.
     if (status === "sending" && Number(row.created_at) <= Math.floor(Date.now()/1000)-90) {
       await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status='sending'").bind(id).run();
       status = "unknown";
     }
-    return json({success:true,status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconc    const rawLength=request.headers.get("Content-Length");
+    return json({success:true,status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconciliation_required:status==="unknown"},200,corsHeaders(env.ALLOWED_ORIGIN));
+  }
+  if (url.pathname === "/api/publish" && request.method === "POST") {
+    if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
+    const s=await getSession(request,env);
+    if(!s) return json({success:false,error:"unauthorized"},401,corsHeaders(env.ALLOWED_ORIGIN));
+    const csrf=request.headers.get("X-CSRF-Token")||"";
+    if(!csrf || await sha256(csrf)!==s.csrfHash) return json({success:false,error:"csrf_failed"},403,corsHeaders(env.ALLOWED_ORIGIN));
+    if(!env.PUBLISH_DB || !env.TELEGRAM_BOT_TOKEN) return json({success:false,error:"publisher_not_configured"},503,corsHeaders(env.ALLOWED_ORIGIN));
+    const rawLength=request.headers.get("Content-Length");
     if(rawLength && !/^\d+$/.test(rawLength)) return json({success:false,error:"invalid_content_length"},400,corsHeaders(env.ALLOWED_ORIGIN));
     if(rawLength && (!Number.isSafeInteger(Number(rawLength)) || Number(rawLength)>MAX_BODY)) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
     let boundedBody;
@@ -163,23 +170,18 @@ async function handle(request, env) {
     let form;
     try { form=await boundedRequest.formData(); }
     catch { return json({success:false,error:"invalid_multipart"},400,corsHeaders(env.ALLOWED_ORIGIN)); }
-ken")||"";
-    if(!csrf || await sha256(csrf)!==s.csrfHash) return json({success:false,error:"csrf_failed"},403,corsHeaders(env.ALLOWED_ORIGIN));
-    if(!env.PUBLISH_DB || !env.TELEGRAM_BOT_TOKEN) return json({success:false,error:"publisher_not_configured"},503,corsHeaders(env.ALLOWED_ORIGIN));
-    const rawLength=request.headers.get("Content-Length");
-    if(!rawLength || !/^\d+$/.test(rawLength)) return json({success:false,error:"content_length_required"},411,corsHeaders(env.ALLOWED_ORIGIN));
-    const length=Number(rawLength);
-    if(!Number.isSafeInteger(length) || length>MAX_BODY) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
-    const form=await request.formData();
     const caption=form.get("caption"), id=form.get("idempotencyKey"), file=form.get("photo");
     if(typeof caption!=="string" || !caption.trim() || caption.length>MAX_CAPTION || typeof id!=="string" || !/^[0-9a-f-]{36}$/i.test(id) || !(file instanceof File)) return json({success:false,error:"invalid_payload"},400,corsHeaders(env.ALLOWED_ORIGIN));
     if(file.size>9*1024*1024) return json({success:false,error:"photo_too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
-    const bytes=await file.arrayBuffer(), mime=validImage(bytes); if(!mime) return json({success:false,error:"invalid_image"},415,corsHeaders(env.ALLOWED_ORIGIN));
-    let inserted;
+    const bytes=await file.arrayBuffer(), mime=validImage(bytes);
+    if(!mime) return json({success:false,error:"invalid_image"},415,corsHeaders(env.ALLOWED_ORIGIN));
     try {
-      inserted=await env.PUBLISH_DB.prepare("INSERT INTO publish_jobs (idempotency_key,status,created_at) VALUES (?, 'sending', unixepoch())").bind(id).run();
+      await env.PUBLISH_DB.prepare("INSERT INTO publish_jobs (idempotency_key,status,created_at) VALUES (?, 'sending', unixepoch())").bind(id).run();
     } catch { return json({success:false,error:"duplicate_or_storage_error"},409,corsHeaders(env.ALLOWED_ORIGIN)); }
-    const tg=new FormData(); tg.set("chat_id","@forward2groups"); tg.set("caption",caption); tg.set("photo",new File([bytes], "upload", {type:mime}));
+    const tg=new FormData();
+    tg.set("chat_id","@forward2groups");
+    tg.set("caption",caption);
+    tg.set("photo",new File([bytes], "upload", {type:mime}));
     let response,data;
     try {
       response=await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/sendPhoto",{method:"POST",body:tg,signal:AbortSignal.timeout(25000)});
@@ -196,7 +198,6 @@ ken")||"";
     try {
       await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='sent',message_id=?,sent_at=unixepoch() WHERE idempotency_key=?").bind(messageId,id).run();
     } catch {
-      // Telegram accepted the post; never permit a retry just because D1 finalization failed.
       return json({success:false,status:"unknown",error:"delivery_recording_unknown",idempotencyKey:id},202,corsHeaders(env.ALLOWED_ORIGIN));
     }
     return json({success:true,status:"sent",message_id:messageId,url:"https://t.me/forward2groups/"+messageId},200,corsHeaders(env.ALLOWED_ORIGIN));
