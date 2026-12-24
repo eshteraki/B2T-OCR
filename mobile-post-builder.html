@@ -247,6 +247,12 @@
       }
       if (!line) { kept.push(''); continue; }
 
+      // Correct the verified Persian OCR misread ")9" as "رو" in this sentence.
+      if (/مدل\\s*مکبوکتون\\s*\\)?\\s*9\\s*برامون/.test(line)) {
+        kept.push(line.replace(/مدل\\s*مکبوکتون\\s*\\)?\\s*9\\s*برامون/, 'مدل مکبوکتون رو برامون'));
+        continue;
+      }
+
       // Keep the «قیمت» heading, but never keep an OCR-read amount.
       if (/تومان/.test(line)) {
         if (/قیمت/.test(line)) kept.push('قیمت:');
