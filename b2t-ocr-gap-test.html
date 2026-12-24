@@ -18,7 +18,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 </head>
 <body>
 <h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
-<div class="version-stamp">نسخه آزمایشی 1.0.4 | ۱۴۰۵/۱۰/۰۳</div>
+<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.5 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
 <canvas id="overlay" hidden></canvas>
 </section>
-<section class="panel"><div class="controls" style="justify-content:space-between"><h2>گروه‌های تشخیص‌داده‌شده</h2><button id="copyReport" type="button">کپی تمام گزارش</button></div><div id="results" class="muted">هنوز تحلیلی انجام نشده است.</div></section>
+<section class="panel"><div class="controls" style="justify-content:space-between"><h2>گروه‌های تشخیص‌داده‌شده</h2></div><div id="results" class="muted">هنوز تحلیلی انجام نشده است.</div></section>
 <section class="panel"><h2>کلمات و مختصات خام OCR</h2><div style="overflow:auto"><table><thead><tr><th>Text</th><th>Confidence</th><th>x0</th><th>x1</th><th>y0</th><th>y1</th><th>Width</th></tr></thead><tbody id="words"></tbody></table></div></section>
 <script>
 (() => {
