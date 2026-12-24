@@ -232,34 +232,39 @@
       .trim();
 
     const lines = String(rawText || '').split(/\r?\n/);
-    const normalized = lines.map(normalize);
-    const drop = new Set();
+    const kept = [];
 
-    // Remove OCR price rows. Price is entered separately by the user.
-    for (let i = 0; i < lines.length; i++) {
-      if (/تومان/.test(normalized[i])) drop.add(i);
-    }
+    for (const originalLine of lines) {
+      const line = normalize(originalLine);
+      if (!line) { kept.push(''); continue; }
 
-    // Detect metadata and warning phrases across up to three adjacent OCR lines.
-    // OCR sometimes breaks one visual line into multiple text lines.
-    for (let i = 0; i < lines.length; i++) {
-      for (let span = 1; span <= 3 && i + span <= lines.length; span++) {
-        const phrase = normalized.slice(i, i + span).join(' ');
-        const isAgeLocation = /ماه\s*پیش/.test(phrase) && (/در/.test(phrase) || /تهران|جردن|خیابان|خ\s*پیروز/.test(phrase));
-        const isWarning = /زنگ/.test(phrase) && /خطر/.test(phrase) &&
-          (/قبل/.test(phrase) || /معامله/.test(phrase));
-        if (isAgeLocation || isWarning) {
-          for (let j = i; j < i + span; j++) drop.add(j);
-          break;
-        }
+      // Keep the «قیمت» heading, but never keep an OCR-read amount.
+      if (/تومان/.test(line)) {
+        if (/قیمت/.test(line)) kept.push('قیمت:');
+        continue;
       }
+
+      // Correct only the known, recognizable status OCR pattern.
+      if (/کارکرده/.test(line) && /عیت|59|۵۹/.test(line)) {
+        kept.push('وضعیت: کارکرده');
+        continue;
+      }
+
+      // Correct the known operating-system label and macOS OCR spelling.
+      if (/یستم/.test(line) && /mac[o0]s/i.test(line)) {
+        kept.push('سیستم عامل: macOS');
+        continue;
+      }
+
+      // Remove metadata/warning lines individually so nearby headings survive.
+      const isAgeLocationLine = /ماه\s*پیش|تهران|جردن|خیابان|خ\s*پیروز/.test(line);
+      const isWarningLine = /زنگ|خطر|قبل از معامله|معامله/.test(line);
+      if (isAgeLocationLine || isWarningLine) continue;
+
+      kept.push(originalLine);
     }
 
-    return lines
-      .filter((line, index) => !drop.has(index))
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   function composeCaption() {
