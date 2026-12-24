@@ -449,14 +449,30 @@
     const best=scores[0], second=scores[1];
     const group=CATEGORY_CONFIG.groups.find(g=>g.id===best.rule.group);
     if(!group) return {status:'unknown',message:'گروه پیشنهادی در تنظیمات پیدا نشد.'};
-    if(best.rule.sub===null){
-      return {status:'ambiguous',group,sub:null,message:'نوع کالا شناسایی شد، اما زیرگروه دقیق (مثلاً جنسیت کفش) از متن مشخص نیست؛ لطفاً انتخاب کنید.'};
+    let suggestedSubgroup = best.rule.sub;
+    if (best.rule.sub === null && best.rule.group === 'fashion') {
+      // If the title identifies shoes but not their gender, inspect the entire
+      // edited listing for an explicit gender field before asking the user.
+      const genderField = String(text || '').split(/\r?\n/)
+        .map(line => normalizeCategoryText(line))
+        .find(line => /^(?:زنانه مردانه|جنسیت)\s*[:：]?/.test(line));
+      if (genderField && /(?:^|\s)زنانه(?:\s|$)/.test(genderField) &&
+          !/(?:^|\s)مردانه(?:\s|$)/.test(genderField.replace(/^زنانه مردانه\s*/,''))) {
+        suggestedSubgroup = 'کفش زنانه';
+      } else if (genderField && /(?:^|\s)مردانه(?:\s|$)/.test(genderField)) {
+        suggestedSubgroup = 'کفش مردانه';
+      } else if (/(?:^|\s)کفش بچگانه(?:\s|$)/.test(all)) {
+        suggestedSubgroup = 'کفش بچگانه';
+      }
     }
-    const subExists=group.subgroups.includes(best.rule.sub);
+    if(best.rule.sub===null && !suggestedSubgroup){
+      return {status:'ambiguous',group,sub:null,message:'نوع کالا شناسایی شد، اما جنسیت در متن کامل آگهی پیدا نشد؛ لطفاً زیرگروه را انتخاب کنید.'};
+    }
+    const subExists=group.subgroups.includes(suggestedSubgroup);
     const confidence=best.titleHits>0 && (!second||best.score-second.score>=2) ? 'high':'medium';
     if(!subExists) return {status:'ambiguous',group,sub:null,message:'زیرگروه نیازمند انتخاب دستی است.'};
     if(second && second.score===best.score) return {status:'ambiguous',group,sub:null,message:'چند دسته‌بندی نزدیک وجود دارد؛ لطفاً زیرگروه درست را انتخاب کنید.'};
-    return {status:confidence,group,sub:best.rule.sub,message:confidence==='high'?'پیشنهاد بر اساس عنوان آگهی؛ لطفاً تأیید کنید.':'پیشنهاد اولیه بر اساس متن؛ لطفاً بررسی و تأیید کنید.'};
+    return {status:confidence,group,sub:suggestedSubgroup,message:confidence==='high'?'پیشنهاد بر اساس عنوان آگهی؛ لطفاً تأیید کنید.':'پیشنهاد اولیه بر اساس متن؛ لطفاً بررسی و تأیید کنید.'};
   }
   function fillCategoryControls(result) {
     const groupSelect=$('adGroup'), subSelect=$('adSubgroup');
