@@ -510,8 +510,8 @@
     categoryState.confirmed=false; categoryState.manual=false;
     $('categoryStatus').textContent=result.message;
     $('categoryStatus').style.color=result.status==='high'?'#17663a':'#8a4b08';
-    groupSelect.onchange=()=>{refreshSubgroups();categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;};
-    subSelect.onchange=()=>{categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;};
+    groupSelect.onchange=()=>{refreshSubgroups();categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;composeCaption();};
+    subSelect.onchange=()=>{categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;composeCaption();};
     $('categoryConfirmed').onchange=(e)=>{categoryState.confirmed=e.target.checked;};
   }
 
