@@ -74,6 +74,32 @@ async function rateLimit(request, env) {
   `).first();
   return Number(ipRow?.hit_count || 0) <= 8 && Number(globalRow?.hit_count || 0) <= 60;
 }
+async function readBodyLimited(stream, limit) {
+  if (!stream) throw new Error("missing_body");
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel();
+        const error = new Error("body_too_large");
+        error.code = "body_too_large";
+        throw error;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return body;
+}
 function validImage(bytes) {
   const b = new Uint8Array(bytes);
   const png = b.length > 8 && [137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v);
@@ -125,12 +151,19 @@ async function handle(request, env) {
       await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status='sending'").bind(id).run();
       status = "unknown";
     }
-    return json({success:true,status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconciliation_required:status==="unknown"},200,corsHeaders(env.ALLOWED_ORIGIN));
-  }
-  if (url.pathname === "/api/publish" && request.method === "POST") {
-    if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
-    const s=await getSession(request,env); if(!s) return json({success:false,error:"unauthorized"},401,corsHeaders(env.ALLOWED_ORIGIN));
-    const csrf=request.headers.get("X-CSRF-Token")||"";
+    return json({success:true,status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconc    const rawLength=request.headers.get("Content-Length");
+    if(rawLength && !/^\d+$/.test(rawLength)) return json({success:false,error:"invalid_content_length"},400,corsHeaders(env.ALLOWED_ORIGIN));
+    if(rawLength && (!Number.isSafeInteger(Number(rawLength)) || Number(rawLength)>MAX_BODY)) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
+    let boundedBody;
+    try { boundedBody=await readBodyLimited(request.body,MAX_BODY); }
+    catch (error) {
+      return json({success:false,error:error?.code==="body_too_large"?"too_large":"invalid_body"},error?.code==="body_too_large"?413:400,corsHeaders(env.ALLOWED_ORIGIN));
+    }
+    const boundedRequest=new Request(request.url,{method:"POST",headers:request.headers,body:boundedBody});
+    let form;
+    try { form=await boundedRequest.formData(); }
+    catch { return json({success:false,error:"invalid_multipart"},400,corsHeaders(env.ALLOWED_ORIGIN)); }
+ken")||"";
     if(!csrf || await sha256(csrf)!==s.csrfHash) return json({success:false,error:"csrf_failed"},403,corsHeaders(env.ALLOWED_ORIGIN));
     if(!env.PUBLISH_DB || !env.TELEGRAM_BOT_TOKEN) return json({success:false,error:"publisher_not_configured"},503,corsHeaders(env.ALLOWED_ORIGIN));
     const rawLength=request.headers.get("Content-Length");
