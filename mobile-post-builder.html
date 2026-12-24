@@ -516,7 +516,10 @@
   }
 
   function composeCaption() {
-    const text = editedText.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+    // Apply the OCR cleanup again at caption composition time as a safety net,
+    // so manually pasted or edited OCR output cannot leak an OCR price into the caption.
+    const cleanedText = filterOcrBoilerplate(editedText.value);
+    const text = cleanedText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
     const price = $('price').value.trim();
     const priceLine = price ? 'قیمت (تومان): ' + price : '';
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
