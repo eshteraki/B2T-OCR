@@ -250,10 +250,18 @@
         continue;
       }
 
-      // Correct the known operating-system label and macOS OCR spelling.
-      if (/یستم/.test(line) && /mac[o0]s/i.test(line)) {
+      // Normalize the operating-system heading even when OCR confuses several
+      // characters in "macOS" (for example: macO0S) or reads the first
+      // character of "سیستم" incompletely.
+      if (/یستم|سیستم/.test(line) && /mac/i.test(line)) {
         kept.push('سیستم عامل: macOS');
         continue;
+      }
+
+      // Restore the missing description heading before the first description
+      // paragraph; do not rewrite the seller's original wording.
+      if (/خریدار\s*مکبوک/.test(line) && kept.every((item) => !/توضیحات\s*:/.test(normalize(item)))) {
+        kept.push('توضیحات:');
       }
 
       // Remove metadata/warning lines individually so nearby headings survive.
