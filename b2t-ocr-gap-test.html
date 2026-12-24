@@ -18,7 +18,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 </head>
 <body>
 <h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
-<div class="version-stamp">نسخه آزمایشی 1.0.3 | ۱۴۰۵/۱۰/۰۳</div>
+<div class="version-stamp">نسخه آزمایشی 1.0.4 | ۱۴۰۵/۱۰/۰۳</div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
@@ -40,7 +40,11 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
  let previewUrl = null;
  async function loadTesseract(){
    if(window.Tesseract) return window.Tesseract;
-   const sources=['https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js'];
+   const sources=[
+     'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js',
+     'https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js',
+     'https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.0.5/tesseract.min.js'
+   ];
    let lastError;
    for(const src of sources){
      try{
