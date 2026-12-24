@@ -219,6 +219,21 @@
     });
     setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است. برای خواندن جزئیات، روی هر تصویر بزنید.' : 'هنوز تصویری انتخاب نشده است.');
   }
+  function filterOcrBoilerplate(rawText) {
+    // Omit listing metadata (relative age + location) and the safety-warning heading.
+    // These are not part of the seller's ad description.
+    const excludedLinePatterns = [
+      /ماه\\s*پیش\\s*در\\s+/u,
+      /زنگ\\s*خطرهای?\\s*قبل\\s*از\\s*معامله/u
+    ];
+    return String(rawText || '')
+      .split(/\\r?\\n/)
+      .filter((line) => !excludedLinePatterns.some((pattern) => pattern.test(line)))
+      .join('\\n')
+      .replace(/\\n{3,}/g, '\\n\\n')
+      .trim();
+  }
+
   function composeCaption() {
     const text = editedText.value.trim();
     const price = $('price').value.trim();
@@ -255,7 +270,7 @@
       for (let i=0;i<files.length;i++) {
         setStatus('ocrStatus','در حال استخراج متن تصویر ' + (i+1) + ' از ' + files.length + '…');
         const result = await state.worker.recognize(files[i]);
-        const text = (result.data.text || '').trim();
+        const text = filterOcrBoilerplate(result.data.text || '');
         chunks.push(text);
         editedText.value = chunks.filter(Boolean).join('\n\n');
       }
