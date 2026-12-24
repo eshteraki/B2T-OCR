@@ -364,7 +364,17 @@
     const chunks = [];
     try {
       setStatus('ocrStatus','در حال آماده‌سازی موتور OCR فارسی و انگلیسی…');
-      state.worker = await Tesseract.createWorker('fas+eng', 1);
+      state.worker = await Tesseract.createWorker('fas+eng', 1, {
+        workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/worker.min.js',
+        corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
+        langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+        logger: (progress) => {
+          if (progress && progress.status) {
+            const percent = Number.isFinite(progress.progress) ? ' (' + Math.round(progress.progress * 100) + '%)' : '';
+            setStatus('ocrStatus', 'آماده‌سازی OCR: ' + progress.status + percent);
+          }
+        }
+      });
       for (let i=0;i<files.length;i++) {
         setStatus('ocrStatus','در حال استخراج متن تصویر ' + (i+1) + ' از ' + files.length + '…');
         const result = await state.worker.recognize(files[i]);
@@ -374,8 +384,9 @@
       }
       setStatus('ocrStatus','استخراج تمام شد. متن را بازبینی و اصلاح کنید. هیچ قیمت یا عددی به‌عنوان قیمت تشخیص داده نشده است.');
     } catch (error) {
-      console.error(error);
-      setStatus('ocrStatus','استخراج ناموفق بود. اتصال اینترنت و فرمت تصویر را بررسی کنید؛ متن‌های استخراج‌شده تا این مرحله حفظ شده‌اند.');
+      console.error('B2T OCR error:', error);
+      const detail = error && error.message ? String(error.message).slice(0, 180) : 'خطای نامشخص';
+      setStatus('ocrStatus','استخراج انجام نشد: ' + detail + ' — اتصال اینترنت، دسترسی به CDN و فرمت تصویر را بررسی کنید. متن‌های استخراج‌شده تا این مرحله حفظ شده‌اند.');
     } finally {
       if (state.worker) { try { await state.worker.terminate(); } catch (_) {} state.worker = null; }
       state.running = false;
