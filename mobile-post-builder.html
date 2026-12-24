@@ -220,33 +220,46 @@
     setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است. برای خواندن جزئیات، روی هر تصویر بزنید.' : 'هنوز تصویری انتخاب نشده است.');
   }
   function filterOcrBoilerplate(rawText) {
-    // Remove listing metadata, the safety-warning heading, and OCR-read price amounts.
+    // Normalize OCR text before matching, including Persian/Arabic variants and bidi marks.
     const normalize = (value) => String(value || '')
       .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
       .replace(/[يى]/g, 'ی')
       .replace(/ك/g, 'ک')
       .replace(/\u0640/g, '')
+      .replace(/[^\S\r\n]+/g, ' ')
+      .replace(/[ـ،؛»«<>~|]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+
     const lines = String(rawText || '').split(/\r?\n/);
-    const kept = [];
-    for (const originalLine of lines) {
-      const line = normalize(originalLine);
-      if (!line) { kept.push(''); continue; }
+    const normalized = lines.map(normalize);
+    const drop = new Set();
 
-      // Listing age/location line, even when OCR adds symbols or punctuation.
-      if (/ماه\s*پیش/.test(line) && /در/.test(line)) continue;
-
-      // "زنگ خطرهای قبل از معامله" heading, tolerating OCR punctuation/spacing.
-      if (/زنگ.*خطر.*قبل.*از.*معامله/.test(line)) continue;
-
-      // Never use an OCR-detected amount. The separately entered price is
-      // appended later by composeCaption() with its own "قیمت:" label.
-      if (/تومان/.test(line) && /[0-9۰-۹٠-٩]/.test(line)) continue;
-
-      kept.push(originalLine);
+    // Remove OCR price rows. Price is entered separately by the user.
+    for (let i = 0; i < lines.length; i++) {
+      if (/تومان/.test(normalized[i])) drop.add(i);
     }
-    return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+
+    // Detect metadata and warning phrases across up to three adjacent OCR lines.
+    // OCR sometimes breaks one visual line into multiple text lines.
+    for (let i = 0; i < lines.length; i++) {
+      for (let span = 1; span <= 3 && i + span <= lines.length; span++) {
+        const phrase = normalized.slice(i, i + span).join(' ');
+        const isAgeLocation = /ماه\s*پیش/.test(phrase) && (/در/.test(phrase) || /تهران|جردن|خیابان|خ\s*پیروز/.test(phrase));
+        const isWarning = /زنگ/.test(phrase) && /خطر/.test(phrase) &&
+          (/قبل/.test(phrase) || /معامله/.test(phrase));
+        if (isAgeLocation || isWarning) {
+          for (let j = i; j < i + span; j++) drop.add(j);
+          break;
+        }
+      }
+    }
+
+    return lines
+      .filter((line, index) => !drop.has(index))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   function composeCaption() {
