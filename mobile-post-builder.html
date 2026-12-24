@@ -518,41 +518,46 @@
   function composeCaption() {
     const text = editedText.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
     const price = $('price').value.trim();
-    const priceLine = price ? 'قیمت: ' + price : '';
+    const priceLine = price ? 'قیمت (تومان): ' + price : '';
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
     const categoryLines = [groupName, subgroupName].filter(Boolean).join('\n');
+
     if (!text) {
       caption.value = [categoryLines, priceLine].filter(Boolean).join('\n');
       return;
     }
 
+    let listingText = text;
+
     // In the verified shoe screenshot, price follows the category row,
-    // before the color/material/heel details. Insert it there, never at the end.
-    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '')) {
+    // before the color/material/heel details.
+    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(listingText.split('\n')[0] || '')) {
       const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
-      const matchCategory = categoryRow.exec(text);
+      const matchCategory = categoryRow.exec(listingText);
       if (matchCategory) {
         const insertAt = matchCategory.index + matchCategory[0].length;
-        caption.value = text.slice(0, insertAt) + '\n' + priceLine + text.slice(insertAt);
-        return;
+        listingText = listingText.slice(0, insertAt) + '\n' + priceLine + listingText.slice(insertAt);
       }
     }
 
-    // Keep the description heading in every listing. If OCR did not find it,
-    // append it, then place the manually entered price immediately before it.
-    const descriptionHeading = /^توضیحات\s*:\s*$/m;
-    const textWithDescription = descriptionHeading.test(text)
-      ? text
-      : [text, 'توضیحات:'].filter(Boolean).join('\n');
-    const match = descriptionHeading.exec(textWithDescription);
-    if (priceLine && match) {
-      const beforeDescription = textWithDescription.slice(0, match.index).trim();
-      const descriptionAndAfter = textWithDescription.slice(match.index).trim();
-      caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
-    } else {
-      caption.value = textWithDescription;
+    // Keep the description heading in every listing and place the manual
+    // price immediately before it, except for the verified shoe-specific rule.
+    const isSpecialShoe = /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '') &&
+      /^نوع کالا\s*[:：]\s*کفش$/m.test(text);
+    if (!isSpecialShoe) {
+      const descriptionHeading = /^توضیحات\s*:\s*$/m;
+      if (!descriptionHeading.test(listingText)) listingText = [listingText, 'توضیحات:'].join('\n');
+      const match = descriptionHeading.exec(listingText);
+      if (priceLine && match && !listingText.includes(priceLine)) {
+        const beforeDescription = listingText.slice(0, match.index).trim();
+        const descriptionAndAfter = listingText.slice(match.index).trim();
+        listingText = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
+      }
     }
+
+    // Category and subgroup always occupy the first two caption lines.
+    caption.value = [categoryLines, listingText].filter(Boolean).join('\n\n');
   }
 
   function updatePreview() {
