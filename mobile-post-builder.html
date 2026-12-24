@@ -278,8 +278,8 @@
       if (!line) { kept.push(''); continue; }
 
       // Correct the verified Persian OCR misread ")9" as "رو" in this sentence.
-      if (/مدل\\s*مکبوکتون\\s*\\)?\\s*9\\s*برامون/.test(line)) {
-        kept.push(line.replace(/مدل\\s*مکبوکتون\\s*\\)?\\s*9\\s*برامون/, 'مدل مکبوکتون رو برامون'));
+      if (/مدل[ \t]*مکبوکتون[ \t]*\)?[ \t]*9[ \t]*برامون/.test(line)) {
+        kept.push(line.replace(/مدل[ \t]*مکبوکتون[ \t]*\)?[ \t]*9[ \t]*برامون/, 'مدل مکبوکتون رو برامون'));
         continue;
       }
 
@@ -385,7 +385,6 @@
   $('runOcr').addEventListener('click', async () => {
     const files = Array.from(ocrInput.files || []);
     if (!files.length) return setStatus('ocrStatus','ابتدا حداقل یک تصویر انتخاب کنید.');
-    if (!window.Tesseract) return setStatus('ocrStatus','کتابخانه OCR بارگیری نشده؛ اتصال اینترنت را بررسی کنید.');
     if (state.running) return;
     state.running = true;
     $('runOcr').disabled = true;
