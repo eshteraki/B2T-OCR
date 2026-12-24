@@ -29,7 +29,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
 <canvas id="overlay" hidden></canvas>
 </section>
-<section class="panel"><h2>گروه‌های تشخیص‌داده‌شده</h2><div id="results" class="muted">هنوز تحلیلی انجام نشده است.</div></section>
+<section class="panel"><div class="controls" style="justify-content:space-between"><h2>گروه‌های تشخیص‌داده‌شده</h2><button id="copyReport" type="button" disabled>کپی تمام گزارش</button></div><div id="results" class="muted">هنوز تحلیلی انجام نشده است.</div></section>
 <section class="panel"><h2>کلمات و مختصات خام OCR</h2><div style="overflow:auto"><table><thead><tr><th>Text</th><th>Confidence</th><th>x0</th><th>x1</th><th>y0</th><th>y1</th><th>Width</th></tr></thead><tbody id="words"></tbody></table></div></section>
 <script>
 (() => {
@@ -45,7 +45,36 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
      $('status').textContent = 'تصویر انتخاب شد: ' + selectedFile.name;
    }
  });
- $('run').addEventListener('click', runOcr);
+ $('run').addEventListener('click', runOcr);\n $('copyReport').addEventListener('click', copyFullReport);
+ async function copyFullReport(){
+   const grouped=$('results').innerText.trim();
+   const raw=[...$('words').querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.innerText).join(' | ')).join('\\n');
+   const report=[
+     'گزارش کامل آزمایش OCR و تشخیص فاصله',
+     'تصویر: '+(selectedFile?selectedFile.name:'انتخاب نشده'),
+     'ضریب فاصله: '+$('factor').value,
+     'وضعیت: '+$('status').innerText,
+     '',
+     '=== گروه‌های تشخیص‌داده‌شده ===',
+     grouped||'گزارشی موجود نیست.',
+     '',
+     '=== کلمات و مختصات خام OCR ===',
+     'Text | Confidence | x0 | x1 | y0 | y1 | Width',
+     raw||'داده خامی موجود نیست.'
+   ].join('\\n');
+   const button=$('copyReport');
+   try{
+     if(navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(report);
+     else {
+       const area=document.createElement('textarea');area.value=report;
+       area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);
+       area.select();const ok=document.execCommand('copy');area.remove();
+       if(!ok) throw new Error('کپی خودکار در این مرورگر پشتیبانی نشد.');
+     }
+     button.textContent='گزارش کپی شد ✓';
+     setTimeout(()=>button.textContent='کپی تمام گزارش',2200);
+   }catch(e){button.textContent='کپی ناموفق؛ مجوز مرورگر را بررسی کنید';setTimeout(()=>button.textContent='کپی تمام گزارش',3000);}
+ }
  function median(values) {
    if (!values.length) return 0;
    const a = [...values].sort((x,y)=>x-y), m = Math.floor(a.length/2);
@@ -112,7 +141,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
      }).join('');
      $('words').innerHTML=words.map(w=>'<tr><td>'+escapeHtml(w.text)+'</td><td>'+w.confidence.toFixed(1)+'</td><td>'+w.x0+'</td><td>'+w.x1+'</td><td>'+w.y0+'</td><td>'+w.y1+'</td><td>'+w.width+'</td></tr>').join('');
      drawOverlay(rows,$('preview').naturalWidth,$('preview').naturalHeight);
-     $('status').textContent='OCR تمام شد · '+words.length+' کلمه · '+rows.length+' ردیف بصری';
+     $('status').textContent='OCR تمام شد · '+words.length+' کلمه · '+rows.length+' ردیف بصری';\n     $('copyReport').disabled=false;
    }catch(e){$('status').textContent='خطا: '+(e&&e.message?e.message:String(e));}
    finally{if(worker){try{await worker.terminate();}catch(_){}}$('run').disabled=false;}
  }
