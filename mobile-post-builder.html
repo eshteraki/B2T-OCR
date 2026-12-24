@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>سازنده پست | B2T-OCR</title>
+  <title>نسخه 2026.12.24.04 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -76,7 +76,7 @@
 <main>
   <header class="hero">
     <div class="brand">B2T · POST BUILDER</div>
-    <div id="buildStamp" class="build-stamp">نسخه 2026.12.24.03 · زمان بارگذاری: در حال ثبت…</div>
+    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.04 | ساخت: ۱۴۰۵/۱۰/۰۳ - ۱۰:۳۰</div>
     <h1>ساخت پست آگهی</h1>
     <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
   </header>
@@ -173,7 +173,7 @@
   const mainInput = $('mainImage');
   const editedText = $('editedText');
   const caption = $('caption');
-  $('buildStamp').textContent = 'نسخه 2026.12.24.03 · زمان بارگذاری: ' + new Date().toLocaleString('fa-IR');
+  // Version and build time are static HTML so they remain visible even if JavaScript fails.
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
