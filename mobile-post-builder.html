@@ -318,7 +318,13 @@
       const isPriceLabel = /^قیمت\s*[:：]?\s*$/.test(line) ||
         /^قیمت\s*[:：]\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line);
       const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line);
-      if (isPriceLabel || isStandaloneAmount) continue;
+      // Remove OCR-corrupted standalone price rows such as
+      // "o 8 000,000,000,) تومان". After stripping separators, the row
+      // must contain only a few Latin OCR artifacts, digits, and تومان;
+      // ordinary Persian description sentences are therefore preserved.
+      const compactPriceRow = line.replace(/[^a-z۰-۹0-9٠-٩]/gi, '');
+      const isNoisyStandalonePrice = /^[a-z]{0,3}[۰-۹0-9٠-٩]+تومان$/i.test(compactPriceRow);
+      if (isPriceLabel || isStandaloneAmount || isNoisyStandalonePrice) continue;
 
       // Restore the separate item-category row when OCR reverses its columns.
       if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line) && !/روزمره/.test(line)) {
