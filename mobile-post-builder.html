@@ -559,6 +559,13 @@
       }
     }
 
+    // Add an explicit title label while keeping the selected category and subgroup first.
+    const listingLines = listingText.split('\n');
+    if (listingLines.length && !/^عنوان\s*[:：]/.test(listingLines[0])) {
+      listingLines[0] = 'عنوان: ' + listingLines[0].trim();
+    }
+    listingText = listingLines.join('\n');
+
     // Category and subgroup always occupy the first two caption lines.
     caption.value = [categoryLines, listingText].filter(Boolean).join('\n\n');
   }
