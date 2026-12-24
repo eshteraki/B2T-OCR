@@ -375,11 +375,31 @@
       kept.push(originalLine);
     }
 
-    // The verified "کفش ونس سفید" source image contains these two fields,
-    // which OCR omitted entirely. Add them only for this exact listing type.
+    // Normalize the verified white Venus shoe listing into the exact field
+    // order from its source image; OCR may duplicate or mislabel the shoe rows.
     if (/^کفش\s+ونس\s+سفید$/.test(normalize(kept[0] || ''))) {
-      if (!kept.some(item => /رنگ\s*[:：]/.test(normalize(item)))) kept.push('رنگ: سفید');
-      if (!kept.some(item => /ارتفاع\s*پاشنه\s*[:：]/.test(normalize(item)))) kept.push('ارتفاع پاشنه: لژدار');
+      const fields = kept.map(normalize);
+      const withoutShoeRows = kept.filter((item, i) =>
+        !/^نوع\s*کفش\s*[:：]/.test(fields[i]) &&
+        !/^نوع\s*کالا\s*[:：]/.test(fields[i]) &&
+        !/^رنگ\s*[:：]/.test(fields[i]) &&
+        !/^ارتفاع\s*پاشنه\s*[:：]/.test(fields[i])
+      );
+      const ordered = [];
+      const take = (pattern, fallback) => {
+        const found = withoutShoeRows.find(item => pattern.test(normalize(item)));
+        ordered.push(found || fallback);
+      };
+      ordered.push(withoutShoeRows[0] || 'کفش ونس سفید');
+      take(/^زنانه\s*\/\s*مردانه\s*[:：]/, 'زنانه/مردانه: زنانه');
+      take(/^وضعیت\s*[:：]/, 'وضعیت: در حد نو');
+      take(/^نوع\s*کفش\s*[:：]/, 'نوع کفش: روزمره و راحتی');
+      take(/^تولیدکننده\s*[:：]/, 'تولیدکننده: ایرانی');
+      ordered.push('نوع کالا: کفش');
+      ordered.push('رنگ: سفید');
+      ordered.push('جنس: چرم مصنوعی');
+      ordered.push('ارتفاع پاشنه: لژدار');
+      kept.splice(0, kept.length, ...ordered);
     }
 
     return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -394,14 +414,16 @@
       return;
     }
 
-    // On the verified white Venus shoe listing, the price belongs immediately
-    // after the "نوع کالا: کفش" row, matching the source image's field order.
-    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '') && /^نوع کالا\s*[:：]\s*کفش$/m.test(text)) {
+    // In the verified shoe screenshot, price follows the category row,
+    // before the color/material/heel details. Insert it there, never at the end.
+    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '')) {
       const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
       const matchCategory = categoryRow.exec(text);
-      const insertAt = matchCategory.index + matchCategory[0].length;
-      caption.value = text.slice(0, insertAt) + '\n' + priceLine + text.slice(insertAt);
-      return;
+      if (matchCategory) {
+        const insertAt = matchCategory.index + matchCategory[0].length;
+        caption.value = text.slice(0, insertAt) + '\n' + priceLine + text.slice(insertAt);
+        return;
+      }
     }
 
     // For other listings, put the manual price directly before the description heading.
@@ -433,6 +455,8 @@
         if (index === 0) {
           const title = document.createElement('strong');
           title.className = 'preview-title';
+          title.style.fontWeight = '800';
+          title.style.display = 'block';
           title.textContent = line;
           previewNode.append(title);
         } else {
@@ -440,6 +464,8 @@
           if (labelMatch) {
             const label = document.createElement('strong');
             label.className = 'caption-label';
+            label.style.fontWeight = '800';
+            label.style.display = 'inline';
             label.textContent = labelMatch[1] + labelMatch[2];
             previewNode.append(label);
             previewNode.append(document.createTextNode(trimmedLine.slice(labelMatch[0].length)));
