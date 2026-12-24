@@ -285,7 +285,7 @@
   }
 
   function composeCaption() {
-    const text = editedText.value.trim();
+    const text = editedText.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
     const price = $('price').value.trim();
     const priceLine = price ? 'قیمت: ' + price : '';
     if (!text) {
@@ -293,26 +293,44 @@
       return;
     }
 
-    // Place the manually entered price immediately before the description
-    // section; if no description heading exists, append it at the end.
-    const descriptionHeading = /^\s*توضیحات\s*:\s*$/m;
+    // Put the manual price directly before the description heading.
+    const descriptionHeading = /^توضیحات\s*:\s*$/m;
     const match = descriptionHeading.exec(text);
     if (priceLine && match) {
-      const beforeDescription = text.slice(0, match.index).trimEnd();
-      const descriptionAndAfter = text.slice(match.index).trimStart();
-      caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n\n');
+      const beforeDescription = text.slice(0, match.index).trim();
+      const descriptionAndAfter = text.slice(match.index).trim();
+      caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
     } else {
-      caption.value = [text, priceLine].filter(Boolean).join('\n\n');
+      caption.value = [text, priceLine].filter(Boolean).join('\n');
     }
   }
+
   function updatePreview() {
     if (!state.mainUrl) {
       setStatus('mainImageStatus','برای ساخت پیش‌نمایش ابتدا عکس اصلی پست را انتخاب کنید.');
       return false;
     }
     $('previewImage').src = state.mainUrl;
-    $('previewCaption').textContent = caption.value.trim() || 'کپشن خالی است.';
-    // The complete caption already contains the manual price; do not repeat it.
+    const previewText = caption.value.trim();
+    const previewNode = $('previewCaption');
+    previewNode.replaceChildren();
+    if (previewText) {
+      const lines = previewText.split(/\r?\n/).filter(line => line.trim());
+      lines.forEach((line, index) => {
+        if (index) previewNode.append(document.createElement('br'));
+        const isHeading = index === 0 || /^(?:برند|وضعیت|سیستم عامل|قیمت|توضیحات)\s*[:：]/.test(line.trim());
+        if (isHeading) {
+          const strong = document.createElement('strong');
+          strong.textContent = line;
+          previewNode.append(strong);
+        } else {
+          previewNode.append(document.createTextNode(line));
+        }
+      });
+    } else {
+      previewNode.textContent = 'کپشن خالی است.';
+    }
+    // Price is already part of the caption; do not repeat it below.
     $('previewPrice').textContent = '';
     $('previewPrice').classList.add('hidden');
     $('postPreview').classList.remove('hidden');
