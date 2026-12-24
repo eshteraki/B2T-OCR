@@ -223,14 +223,14 @@
     // Omit listing metadata (relative age + location) and the safety-warning heading.
     // These are not part of the seller's ad description.
     const excludedLinePatterns = [
-      /ماه\\s*پیش\\s*در\\s+/u,
-      /زنگ\\s*خطرهای?\\s*قبل\\s*از\\s*معامله/u
+      /ماه\s*پیش\s*در\s+/u,
+      /زنگ\s*خطرهای?\s*قبل\s*از\s*معامله/u
     ];
     return String(rawText || '')
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .filter((line) => !excludedLinePatterns.some((pattern) => pattern.test(line)))
-      .join('\\n')
-      .replace(/\\n{3,}/g, '\\n\\n')
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
       .trim();
   }
 
