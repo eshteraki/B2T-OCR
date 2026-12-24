@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.04 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.05 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -76,7 +76,7 @@
 <main>
   <header class="hero">
     <div class="brand">B2T · POST BUILDER</div>
-    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.04 | ساخت: ۱۴۰۵/۱۰/۰۳ - ۱۰:۳۰</div>
+    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.05 | ساخت: ۱۴۰۵/۱۰/۰۳ - ۱۰:۴۵</div>
     <h1>ساخت پست آگهی</h1>
     <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
   </header>
@@ -689,17 +689,43 @@
 
   mainInput.addEventListener('change', () => {
     const file = (mainInput.files || [])[0];
-    if (!file) return;
-    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
-    state.mainUrl = URL.createObjectURL(file);
     const liveWrap = $('mainImageLiveWrap');
     const liveImage = $('mainImageLivePreview');
-    liveImage.onload = () => setStatus('mainImageStatus','عکس اصلی با موفقیت نمایش داده شد: ' + file.name);
-    liveImage.onerror = () => setStatus('mainImageStatus','فایل انتخاب شد اما مرورگر نتوانست تصویر را نمایش دهد. لطفاً JPG، PNG یا WEBP را امتحان کنید.');
-    liveImage.src = state.mainUrl;
+    if (!file) {
+      liveImage.removeAttribute('src');
+      liveWrap.classList.add('hidden');
+      return;
+    }
+    if (!file.type || !file.type.startsWith('image/')) {
+      setStatus('mainImageStatus','فایل انتخاب‌شده تصویر شناخته‌شده‌ای نیست: ' + (file.type || 'نوع نامشخص'));
+      return;
+    }
+    setStatus('mainImageStatus','در حال خواندن تصویر: ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)');
     liveWrap.classList.remove('hidden');
-    setStatus('mainImageStatus','در حال بارگذاری تصویر: ' + file.name);
-    updatePreview();
+    liveWrap.style.display = 'block';
+    liveImage.style.display = 'block';
+    liveImage.style.maxWidth = '100%';
+    liveImage.style.maxHeight = '420px';
+    liveImage.style.width = 'auto';
+    liveImage.style.height = 'auto';
+    liveImage.onload = () => {
+      state.mainUrl = liveImage.src;
+      setStatus('mainImageStatus','تصویر با موفقیت بارگذاری شد · ' + file.name + ' · ' + liveImage.naturalWidth + '×' + liveImage.naturalHeight);
+      updatePreview();
+    };
+    liveImage.onerror = () => {
+      setStatus('mainImageStatus','خطا در نمایش تصویر · نوع: ' + (file.type || 'نامشخص') + ' · حجم: ' + file.size + ' بایت');
+    };
+    const reader = new FileReader();
+    reader.onerror = () => setStatus('mainImageStatus','مرورگر نتوانست فایل تصویر را بخواند. لطفاً فایل را دوباره انتخاب کنید.');
+    reader.onload = () => {
+      if (typeof reader.result !== 'string' || !reader.result.startsWith('data:image/')) {
+        setStatus('mainImageStatus','فایل خوانده شد اما دادهٔ تصویر معتبر تولید نشد.');
+        return;
+      }
+      liveImage.src = reader.result;
+    };
+    reader.readAsDataURL(file);
   });
 
   $('price').addEventListener('input', () => {
