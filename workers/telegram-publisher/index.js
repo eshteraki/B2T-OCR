@@ -101,6 +101,16 @@ async function handle(request, env) {
     const s=await getSession(request,env);
     return json({authenticated:!!s,expiresAt:s?.expiresAt||null},200,corsHeaders(env.ALLOWED_ORIGIN));
   }
+  if (url.pathname.startsWith("/api/publish-status/") && request.method === "GET") {
+    if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
+    const s=await getSession(request,env);
+    if (!s) return json({success:false,error:"unauthorized"},401,corsHeaders(env.ALLOWED_ORIGIN));
+    const id=url.pathname.slice("/api/publish-status/".length);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({success:false,error:"invalid_id"},400,corsHeaders(env.ALLOWED_ORIGIN));
+    const row=await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
+    if (!row) return json({success:false,status:"not_found"},404,corsHeaders(env.ALLOWED_ORIGIN));
+    return json({success:true,status:row.status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null},200,corsHeaders(env.ALLOWED_ORIGIN));
+  }
   if (url.pathname === "/api/publish" && request.method === "POST") {
     if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
     const s=await getSession(request,env); if(!s) return json({success:false,error:"unauthorized"},401,corsHeaders(env.ALLOWED_ORIGIN));
