@@ -37,6 +37,9 @@
     .danger{background:#fff0f0;color:#b42318}
     .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
     .actions button{flex:1}
+    .copy-actions{margin:8px 0 10px}
+    .copy-button{width:100%;flex:1;background:#1769aa;color:#fff;font-size:14px;min-height:50px;box-shadow:0 3px 10px #1769aa30}
+    .copy-button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
     .status{font-size:12px;line-height:1.9;color:#475569;margin-top:12px;min-height:24px}
     .notice{border-radius:12px;padding:12px 14px;font-size:12px;line-height:2;margin-top:12px}
     .blue{background:#eff6ff;color:#1e40af}
@@ -99,10 +102,10 @@
     </div>
     <div id="ocrStatus" class="status" role="status" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
     <label class="field-label" for="editedText">متن استخراج‌شده و قابل ویرایش</label>
-    <textarea id="editedText" placeholder="خروجی OCR اینجا نمایش داده می‌شود. متن را بررسی و اصلاح کنید."></textarea>
-    <div class="actions">
-      <button id="copyExtractedText" class="soft" type="button">کپی متن و قیمت</button>
+    <div class="actions copy-actions">
+      <button id="copyExtractedText" class="copy-button" type="button">کپی متن و قیمت</button>
     </div>
+    <textarea id="editedText" placeholder="خروجی OCR اینجا نمایش داده می‌شود. متن را بررسی و اصلاح کنید."></textarea>
     <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود؛ مبلغ فقط از فیلد ورود دستی بالا استفاده می‌شود.</div>
     <div class="actions">
       <button id="continue" class="dark" type="button">پایان ویرایش و ادامه</button>
