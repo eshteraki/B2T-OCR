@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "language": "fa",
+  "description": "فهرست گروه‌های اصلی برای دسته‌بندی هوشمند آگهی‌ها. زیرگروه‌ها در مرحله بعد اضافه می‌شوند.",
+  "classification_policy": {
+    "primary_signal": "title",
+    "secondary_signal": "description",
+    "suggestion_only": true,
+    "require_user_confirmation": true,
+    "ask_when_ambiguous": true,
+    "never_publish_without_confirmed_category": true
+  },
+  "groups": [
+    {
+      "id": "vehicles",
+      "name": "وسایل نقلیه",
+      "order": 1,
+      "enabled": true
+    },
+    {
+      "id": "real_estate",
+      "name": "املاک و مستغلات",
+      "order": 2,
+      "enabled": true
+    },
+    {
+      "id": "digital_goods",
+      "name": "کالای دیجیتال",
+      "order": 3,
+      "enabled": true
+    },
+    {
+      "id": "home_and_kitchen",
+      "name": "لوازم خانه و آشپزخانه",
+      "order": 4,
+      "enabled": true
+    },
+    {
+      "id": "fashion",
+      "name": "پوشاک و مد",
+      "order": 5,
+      "enabled": true
+    },
+    {
+      "id": "sports_and_entertainment",
+      "name": "ورزش و سرگرمی",
+      "order": 6,
+      "enabled": true
+    },
+    {
+      "id": "industry_and_equipment",
+      "name": "صنعت و تجهیزات",
+      "order": 7,
+      "enabled": true
+    },
+    {
+      "id": "services",
+      "name": "خدمات",
+      "order": 8,
+      "enabled": true
+    },
+    {
+      "id": "market_news",
+      "name": "اخبار طلا، ارز، خودرو",
+      "order": 9,
+      "enabled": true,
+      "description": "ویژه اخبار، اطلاع‌رسانی و تغییرات قیمت و نرخ بازار طلا، ارز و خودرو؛ نه ثبت آگهی خریدوفروش این کالاها."
+    },
+    {
+      "id": "other_goods_and_services",
+      "name": "سایر کالاها و خدمات",
+      "order": 10,
+      "enabled": true
+    }
+  ]
+}
