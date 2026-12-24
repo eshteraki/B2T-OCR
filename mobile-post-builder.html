@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.11 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.10 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -76,7 +76,7 @@
 <main>
   <header class="hero">
     <div class="brand">B2T · POST BUILDER</div>
-    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.11 | زمان ایران: در حال تنظیم…</div>
+    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.07 | زمان ایران: در حال تنظیم…</div>
     <h1>ساخت پست آگهی</h1>
     <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
   </header>
@@ -134,9 +134,6 @@
     </div>
     <label class="field-label" for="caption">کپشن نهایی (قابل ویرایش)</label>
     <textarea id="caption" placeholder="متن نهایی پست..."></textarea>
-    <div class="actions copy-actions">
-      <button id="copyFinalCaption" class="copy-button" type="button">کپی کپشن نهایی</button>
-    </div>
     <div class="actions">
       <button id="backToEdit" class="soft" type="button">بازگشت به ویرایش متن</button>
       <button id="makePreview" class="primary" type="button">به‌روزرسانی پیش‌نمایش</button>
@@ -178,7 +175,7 @@
   const caption = $('caption');
   // Static build marker; live clock is intentionally omitted.
   const buildStamp = $('buildStamp');
-  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.11';
+  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.09';
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -515,24 +512,41 @@
   function composeCaption() {
     const text = editedText.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
     const price = $('price').value.trim();
-    const priceLine = price ? 'قیمت (تومان): ' + price : '';
+    const priceLine = price ? 'قیمت: ' + price : '';
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
     const categoryLines = [groupName, subgroupName].filter(Boolean).join('\n');
-    if (!text) { caption.value = [categoryLines, priceLine].filter(Boolean).join('\n'); return; }
+    if (!text) {
+      caption.value = [categoryLines, priceLine].filter(Boolean).join('\n');
+      return;
+    }
+
+    // In the verified shoe screenshot, price follows the category row,
+    // before the color/material/heel details. Insert it there, never at the end.
     if (priceLine && /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '')) {
-      const matchCategory = /^نوع کالا\s*[:：]\s*کفش$/m.exec(text);
+      const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
+      const matchCategory = categoryRow.exec(text);
       if (matchCategory) {
-        const pos = matchCategory.index + matchCategory[0].length;
-        caption.value = [categoryLines, text.slice(0,pos)+'\n'+priceLine+text.slice(pos)].filter(Boolean).join('\n\n');
+        const insertAt = matchCategory.index + matchCategory[0].length;
+        caption.value = text.slice(0, insertAt) + '\n' + priceLine + text.slice(insertAt);
         return;
       }
     }
-    const heading = /^توضیحات\s*:\s*$/m;
-    const fullText = heading.test(text) ? text : text+'\nتوضیحات:';
-    const match = heading.exec(fullText);
-    if (priceLine && match) caption.value = [categoryLines,fullText.slice(0,match.index).trim(),priceLine,fullText.slice(match.index).trim()].filter(Boolean).join('\n\n');
-    else caption.value = [categoryLines,fullText].filter(Boolean).join('\n\n');
+
+    // Keep the description heading in every listing. If OCR did not find it,
+    // append it, then place the manually entered price immediately before it.
+    const descriptionHeading = /^توضیحات\s*:\s*$/m;
+    const textWithDescription = descriptionHeading.test(text)
+      ? text
+      : [text, 'توضیحات:'].filter(Boolean).join('\n');
+    const match = descriptionHeading.exec(textWithDescription);
+    if (priceLine && match) {
+      const beforeDescription = textWithDescription.slice(0, match.index).trim();
+      const descriptionAndAfter = textWithDescription.slice(match.index).trim();
+      caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
+    } else {
+      caption.value = textWithDescription;
+    }
   }
 
   function updatePreview() {
@@ -557,7 +571,7 @@
           title.textContent = line;
           previewNode.append(title);
         } else {
-          const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت(?:\\s*\\(تومان\\))?|توضیحات|زنانه\\/مردانه|نوع کالا|نوع کفش|تولیدکننده|جنس|رنگ|ارتفاع پاشنه)(\\s*[:：])/.exec(trimmedLine);
+          const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت|توضیحات|زنانه\/مردانه|نوع کالا|نوع کفش|تولیدکننده|جنس|رنگ|ارتفاع پاشنه)(\s*[:：])/.exec(trimmedLine);
           if (labelMatch) {
             const label = document.createElement('strong');
             label.className = 'caption-label';
@@ -643,7 +657,7 @@
   $('copyExtractedText').addEventListener('click', async () => {
     const text = editedText.value.trim();
     const price = $('price').value.trim();
-    const combined = [text, price ? 'قیمت (تومان): ' + price : ''].filter(Boolean).join('\n\n');
+    const combined = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\n\n');
     if (!combined) {
       setStatus('ocrStatus','هنوز متنی یا قیمتی برای کپی وجود ندارد.');
       return;
@@ -700,20 +714,6 @@
   $('price').addEventListener('input', () => {
     // The price is user-entered text only; it is never derived from OCR.
   });
-  $('copyFinalCaption').addEventListener('click', async () => {
-    const value = caption.value.trim();
-    if (!value) { setStatus('publishStatus','کپشن نهایی خالی است؛ ابتدا متن را آماده کنید.'); return; }
-    try {
-      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(value);
-      else {
-        const t=document.createElement('textarea'); t.value=value; t.setAttribute('readonly','');
-        t.style.position='fixed'; t.style.opacity='0'; document.body.append(t); t.select();
-        const ok=document.execCommand('copy'); t.remove(); if(!ok) throw new Error('copy failed');
-      }
-      setStatus('publishStatus','کپشن نهایی، همراه گروه، زیرگروه و قیمت، کپی شد.');
-    } catch(err) { console.error(err); setStatus('publishStatus','کپی خودکار انجام نشد؛ متن را دستی کپی کنید.'); }
-  });
-
   $('backToEdit').addEventListener('click', showPhaseA);
   $('makePreview').addEventListener('click', updatePreview);
   $('publish').addEventListener('click', () => {
