@@ -35,13 +35,18 @@ The server must:
 - return the Telegram message identifier and canonical post URL only on confirmed success;
 - never retry an unknown outcome blindly.
 
-## Authorization gate — unresolved before live publishing
-Turnstile is anti-automation, not proof that the requester is the owner/operator.
-Before implementation is enabled for live sends, select and configure one of:
-1. Cloudflare Access protecting the publisher endpoint/UI, with an explicit allowlist of the operator identity; or
-2. a separate authenticated operator sign-in/session mechanism with server-side verification and expiry.
+## Operator authentication — approved approach
+Use a separate password-based operator sign-in; Cloudflare Access is not required.
 
-Do not ship a shared secret in the HTML/JavaScript. Do not treat an unguessable endpoint URL as authorization.
+- Store only a password verifier (PBKDF2-HMAC-SHA-256 with a per-password random salt and a high iteration count) as Worker secrets/configuration. Never store or transmit the plaintext password after login, and never put it in HTML/JavaScript, Git history, URLs, logs, or responses.
+- Login endpoint verifies the password in the Worker using constant-time comparison. Require HTTPS and enforce strict same-origin checks.
+- On success, issue a cryptographically random opaque session token in a Secure, HttpOnly, SameSite=Strict cookie. Store only a hash of the token in a dedicated KV namespace; do not use in-memory state.
+- Session lifetime: 8 hours maximum, with server-side expiry. Logout revokes the current session immediately. Rotating the password verifier invalidates all sessions by changing an auth-version value checked on every request.
+- Rate-limit login attempts by normalized client IP and a global safety ceiling, using KV-backed counters with expiry; apply progressive cooldown and return generic authentication errors. Do not disclose whether the username/password was the mismatch.
+- Protect state-changing endpoints with exact Origin validation plus a session-bound CSRF token. Require JSON/multipart requests to include the CSRF proof in a header; never accept state-changing requests without it.
+- Turnstile may remain as an additional anti-automation layer, but it is not authentication and cannot replace the operator session.
+- Cookie/session secrets, password verifier, allowed origin, and KV binding are configured only in the dedicated Publisher Worker.
+- No default password, fallback authentication, or bypass mode is permitted. If required secrets/bindings are absent, login and publishing fail closed.
 
 ## Telegram prerequisites
 - Confirm which bot account will publish.
