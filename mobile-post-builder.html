@@ -94,7 +94,7 @@
     <div class="price-entry">
       <label class="field-label" for="price">قیمت (ورود دستی از روی تصویر)</label>
       <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
-      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد مستقل از OCR است و فقط یک‌بار در انتهای کپشن نهایی قرار می‌گیرد.</p>
+      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد مستقل از OCR است و یک‌بار درست قبل از بخش توضیحات قرار می‌گیرد.</p>
     </div>
     <div class="actions">
       <button id="runOcr" class="primary" type="button">شروع استخراج متن</button>
@@ -269,10 +269,11 @@
       const line = normalize(originalLine);
       const nextLine = normalize(lines[index + 1] || '');
 
-      // Restore only the verified two-line MacBook title OCR pattern.
-      if (/^خرید و فروش مکبوک.*(?:پرو|pl).*از سال$/i.test(line) && /^۲۰۲۶\s+۳$/.test(nextLine)) {
+      // Repair the known MacBook Air/Pro title even when OCR merges or
+      // misreads "ایر" as Latin "pl" and splits the year unpredictably.
+      if (/^خرید و فروش مکبوک/.test(line) && /(?:پرو|pl)/i.test(line)) {
         kept.push('خرید و فروش مک‌بوک ایر و پرو از سال ۲۰۱۳ تا ۲۰۲۶');
-        index++;
+        if (/^(?:۲۰۲۶|2026|۳|3)(?:\s|$)/.test(nextLine)) index++;
         continue;
       }
       if (!line) { kept.push(''); continue; }
@@ -286,6 +287,18 @@
       // Keep the «قیمت» heading, but never keep an OCR-read amount.
       if (/تومان/.test(line)) {
         if (/قیمت/.test(line)) kept.push('قیمت:');
+        continue;
+      }
+
+      // Restore the verified OCR substitution in the trade-in sentence.
+      if (/قصد\s*معاوضه/.test(line) && /abl/i.test(line)) {
+        kept.push(originalLine.replace(/abl/gi, 'باشید'));
+        continue;
+      }
+
+      // Standardize the brand row so its label is separated by a colon.
+      if (/^برند\s+اپل/.test(line)) {
+        kept.push(originalLine.replace(/^([\s\u200e\u200f]*)برند\s*/, '$1برند: '));
         continue;
       }
 
