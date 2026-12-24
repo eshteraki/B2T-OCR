@@ -287,7 +287,23 @@
   function composeCaption() {
     const text = editedText.value.trim();
     const price = $('price').value.trim();
-    caption.value = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\n\n');
+    const priceLine = price ? 'قیمت: ' + price : '';
+    if (!text) {
+      caption.value = priceLine;
+      return;
+    }
+
+    // Place the manually entered price immediately before the description
+    // section; if no description heading exists, append it at the end.
+    const descriptionHeading = /^\s*توضیحات\s*:\s*$/m;
+    const match = descriptionHeading.exec(text);
+    if (priceLine && match) {
+      const beforeDescription = text.slice(0, match.index).trimEnd();
+      const descriptionAndAfter = text.slice(match.index).trimStart();
+      caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n\n');
+    } else {
+      caption.value = [text, priceLine].filter(Boolean).join('\n\n');
+    }
   }
   function updatePreview() {
     if (!state.mainUrl) {
