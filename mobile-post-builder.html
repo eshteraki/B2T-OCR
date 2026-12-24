@@ -530,7 +530,7 @@
       lines.forEach((line, index) => {
         if (index) previewNode.append(document.createElement('br'));
         const trimmedLine = line.trim();
-        if (index === 0) {
+        if (index <= 2) {
           const title = document.createElement('strong');
           title.className = 'preview-title';
           title.style.fontWeight = '800';
@@ -678,6 +678,11 @@
   $('backToEdit').addEventListener('click', showPhaseA);
   $('makePreview').addEventListener('click', updatePreview);
   $('publish').addEventListener('click', () => {
+    if (!$('categoryConfirmed').checked) {
+      setStatus('publishStatus','پیش از ادامه، گروه و زیرگروه را بررسی و تأیید کنید.');
+      $('categoryConfirmed').focus();
+      return;
+    }
     if (!updatePreview()) return;
     setStatus('publishStatus','ارسال واقعی هنوز فعال نیست. پیش‌نویس و تصاویر شما حفظ شده‌اند؛ هیچ درخواستی به تلگرام فرستاده نشد.');
   });
