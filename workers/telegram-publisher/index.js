@@ -118,7 +118,7 @@ async function handle(request, env) {
     if(!csrf || await sha256(csrf)!==s.csrfHash) return json({success:false,error:"csrf_failed"},403,corsHeaders(env.ALLOWED_ORIGIN));
     if(!env.PUBLISH_DB || !env.TELEGRAM_BOT_TOKEN) return json({success:false,error:"publisher_not_configured"},503,corsHeaders(env.ALLOWED_ORIGIN));
     const rawLength=request.headers.get("Content-Length");
-    if(!rawLength || !/^\\d+$/.test(rawLength)) return json({success:false,error:"content_length_required"},411,corsHeaders(env.ALLOWED_ORIGIN));
+    if(!rawLength || !/^\d+$/.test(rawLength)) return json({success:false,error:"content_length_required"},411,corsHeaders(env.ALLOWED_ORIGIN));
     const length=Number(rawLength);
     if(!Number.isSafeInteger(length) || length>MAX_BODY) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
     const form=await request.formData();
