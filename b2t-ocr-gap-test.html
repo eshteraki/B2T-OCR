@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش فاصله عنوان و مقدار در OCR</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
+<style>
+*{box-sizing:border-box}body{max-width:1180px;margin:20px auto;padding:0 14px;font-family:Tahoma,Arial,sans-serif;background:#f4f6f8;color:#20242a}
+h1{font-size:22px}.panel{background:#fff;border:1px solid #dce1e6;border-radius:12px;padding:15px;margin:14px 0}
+p{line-height:1.9}.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button,input{font:inherit}button{border:0;border-radius:8px;padding:10px 16px;background:#1769aa;color:#fff;cursor:pointer}
+button:disabled{opacity:.5}#status{font-weight:bold;margin:12px 0}#preview{max-width:100%;height:auto;display:block;margin-top:12px;border:1px solid #ddd}
+canvas{max-width:100%;height:auto}.muted{color:#5d6874;font-size:13px}.tag{display:inline-block;background:#edf5ff;border-radius:6px;padding:3px 8px;margin:2px}
+table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{border:1px solid #dce1e6;padding:6px;text-align:left}th{background:#edf1f5}
+</style>
+</head>
+<body>
+<h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
+<p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
+<section class="panel">
+<div class="controls">
+<input id="file" type="file" accept="image/*">
+<label>ضریب فاصله: <input id="factor" type="number" min="1" max="10" step=".25" value="3" style="width:68px"></label>
+<button id="run">اجرای OCR و تحلیل</button>
+</div>
+<div id="status">ابتدا یک تصویر انتخاب کنید.</div>
+<p class="muted">آستانه = ضریب انتخابی × میانه عرض هر کاراکتر در همان ردیف. کادر سبز محدوده کلمات و خط قرمز مرز فاصله غیرعادی را نشان می‌دهد.</p>
+<img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
+<canvas id="overlay" hidden></canvas>
+</section>
+<section class="panel"><h2>گروه‌های تشخیص‌داده‌شده</h2><div id="results" class="muted">هنوز تحلیلی انجام نشده است.</div></section>
+<section class="panel"><h2>کلمات و مختصات خام OCR</h2><div style="overflow:auto"><table><thead><tr><th>Text</th><th>Confidence</th><th>x0</th><th>x1</th><th>y0</th><th>y1</th><th>Width</th></tr></thead><tbody id="words"></tbody></table></div></section>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let selectedFile = null;
+ $('file').addEventListener('change', () => {
+   selectedFile = $('file').files[0] || null;
+   $('preview').hidden = !selectedFile; $('overlay').hidden = true;
+   if (selectedFile) {
+     const url = URL.createObjectURL(selectedFile);
+     $('preview').onload = () => URL.revokeObjectURL(url);
+     $('preview').src = url;
+     $('status').textContent = 'تصویر انتخاب شد: ' + selectedFile.name;
+   }
+ });
+ $('run').addEventListener('click', runOcr);
+ function median(values) {
+   if (!values.length) return 0;
+   const a = [...values].sort((x,y)=>x-y), m = Math.floor(a.length/2);
+   return a.length%2 ? a[m] : (a[m-1]+a[m])/2;
+ }
+ function cleanText(s) { return String(s||'').replace(/\s+/g,' ').trim(); }
+ function groupRows(words) {
+   const rows=[];
+   for (const w of [...words].sort((a,b)=>a.cy-b.cy)) {
+     let best=null, bestOverlap=0;
+     for (const row of rows) {
+       const overlap=Math.max(0,Math.min(row.y1,w.y1)-Math.max(row.y0,w.y0))/
+         Math.max(1,Math.min(row.y1-row.y0,w.y1-w.y0));
+       if(overlap>bestOverlap){bestOverlap=overlap;best=row;}
+     }
+     if(best && bestOverlap>=.35){
+       best.words.push(w); best.y0=Math.min(best.y0,w.y0); best.y1=Math.max(best.y1,w.y1); best.cy=(best.y0+best.y1)/2;
+     } else rows.push({words:[w],y0:w.y0,y1:w.y1,cy:w.cy});
+   }
+   return rows.sort((a,b)=>a.cy-b.cy).map(row=>{row.words.sort((a,b)=>b.x0-a.x0);return row;});
+ }
+ function analyze(row,index) {
+   const ws=row.words, factor=Math.max(1,Number($('factor').value)||3);
+   const widths=ws.map(w=>w.width/Math.max(1,[...w.text].length)).filter(n=>Number.isFinite(n)&&n>0);
+   const threshold=median(widths)*factor, breaks=[];
+   for(let i=0;i<ws.length-1;i++){
+     const gap=ws[i].x0-ws[i+1].x1;
+     if(gap>threshold) breaks.push({at:i,gap});
+   }
+   const boundary=breaks.length?breaks[0].at:-1;
+   return {index,words:ws,threshold,breaks,boundary,
+     title:boundary>=0?ws.slice(0,boundary+1).map(w=>w.text).join(' '):'',
+     value:boundary>=0?ws.slice(boundary+1).map(w=>w.text).join(' '):''};
+ }
+ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+ function drawOverlay(rows,width,height){
+   const c=$('overlay'),ctx=c.getContext('2d');c.width=width;c.height=height;ctx.drawImage($('preview'),0,0,width,height);
+   rows.forEach(row=>{
+     row.words.forEach(w=>{ctx.strokeStyle='#16a34a';ctx.lineWidth=Math.max(2,width/700);ctx.strokeRect(w.x0,w.y0,w.width,w.height);});
+     const a=analyze(row,0);
+     a.breaks.forEach(b=>{const r=row.words[b.at],l=row.words[b.at+1],x=(r.x0+l.x1)/2;ctx.strokeStyle='#dc2626';ctx.lineWidth=Math.max(3,width/500);ctx.beginPath();ctx.moveTo(x,row.y0-8);ctx.lineTo(x,row.y1+8);ctx.stroke();});
+   });
+   c.hidden=false;
+ }
+ async function runOcr(){
+   if(!selectedFile){$('status').textContent='لطفاً ابتدا تصویر انتخاب کنید.';return;}
+   if(!window.Tesseract){$('status').textContent='کتابخانه OCR بارگذاری نشده؛ اتصال اینترنت را بررسی کنید.';return;}
+   $('run').disabled=true;$('status').textContent='در حال آماده‌سازی موتور OCR…';
+   let worker;
+   try{
+     worker=await Tesseract.createWorker('fas+eng',1,{logger:m=>{if(m.status)$('status').textContent=m.status+(m.progress!==undefined?' · '+Math.round(m.progress*100)+'٪':'');}});
+     const result=await worker.recognize(selectedFile),data=result.data||{};
+     const words=(data.words||[]).filter(w=>w&&w.bbox&&cleanText(w.text)).map(w=>{
+       const b=w.bbox,t=cleanText(w.text);
+       return {text:t,confidence:Number(w.confidence)||0,x0:b.x0,x1:b.x1,y0:b.y0,y1:b.y1,
+         width:b.x1-b.x0,height:b.y1-b.y0,cy:(b.y0+b.y1)/2};
+     }).filter(w=>w.width>0&&w.height>0);
+     if(!words.length)throw new Error('کلمه‌ای همراه با مختصات معتبر از OCR دریافت نشد.');
+     const rows=groupRows(words),items=rows.map((r,i)=>analyze(r,i));
+     $('results').innerHTML=items.map(r=>{
+       const tags=r.words.map(w=>'<span class="tag">'+escapeHtml(w.text)+'</span>').join('');
+       const split=r.boundary>=0?'<p><b>عنوان (سمت راست):</b> '+escapeHtml(r.title)+'<br><b>مقدار/شرح (سمت چپ):</b> '+escapeHtml(r.value)+'</p>':'<p class="muted">مرز مطمئنی پیدا نشد؛ متن ردیف بدون تفکیک حفظ شود.</p>';
+       return '<div style="border-bottom:1px solid #ddd;padding:8px 0"><b>ردیف '+(r.index+1)+'</b> · آستانه '+r.threshold.toFixed(1)+'px<br>'+tags+split+'</div>';
+     }).join('');
+     $('words').innerHTML=words.map(w=>'<tr><td>'+escapeHtml(w.text)+'</td><td>'+w.confidence.toFixed(1)+'</td><td>'+w.x0+'</td><td>'+w.x1+'</td><td>'+w.y0+'</td><td>'+w.y1+'</td><td>'+w.width+'</td></tr>').join('');
+     drawOverlay(rows,$('preview').naturalWidth,$('preview').naturalHeight);
+     $('status').textContent='OCR تمام شد · '+words.length+' کلمه · '+rows.length+' ردیف بصری';
+   }catch(e){$('status').textContent='خطا: '+(e&&e.message?e.message:String(e));}
+   finally{if(worker){try{await worker.terminate();}catch(_){}}$('run').disabled=false;}
+ }
+})();
+</script>
+</body></html>
