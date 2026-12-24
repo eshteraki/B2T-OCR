@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>آزمایش فاصله عنوان و مقدار در OCR</title>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
+
 <style>
 *{box-sizing:border-box}body{max-width:1180px;margin:20px auto;padding:0 14px;font-family:Tahoma,Arial,sans-serif;background:#f4f6f8;color:#20242a}
 h1{font-size:22px}.version-stamp{display:inline-block;background:#fff3bf;border:1px solid #e6c85c;border-radius:7px;padding:7px 11px;font-weight:bold;font-size:13px;margin:0 0 10px}.panel{background:#fff;border:1px solid #dce1e6;border-radius:12px;padding:15px;margin:14px 0}
@@ -16,7 +16,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 </style>
 </head>
 <body>
-<h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>\n<div class="version-stamp">نسخه آزمایشی 1.0.1 | ۱۴۰۵/۱۰/۰۳</div>
+<h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>\n<div class="version-stamp">نسخه آزمایشی 1.0.2 | ۱۴۰۵/۱۰/۰۳</div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
@@ -35,17 +35,36 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 (() => {
  const $ = id => document.getElementById(id);
  let selectedFile = null;
+ let previewUrl = null;
+ async function loadTesseract(){
+   if(window.Tesseract) return window.Tesseract;
+   const sources=['https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js','https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js'];
+   let lastError;
+   for(const src of sources){
+     try{
+       await new Promise((resolve,reject)=>{
+         const script=document.createElement('script');
+         script.src=src; script.onload=resolve; script.onerror=()=>reject(new Error('بارگیری کتابخانه OCR ناموفق بود'));
+         document.head.appendChild(script);
+       });
+       if(window.Tesseract) return window.Tesseract;
+     }catch(e){lastError=e;}
+   }
+   throw lastError||new Error('کتابخانه OCR بارگیری نشد.');
+ }
  $('file').addEventListener('change', () => {
    selectedFile = $('file').files[0] || null;
    $('preview').hidden = !selectedFile; $('overlay').hidden = true;
-   if (selectedFile) {
-     const url = URL.createObjectURL(selectedFile);
-     $('preview').onload = () => URL.revokeObjectURL(url);
-     $('preview').src = url;
-     $('status').textContent = 'تصویر انتخاب شد: ' + selectedFile.name;
+   if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+   if(selectedFile){
+     previewUrl=URL.createObjectURL(selectedFile);
+     $('preview').onload=()=>$('status').textContent='تصویر انتخاب شد و پیش‌نمایش بارگذاری شد: '+selectedFile.name+' · '+$('preview').naturalWidth+'×'+$('preview').naturalHeight;
+     $('preview').onerror=()=>$('status').textContent='فایل انتخاب شد، اما مرورگر نتوانست تصویر را باز کند. فایل JPG یا PNG دیگری امتحان کنید.';
+     $('preview').src=previewUrl;
    }
  });
- $('run').addEventListener('click', runOcr);\n $('copyReport').addEventListener('click', copyFullReport);
+ $('run').addEventListener('click', runOcr);
+ $('copyReport').addEventListener('click', copyFullReport);
  async function copyFullReport(){
    const grouped=$('results').innerText.trim();
    const raw=[...$('words').querySelectorAll('tr')].map(tr=>[...tr.children].map(td=>td.innerText).join(' | ')).join('\\n');
@@ -141,7 +160,8 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
      }).join('');
      $('words').innerHTML=words.map(w=>'<tr><td>'+escapeHtml(w.text)+'</td><td>'+w.confidence.toFixed(1)+'</td><td>'+w.x0+'</td><td>'+w.x1+'</td><td>'+w.y0+'</td><td>'+w.y1+'</td><td>'+w.width+'</td></tr>').join('');
      drawOverlay(rows,$('preview').naturalWidth,$('preview').naturalHeight);
-     $('status').textContent='OCR تمام شد · '+words.length+' کلمه · '+rows.length+' ردیف بصری';\n     $('copyReport').disabled=false;
+     $('status').textContent='OCR تمام شد · '+words.length+' کلمه · '+rows.length+' ردیف بصری';
+     $('copyReport').disabled=false;
    }catch(e){$('status').textContent='خطا: '+(e&&e.message?e.message:String(e));}
    finally{if(worker){try{await worker.terminate();}catch(_){}}$('run').disabled=false;}
  }
