@@ -12,6 +12,7 @@
     body{margin:0;padding:20px 14px 40px;background:linear-gradient(180deg,#101d3a 0,#172b52 190px,#f3f6fb 190px);min-height:100vh}
     main{max-width:820px;margin:auto}
     .hero{color:#fff;padding:12px 4px 24px}
+    .build-stamp{display:inline-block;margin-top:8px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font:12px Tahoma,sans-serif;direction:rtl}
     .brand{font-size:12px;letter-spacing:1.5px;color:#a9c5ff;font-weight:bold}
     h1{font-size:25px;margin:9px 0 7px}
     .hero p{margin:0;color:#d6e2fb;font-size:13px;line-height:2}
@@ -75,6 +76,7 @@
 <main>
   <header class="hero">
     <div class="brand">B2T · POST BUILDER</div>
+    <div id="buildStamp" class="build-stamp">نسخه 2026.12.24.03 · زمان بارگذاری: در حال ثبت…</div>
     <h1>ساخت پست آگهی</h1>
     <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
   </header>
@@ -171,6 +173,7 @@
   const mainInput = $('mainImage');
   const editedText = $('editedText');
   const caption = $('caption');
+  $('buildStamp').textContent = 'نسخه 2026.12.24.03 · زمان بارگذاری: ' + new Date().toLocaleString('fa-IR');
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
