@@ -59,6 +59,7 @@
     .image-dialog-bar span{overflow-wrap:anywhere}
     .price-entry{margin-top:16px;padding:14px;border:1px solid #cfe0d5;border-radius:13px;background:#f5fbf7}
     .price-entry .field-label{margin-top:0}
+    .main-image-live{margin-top:12px;padding:8px;border:1px solid #dce4ef;border-radius:12px;background:#f8fafc;text-align:center}.main-image-live img{display:block;width:auto;max-width:100%;max-height:420px;height:auto;object-fit:contain;margin:0 auto;border-radius:8px}
     .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
     .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
     .preview-copy{padding:15px}
@@ -118,6 +119,7 @@
     <label class="field-label" for="mainImage">عکس اصلی پست</label>
     <input id="mainImage" type="file" accept="image/*">
     <div id="mainImageStatus" class="status" role="status" aria-live="polite">هنوز عکس اصلی انتخاب نشده است.</div>
+    <div id="mainImageLiveWrap" class="main-image-live hidden"><img id="mainImageLivePreview" alt="عکس اصلی انتخاب‌شده"></div>
 
     <div id="categoryPanel" class="price-entry">
       <strong>دسته‌بندی پیشنهادی هوشمند</strong>
@@ -687,8 +689,13 @@
     if (!file) return;
     if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
     state.mainUrl = URL.createObjectURL(file);
-    setStatus('mainImageStatus','عکس اصلی انتخاب شد: ' + file.name);
-    // Show the selected main photo immediately, without requiring the preview button.
+    const liveWrap = $('mainImageLiveWrap');
+    const liveImage = $('mainImageLivePreview');
+    liveImage.onload = () => setStatus('mainImageStatus','عکس اصلی با موفقیت نمایش داده شد: ' + file.name);
+    liveImage.onerror = () => setStatus('mainImageStatus','فایل انتخاب شد اما مرورگر نتوانست تصویر را نمایش دهد. لطفاً JPG، PNG یا WEBP را امتحان کنید.');
+    liveImage.src = state.mainUrl;
+    liveWrap.classList.remove('hidden');
+    setStatus('mainImageStatus','در حال بارگذاری تصویر: ' + file.name);
     updatePreview();
   });
 
