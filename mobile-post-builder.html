@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.08 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.09 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -175,7 +175,7 @@
   const caption = $('caption');
   // Static build marker; live clock is intentionally omitted.
   const buildStamp = $('buildStamp');
-  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.08';
+  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.09';
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -532,15 +532,19 @@
       }
     }
 
-    // For other listings, put the manual price directly before the description heading.
+    // Keep the description heading in every listing. If OCR did not find it,
+    // append it, then place the manually entered price immediately before it.
     const descriptionHeading = /^توضیحات\s*:\s*$/m;
-    const match = descriptionHeading.exec(text);
+    const textWithDescription = descriptionHeading.test(text)
+      ? text
+      : [text, 'توضیحات:'].filter(Boolean).join('\n');
+    const match = descriptionHeading.exec(textWithDescription);
     if (priceLine && match) {
-      const beforeDescription = text.slice(0, match.index).trim();
-      const descriptionAndAfter = text.slice(match.index).trim();
+      const beforeDescription = textWithDescription.slice(0, match.index).trim();
+      const descriptionAndAfter = textWithDescription.slice(match.index).trim();
       caption.value = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
     } else {
-      caption.value = [text, priceLine].filter(Boolean).join('\n');
+      caption.value = textWithDescription;
     }
   }
 
