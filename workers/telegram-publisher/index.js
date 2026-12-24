@@ -139,7 +139,7 @@ async function handle(request, env) {
     if(!Number.isSafeInteger(length) || length>MAX_BODY) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
     const form=await request.formData();
     const caption=form.get("caption"), id=form.get("idempotencyKey"), file=form.get("photo");
-    if(typeof caption!=="string" || !caption.trim() || [...caption].length>MAX_CAPTION || typeof id!=="string" || !/^[0-9a-f-]{36}$/i.test(id) || !(file instanceof File)) return json({success:false,error:"invalid_payload"},400,corsHeaders(env.ALLOWED_ORIGIN));
+    if(typeof caption!=="string" || !caption.trim() || caption.length>MAX_CAPTION || typeof id!=="string" || !/^[0-9a-f-]{36}$/i.test(id) || !(file instanceof File)) return json({success:false,error:"invalid_payload"},400,corsHeaders(env.ALLOWED_ORIGIN));
     if(file.size>9*1024*1024) return json({success:false,error:"photo_too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
     const bytes=await file.arrayBuffer(), mime=validImage(bytes); if(!mime) return json({success:false,error:"invalid_image"},415,corsHeaders(env.ALLOWED_ORIGIN));
     let inserted;
