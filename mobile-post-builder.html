@@ -275,6 +275,9 @@
 
     for (let index = 0; index < lines.length; index++) {
       const originalLine = lines[index];
+      // Ignore quoted/breadcrumb-like OCR rows when they appear in either of the first two lines.
+      // Strip bidi controls before checking so RTL marks do not hide the leading > character.
+      if (index < 2 && originalLine.replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, '').trimStart().startsWith('>')) continue;
       const line = normalize(originalLine);
       const nextLine = normalize(lines[index + 1] || '');
 
