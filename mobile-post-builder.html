@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.09 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.10 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -313,11 +313,12 @@
       if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله|خطرهای?\s*قبل\s*از\s*معامله/.test(line)) continue;
 
       // Price is always entered manually in the dedicated field.
-      // Remove both the OCR price label and any OCR amount, even without تومان.
-      if (/^قیمت\s*[:：]?\s*$/.test(line) ||
-          /قیمت/.test(line) ||
-          /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line) ||
-          /تومان/.test(line)) continue;
+      // Remove only standalone price labels/amounts. Do not discard description
+      // sentences that merely contain words such as "قیمت" or "تومان".
+      const isPriceLabel = /^قیمت\s*[:：]?\s*$/.test(line) ||
+        /^قیمت\s*[:：]\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line);
+      const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line);
+      if (isPriceLabel || isStandaloneAmount) continue;
 
       // Restore the separate item-category row when OCR reverses its columns.
       if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line) && !/روزمره/.test(line)) {
