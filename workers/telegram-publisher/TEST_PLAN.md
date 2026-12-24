@@ -16,8 +16,9 @@ Status: not executed; no deployment or Telegram send has been performed.
 - [ ] Publish without session or with invalid CSRF token is rejected.
 
 ## Publish validation and delivery
-- [ ] Missing/invalid Content-Length rejected before multipart parsing.
-- [ ] Oversized request/photo rejected.
+- [ ] Missing Content-Length is accepted only when the streamed body stays within the 10 MiB cap.
+- [ ] Invalid or oversized Content-Length is rejected before reading the body.
+- [ ] Oversized streamed request is cancelled before multipart parsing; oversized photo is rejected.
 - [ ] Invalid image bytes rejected even if filename/MIME claims to be an image.
 - [ ] Empty or over-limit caption rejected.
 - [ ] Missing idempotency key rejected.
