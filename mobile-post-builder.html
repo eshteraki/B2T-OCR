@@ -62,7 +62,7 @@
     .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
     .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
     .preview-copy{padding:15px}
-    .preview-copy strong{display:block;font-size:14px;margin-bottom:8px}
+    .preview-copy strong{font-size:14px}.preview-copy .preview-title{display:block;margin-bottom:8px}.preview-copy .caption-label{display:inline;font-weight:bold}
     .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
     .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
     .hidden{display:none!important}
@@ -276,6 +276,10 @@
         if (/^(?:۲۰۲۶|2026|۳|3)(?:\s|$)/.test(nextLine)) index++;
         continue;
       }
+      // Drop the detached year/number fragment that belongs to the title
+      // when OCR has already produced the complete corrected title.
+      if (/^خرید و فروش مک‌بوک ایر و پرو از سال ۲۰۱۳ تا ۲۰۲۶$/.test(kept[kept.length - 1] || '') &&
+          /^(?:۲۰۲۶|2026)\s+۳$/.test(line)) continue;
       if (!line) { kept.push(''); continue; }
 
       // Correct the verified Persian OCR misread ")9" as "رو" in this sentence.
@@ -370,12 +374,14 @@
         const trimmedLine = line.trim();
         if (index === 0) {
           const title = document.createElement('strong');
+          title.className = 'preview-title';
           title.textContent = line;
           previewNode.append(title);
         } else {
           const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت|توضیحات)(\s*[:：])/.exec(trimmedLine);
           if (labelMatch) {
             const label = document.createElement('strong');
+            label.className = 'caption-label';
             label.textContent = labelMatch[1] + labelMatch[2];
             previewNode.append(label);
             previewNode.append(document.createTextNode(trimmedLine.slice(labelMatch[0].length)));
