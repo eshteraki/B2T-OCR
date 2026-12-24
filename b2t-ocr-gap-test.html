@@ -18,7 +18,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
 </head>
 <body>
 <h1>آزمایش مستقل تشخیص فاصله عنوان و مقدار</h1>
-<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.5 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
+<div class="version-stamp" style="display:flex!important;visibility:visible!important;opacity:1!important;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#fff3bf!important;border:2px solid #d6a900!important;color:#222!important;padding:12px!important;margin:10px 0 16px!important"><strong>نسخه آزمایشی 1.0.6 | ۱۴۰۵/۱۰/۰۳</strong><button id="copyReport" type="button" style="display:inline-block!important;visibility:visible!important;opacity:1!important;background:#1769aa!important;color:#fff!important;padding:10px 18px!important">کپی تمام گزارش</button></div>
 <p>این صفحه فقط برای آزمایش است و به فایل اصلی پروژه یا تلگرام متصل نیست. تصویر را انتخاب کنید تا OCR اجرا شود، کلمات بر اساس مختصات تصویری گروه‌بندی شوند و فاصله‌های غیرعادی بین عنوان سمت راست و مقدار سمت چپ مشخص شوند.</p>
 <section class="panel">
 <div class="controls">
@@ -56,7 +56,7 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
        if(window.Tesseract) return window.Tesseract;
      }catch(e){lastError=e;}
    }
-   throw lastError||new Error('کتابخانه OCR بارگیری نشد.');
+   throw new Error('بارگیری کتابخانه از هر سه CDN ناموفق بود. آخرین خطا: '+(lastError&&lastError.message?lastError.message:'نامشخص'));
  }
  $('file').addEventListener('change', () => {
    selectedFile = $('file').files[0] || null;
@@ -146,10 +146,12 @@ table{width:100%;border-collapse:collapse;font-size:13px;direction:ltr}th,td{bor
  }
  async function runOcr(){
    if(!selectedFile){$('status').textContent='لطفاً ابتدا تصویر انتخاب کنید.';return;}
-   if(!window.Tesseract){$('status').textContent='کتابخانه OCR بارگذاری نشده؛ اتصال اینترنت را بررسی کنید.';return;}
-   $('run').disabled=true;$('status').textContent='در حال آماده‌سازی موتور OCR…';
+   $('run').disabled=true;
+   $('status').textContent='در حال بارگذاری کتابخانه OCR…';
    let worker;
    try{
+     const Tesseract=await loadTesseract();
+     $('status').textContent='کتابخانه بارگذاری شد؛ در حال آماده‌سازی موتور و زبان فارسی…';
      worker=await Tesseract.createWorker('fas+eng',1,{logger:m=>{if(m.status)$('status').textContent=m.status+(m.progress!==undefined?' · '+Math.round(m.progress*100)+'٪':'');}});
      const result=await worker.recognize(selectedFile),data=result.data||{};
      const words=(data.words||[]).filter(w=>w&&w.bbox&&cleanText(w.text)).map(w=>{
