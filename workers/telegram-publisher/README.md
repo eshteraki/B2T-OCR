@@ -17,7 +17,7 @@ Worker secrets:
 - `ADMIN_PASSWORD_HASH`: base64 PBKDF2-HMAC-SHA-256 hash of the admin password, 32 bytes, 600,000 iterations.
 - `AUTH_VERSION`: rotate this value to revoke all existing sessions.
 
-Generate the password salt/hash locally with a trusted password manager or a reviewed offline script. Never send the plaintext password to ChatGPT or commit secrets.
+Generate the password salt/hash locally with `node generate-admin-credentials.mjs` from this directory. The script requires Node.js and a password of at least 16 characters. Input is visible while typing; run it in a private local terminal. Copy the two generated values directly into Cloudflare Worker Secrets. Never send the plaintext password to ChatGPT or commit the generated values.
 
 ## Endpoints
 
