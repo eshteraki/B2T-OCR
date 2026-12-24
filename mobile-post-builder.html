@@ -688,7 +688,8 @@
     if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
     state.mainUrl = URL.createObjectURL(file);
     setStatus('mainImageStatus','عکس اصلی انتخاب شد: ' + file.name);
-    $('postPreview').classList.add('hidden');
+    // Show the selected main photo immediately, without requiring the preview button.
+    updatePreview();
   });
 
   $('price').addEventListener('input', () => {
