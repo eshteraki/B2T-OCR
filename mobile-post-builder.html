@@ -316,7 +316,7 @@
       // Remove only standalone price labels/amounts. Do not discard description
       // sentences that merely contain words such as "قیمت" or "تومان".
       const isPriceLabel = /^قیمت\s*[:：]?\s*$/.test(line) ||
-        /^قیمت\s*[:：]\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line);
+        /^قیمت\s*(?:\(\s*تومان\s*\)|تومان)?\s*[:：]\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line);
       const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line);
       // Remove OCR-corrupted standalone price rows such as
       // "o 8 000,000,000,) تومان". After stripping separators, the row
@@ -524,7 +524,10 @@
     const priceLine = price ? 'قیمت (تومان): ' + price : '';
     const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
     const subgroupName = $('adSubgroup').value || '';
-    const categoryLines = [groupName, subgroupName].filter(Boolean).join('\n');
+    const categoryLines = [
+      groupName ? 'گروه: ' + groupName : '',
+      subgroupName ? 'زیر گروه: ' + subgroupName : ''
+    ].filter(Boolean).join('\n');
 
     if (!text) {
       caption.value = [categoryLines, priceLine].filter(Boolean).join('\n');
