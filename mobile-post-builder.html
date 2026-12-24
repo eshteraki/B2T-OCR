@@ -220,18 +220,33 @@
     setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است. برای خواندن جزئیات، روی هر تصویر بزنید.' : 'هنوز تصویری انتخاب نشده است.');
   }
   function filterOcrBoilerplate(rawText) {
-    // Omit listing metadata (relative age + location) and the safety-warning heading.
-    // These are not part of the seller's ad description.
-    const excludedLinePatterns = [
-      /ماه\s*پیش\s*در\s+/u,
-      /زنگ\s*خطرهای?\s*قبل\s*از\s*معامله/u
-    ];
-    return String(rawText || '')
-      .split(/\r?\n/)
-      .filter((line) => !excludedLinePatterns.some((pattern) => pattern.test(line)))
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
+    // Remove listing metadata, the safety-warning heading, and OCR-read price amounts.
+    const normalize = (value) => String(value || '')
+      .replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, '')
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/\\u0640/g, '')
+      .replace(/\\s+/g, ' ')
       .trim();
+    const lines = String(rawText || '').split(/\\r?\\n/);
+    const kept = [];
+    for (const originalLine of lines) {
+      const line = normalize(originalLine);
+      if (!line) { kept.push(''); continue; }
+
+      // Listing age/location line, even when OCR adds symbols or punctuation.
+      if (/ماه\\s*پیش/.test(line) && /در/.test(line)) continue;
+
+      // "زنگ خطرهای قبل از معامله" heading, tolerating OCR punctuation/spacing.
+      if (/زنگ.*خطر.*قبل.*از.*معامله/.test(line)) continue;
+
+      // Never use an OCR-detected amount. The separately entered price is
+      // appended later by composeCaption() with its own "قیمت:" label.
+      if (/تومان/.test(line) && /[0-9۰-۹٠-٩]/.test(line)) continue;
+
+      kept.push(originalLine);
+    }
+    return kept.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();
   }
 
   function composeCaption() {
