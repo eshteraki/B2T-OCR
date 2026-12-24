@@ -15,7 +15,9 @@ function allowedOrigin(request, env) {
 function cookieValue(request) {
   const raw = request.headers.get("Cookie") || "";
   const item = raw.split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="));
-  return item ? decodeURIComponent(item.slice(COOKIE.length + 1)) : "";
+  if (!item) return "";
+  try { return decodeURIComponent(item.slice(COOKIE.length + 1)); }
+  catch { return ""; }
 }
 function b64(bytes) {
   let s = ""; for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
@@ -51,19 +53,26 @@ function cookie(token, maxAge) {
   return `${COOKIE}=${encodeURIComponent(token)}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`;
 }
 async function rateLimit(request, env) {
+  // D1 UPSERT/RETURNING provides an atomic counter; KV get/put is race-prone.
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = "login:" + await sha256(ip);
-  const globalKey = "login:global";
-  const [ipCount, globalCount] = await Promise.all([
-    env.AUTH_KV.get(key), env.AUTH_KV.get(globalKey)
-  ]);
-  const n = Number(ipCount || "0") + 1;
-  const g = Number(globalCount || "0") + 1;
-  await Promise.all([
-    env.AUTH_KV.put(key, String(n), { expirationTtl: 900 }),
-    env.AUTH_KV.put(globalKey, String(g), { expirationTtl: 60 })
-  ]);
-  return n <= 8 && g <= 60;
+  const ipKey = "ip:" + await sha256(ip);
+  const ipRow = await env.PUBLISH_DB.prepare(`
+    INSERT INTO auth_rate_limits (key, window_started, hit_count)
+    VALUES (?, unixepoch(), 1)
+    ON CONFLICT(key) DO UPDATE SET
+      hit_count = CASE WHEN window_started <= unixepoch() - 900 THEN 1 ELSE hit_count + 1 END,
+      window_started = CASE WHEN window_started <= unixepoch() - 900 THEN unixepoch() ELSE window_started END
+    RETURNING hit_count
+  `).bind(ipKey).first();
+  const globalRow = await env.PUBLISH_DB.prepare(`
+    INSERT INTO auth_rate_limits (key, window_started, hit_count)
+    VALUES ('global', unixepoch(), 1)
+    ON CONFLICT(key) DO UPDATE SET
+      hit_count = CASE WHEN window_started <= unixepoch() - 60 THEN 1 ELSE hit_count + 1 END,
+      window_started = CASE WHEN window_started <= unixepoch() - 60 THEN unixepoch() ELSE window_started END
+    RETURNING hit_count
+  `).first();
+  return Number(ipRow?.hit_count || 0) <= 8 && Number(globalRow?.hit_count || 0) <= 60;
 }
 function validImage(bytes) {
   const b = new Uint8Array(bytes);
@@ -74,7 +83,7 @@ function validImage(bytes) {
 }
 async function handle(request, env) {
   const url = new URL(request.url);
-  if (!env.ALLOWED_ORIGIN || !env.AUTH_KV) return json({ success:false, error:"service_not_configured" }, 503);
+  if (!env.ALLOWED_ORIGIN || !env.AUTH_KV || !env.PUBLISH_DB) return json({ success:false, error:"service_not_configured" }, 503);
   if (request.method === "OPTIONS") {
     if (!allowedOrigin(request, env)) return json({success:false},403);
     return new Response(null,{status:204,headers:{...corsHeaders(env.ALLOWED_ORIGIN),"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-csrf-token","access-control-max-age":"600"}});
@@ -109,7 +118,14 @@ async function handle(request, env) {
     if (!/^[0-9a-f-]{36}$/i.test(id)) return json({success:false,error:"invalid_id"},400,corsHeaders(env.ALLOWED_ORIGIN));
     const row=await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
     if (!row) return json({success:false,status:"not_found"},404,corsHeaders(env.ALLOWED_ORIGIN));
-    return json({success:true,status:row.status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null},200,corsHeaders(env.ALLOWED_ORIGIN));
+    let status = row.status;
+    // A worker crash or failed DB finalization can strand a job in "sending".
+    // Surface it as unknown after 90 seconds; never retry it automatically.
+    if (status === "sending" && Number(row.created_at) <= Math.floor(Date.now()/1000)-90) {
+      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status='sending'").bind(id).run();
+      status = "unknown";
+    }
+    return json({success:true,status,message_id:row.message_id||null,url:row.message_id ? "https://t.me/forward2groups/"+row.message_id : null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconciliation_required:status==="unknown"},200,corsHeaders(env.ALLOWED_ORIGIN));
   }
   if (url.pathname === "/api/publish" && request.method === "POST") {
     if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
@@ -144,7 +160,12 @@ async function handle(request, env) {
       return json({success:false,status:"failed",error:"telegram_rejected"},502,corsHeaders(env.ALLOWED_ORIGIN));
     }
     const messageId=data.result.message_id;
-    await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='sent',message_id=?,sent_at=unixepoch() WHERE idempotency_key=?").bind(messageId,id).run();
+    try {
+      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='sent',message_id=?,sent_at=unixepoch() WHERE idempotency_key=?").bind(messageId,id).run();
+    } catch {
+      // Telegram accepted the post; never permit a retry just because D1 finalization failed.
+      return json({success:false,status:"unknown",error:"delivery_recording_unknown",idempotencyKey:id},202,corsHeaders(env.ALLOWED_ORIGIN));
+    }
     return json({success:true,status:"sent",message_id:messageId,url:"https://t.me/forward2groups/"+messageId},200,corsHeaders(env.ALLOWED_ORIGIN));
   }
   return json({success:false,error:"not_found"},404);
