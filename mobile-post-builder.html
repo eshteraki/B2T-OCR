@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d3a">
+  <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
+  <title>سازنده پست | B2T-OCR</title>
+  <style>
+    :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;padding:20px 14px 40px;background:linear-gradient(180deg,#101d3a 0,#172b52 190px,#f3f6fb 190px);min-height:100vh}
+    main{max-width:820px;margin:auto}
+    .hero{color:#fff;padding:12px 4px 24px}
+    .brand{font-size:12px;letter-spacing:1.5px;color:#a9c5ff;font-weight:bold}
+    h1{font-size:25px;margin:9px 0 7px}
+    .hero p{margin:0;color:#d6e2fb;font-size:13px;line-height:2}
+    .panel{background:#fff;border:1px solid #e4eaf3;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 8px 26px #15294b0a}
+    .steps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+    .step{border-radius:12px;padding:12px;background:#edf2fa;color:#63718a;font-size:12px;line-height:1.8}
+    .step b{display:block;font-size:13px;color:inherit}
+    .step.active{background:#e5edff;color:#1d4ed8;outline:1px solid #c5d5ff}
+    .step.done{background:#e8f7ef;color:#187344}
+    h2{font-size:17px;margin:0 0 8px}
+    .desc,.hint{font-size:12px;line-height:2;color:#64748b;margin:0 0 14px}
+    .field-label{display:block;font-size:13px;font-weight:bold;margin:15px 0 8px}
+    input[type=file]{display:block;width:100%;padding:13px;border:1px dashed #9aaac2;border-radius:12px;background:#f8faff;font:13px Tahoma}
+    textarea,input[type=text]{width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:13px;font:14px/2 Tahoma,Arial,sans-serif;background:#fff;color:#172033}
+    textarea{min-height:220px;resize:vertical}
+    input[type=text]{min-height:48px}
+    textarea:focus,input:focus{outline:2px solid #9bb9ff;border-color:#4c78e8}
+    button{border:0;border-radius:12px;padding:13px 17px;font: bold 13px Tahoma;cursor:pointer;min-height:46px}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .primary{background:#2457d6;color:white}
+    .dark{background:#15294b;color:white}
+    .soft{background:#eaf0fb;color:#24447d}
+    .danger{background:#fff0f0;color:#b42318}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+    .actions button{flex:1}
+    .status{font-size:12px;line-height:1.9;color:#475569;margin-top:12px;min-height:24px}
+    .notice{border-radius:12px;padding:12px 14px;font-size:12px;line-height:2;margin-top:12px}
+    .blue{background:#eff6ff;color:#1e40af}
+    .amber{background:#fff7e6;color:#8a4b08}
+    .green{background:#ecfdf3;color:#17663a}
+    .file-list{display:grid;gap:7px;margin-top:10px}
+    .file-item{font-size:12px;color:#475569;background:#f7f9fc;padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
+    .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
+    .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
+    .preview-copy{padding:15px}
+    .preview-copy strong{display:block;font-size:14px;margin-bottom:8px}
+    .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+    .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
+    .hidden{display:none!important}
+    .foot{font-size:11px;text-align:center;color:#8a96a8;padding:14px}
+    @media(max-width:520px){body{padding:12px 10px 28px}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="brand">B2T · POST BUILDER</div>
+    <h1>ساخت پست آگهی</h1>
+    <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
+  </header>
+
+  <div class="steps" aria-label="مراحل ساخت پست">
+    <div id="stepA" class="step active"><b>۱. استخراج و ویرایش متن</b>تصاویر متنی و اصلاح خروجی OCR</div>
+    <div id="stepB" class="step"><b>۲. عکس و پیش‌نمایش</b>انتخاب عکس اصلی و آماده‌سازی کپشن</div>
+  </div>
+
+  <section id="phaseA" class="panel">
+    <h2>مرحله اول: تصاویرِ حاوی متن</h2>
+    <p class="desc">یک یا چند تصویر انتخاب کنید. این تصاویر فقط برای استخراج متن هستند و خودکار وارد پست نهایی نمی‌شوند.</p>
+    <label class="field-label" for="ocrImages">انتخاب تصاویر OCR</label>
+    <input id="ocrImages" type="file" accept="image/*" multiple>
+    <div id="ocrFiles" class="file-list" aria-live="polite"></div>
+    <div class="actions">
+      <button id="runOcr" class="primary" type="button">شروع استخراج متن</button>
+      <button id="clearOcr" class="soft" type="button">پاک‌کردن تصاویر</button>
+    </div>
+    <div id="ocrStatus" class="status" role="status" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
+    <label class="field-label" for="editedText">متن استخراج‌شده و قابل ویرایش</label>
+    <textarea id="editedText" placeholder="خروجی OCR اینجا نمایش داده می‌شود. متن را بررسی و اصلاح کنید."></textarea>
+    <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود. قیمت را در مرحله بعد خودتان در فیلد جداگانه وارد می‌کنید.</div>
+    <div class="actions">
+      <button id="continue" class="dark" type="button">پایان ویرایش و ادامه</button>
+    </div>
+  </section>
+
+  <section id="phaseB" class="panel hidden">
+    <h2>مرحله دوم: انتخاب عکس اصلی پست</h2>
+    <p class="desc">در این قسمت عکس یا تصویر اصلی‌ای را انتخاب کنید که قرار است در کانال منتشر شود. این انتخاب جدا از تصاویر مرحله OCR است.</p>
+    <label class="field-label" for="mainImage">عکس اصلی پست</label>
+    <input id="mainImage" type="file" accept="image/*">
+    <div id="mainImageStatus" class="status" role="status" aria-live="polite">هنوز عکس اصلی انتخاب نشده است.</div>
+
+    <label class="field-label" for="price">قیمت (ورود دستی)</label>
+    <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
+    <p class="hint">این فیلد مستقل از OCR است؛ هر مقدار وارد کنید فقط به‌صورت متن در کپشن قرار می‌گیرد.</p>
+
+    <label class="field-label" for="caption">کپشن نهایی (قابل ویرایش)</label>
+    <textarea id="caption" placeholder="متن نهایی پست..."></textarea>
+    <div class="actions">
+      <button id="backToEdit" class="soft" type="button">بازگشت به ویرایش متن</button>
+      <button id="makePreview" class="primary" type="button">به‌روزرسانی پیش‌نمایش</button>
+    </div>
+
+    <div id="postPreview" class="preview hidden">
+      <img id="previewImage" alt="پیش‌نمایش عکس اصلی پست">
+      <div class="preview-copy">
+        <strong>پیش‌نمایش کپشن تلگرام</strong>
+        <p id="previewCaption"></p>
+        <div id="previewPrice" class="price-line hidden"></div>
+      </div>
+    </div>
+
+    <div class="notice amber">این نسخه، نمونه رابط و گردش کار است. اتصال امن به ربات تلگرام هنوز پیاده‌سازی نشده؛ بنابراین دکمه ارسال در این نمونه هیچ پیامی منتشر نمی‌کند.</div>
+    <div class="actions">
+      <button id="publish" class="primary" type="button">ارسال به تلگرام</button>
+      <button id="cancel" class="danger" type="button">انصراف</button>
+    </div>
+    <div id="publishStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+  <div class="foot">پردازش OCR در مرورگر انجام می‌شود · پیش‌نویس تا زمان ارسال صریح، منتشر نخواهد شد.</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { mainUrl: null, worker: null, running: false };
+  const ocrInput = $('ocrImages');
+  const mainInput = $('mainImage');
+  const editedText = $('editedText');
+  const caption = $('caption');
+
+  function setStatus(id, message) { $(id).textContent = message; }
+  function showPhaseB() {
+    $('phaseA').classList.add('hidden');
+    $('phaseB').classList.remove('hidden');
+    $('stepA').className = 'step done';
+    $('stepB').className = 'step active';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function showPhaseA() {
+    $('phaseB').classList.add('hidden');
+    $('phaseA').classList.remove('hidden');
+    $('stepA').className = 'step active';
+    $('stepB').className = 'step';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function updateOcrFiles() {
+    const files = Array.from(ocrInput.files || []);
+    $('ocrFiles').replaceChildren();
+    files.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.className = 'file-item';
+      item.textContent = (index + 1) + '. ' + file.name;
+      $('ocrFiles').append(item);
+    });
+    setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است.' : 'هنوز تصویری انتخاب نشده است.');
+  }
+  function composeCaption() {
+    const text = editedText.value.trim();
+    const price = $('price').value.trim();
+    caption.value = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\n\n');
+  }
+  function updatePreview() {
+    if (!state.mainUrl) {
+      setStatus('mainImageStatus','برای ساخت پیش‌نمایش ابتدا عکس اصلی پست را انتخاب کنید.');
+      return false;
+    }
+    $('previewImage').src = state.mainUrl;
+    $('previewCaption').textContent = caption.value.trim() || 'کپشن خالی است.';
+    const price = $('price').value.trim();
+    $('previewPrice').textContent = price ? 'قیمت: ' + price : '';
+    $('previewPrice').classList.toggle('hidden', !price);
+    $('postPreview').classList.remove('hidden');
+    return true;
+  }
+
+  ocrInput.addEventListener('change', updateOcrFiles);
+  $('runOcr').addEventListener('click', async () => {
+    const files = Array.from(ocrInput.files || []);
+    if (!files.length) return setStatus('ocrStatus','ابتدا حداقل یک تصویر انتخاب کنید.');
+    if (!window.Tesseract) return setStatus('ocrStatus','کتابخانه OCR بارگیری نشده؛ اتصال اینترنت را بررسی کنید.');
+    if (state.running) return;
+    state.running = true;
+    $('runOcr').disabled = true;
+    $('continue').disabled = true;
+    editedText.value = '';
+    const chunks = [];
+    try {
+      setStatus('ocrStatus','در حال آماده‌سازی موتور OCR فارسی و انگلیسی…');
+      state.worker = await Tesseract.createWorker('fas+eng', 1);
+      for (let i=0;i<files.length;i++) {
+        setStatus('ocrStatus','در حال استخراج متن تصویر ' + (i+1) + ' از ' + files.length + '…');
+        const result = await state.worker.recognize(files[i]);
+        const text = (result.data.text || '').trim();
+        chunks.push(text);
+        editedText.value = chunks.filter(Boolean).join('\n\n');
+      }
+      setStatus('ocrStatus','استخراج تمام شد. متن را بازبینی و اصلاح کنید. هیچ قیمت یا عددی به‌عنوان قیمت تشخیص داده نشده است.');
+    } catch (error) {
+      console.error(error);
+      setStatus('ocrStatus','استخراج ناموفق بود. اتصال اینترنت و فرمت تصویر را بررسی کنید؛ متن‌های استخراج‌شده تا این مرحله حفظ شده‌اند.');
+    } finally {
+      if (state.worker) { try { await state.worker.terminate(); } catch (_) {} state.worker = null; }
+      state.running = false;
+      $('runOcr').disabled = false;
+      $('continue').disabled = false;
+    }
+  });
+
+  $('clearOcr').addEventListener('click', () => {
+    if (state.running) return;
+    ocrInput.value = '';
+    editedText.value = '';
+    updateOcrFiles();
+  });
+
+  $('continue').addEventListener('click', () => {
+    if (!editedText.value.trim()) {
+      setStatus('ocrStatus','متن خالی است. ابتدا OCR را اجرا کنید یا متن را دستی وارد کنید.');
+      editedText.focus();
+      return;
+    }
+    composeCaption();
+    showPhaseB();
+  });
+
+  mainInput.addEventListener('change', () => {
+    const file = (mainInput.files || [])[0];
+    if (!file) return;
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    state.mainUrl = URL.createObjectURL(file);
+    setStatus('mainImageStatus','عکس اصلی انتخاب شد: ' + file.name);
+    $('postPreview').classList.add('hidden');
+  });
+
+  $('price').addEventListener('input', () => {
+    // The price is user-entered text only; it is never derived from OCR.
+  });
+  $('backToEdit').addEventListener('click', showPhaseA);
+  $('makePreview').addEventListener('click', updatePreview);
+  $('publish').addEventListener('click', () => {
+    if (!updatePreview()) return;
+    setStatus('publishStatus','ارسال واقعی هنوز فعال نیست. پیش‌نویس و تصاویر شما حفظ شده‌اند؛ هیچ درخواستی به تلگرام فرستاده نشد.');
+  });
+  $('cancel').addEventListener('click', () => {
+    const confirmed = window.confirm('از انصراف مطمئن هستید؟ پیش‌نویس و انتخاب تصاویر پاک می‌شود و چیزی به تلگرام ارسال نخواهد شد.');
+    if (!confirmed) return;
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    state.mainUrl = null;
+    ocrInput.value = '';
+    mainInput.value = '';
+    editedText.value = '';
+    caption.value = '';
+    $('price').value = '';
+    $('postPreview').classList.add('hidden');
+    $('previewImage').removeAttribute('src');
+    $('ocrFiles').replaceChildren();
+    setStatus('ocrStatus','پیش‌نویس لغو شد. برای شروع دوباره تصویر انتخاب کنید.');
+    setStatus('mainImageStatus','هنوز عکس اصلی انتخاب نشده است.');
+    setStatus('publishStatus','پیش‌نویس لغو و پاک شد؛ چیزی منتشر نشد.');
+    showPhaseA();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+  });
+})();
+</script>
+</body>
+</html>
