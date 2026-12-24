@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.24.07 | سازنده پست B2T-OCR</title>
+  <title>نسخه 2026.12.24.08 | سازنده پست B2T-OCR</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -175,7 +175,7 @@
   const caption = $('caption');
   // Static build marker; live clock is intentionally omitted.
   const buildStamp = $('buildStamp');
-  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.07';
+  if (buildStamp) buildStamp.textContent = 'نسخه 2026.12.24.08';
 
   function loadTesseract() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -282,9 +282,10 @@
 
     for (let index = 0; index < lines.length; index++) {
       const originalLine = lines[index];
-      // Ignore quoted/breadcrumb-like OCR rows when they appear in either of the first two lines.
-      // Strip bidi controls before checking so RTL marks do not hide the leading > character.
-      if (index < 2 && originalLine.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trimStart().startsWith('>')) continue;
+      // Remove any OCR row whose first visible character is an angle bracket.
+      // Strip bidi controls and whitespace first so RTL marks cannot hide it.
+      const visibleLine = originalLine.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trimStart();
+      if (visibleLine.startsWith('<') || visibleLine.startsWith('>')) continue;
       const line = normalize(originalLine);
       const nextLine = normalize(lines[index + 1] || '');
 
@@ -380,9 +381,10 @@
         continue;
       }
 
-      // Restore the missing description heading before the first description
-      // paragraph; do not rewrite the seller's original wording.
-      if (/خریدار\s*مکبوک/.test(line) && kept.every((item) => !/توضیحات\s*:/.test(normalize(item)))) {
+      // Restore the description heading before recognizable description text.
+      // This heading is required so the manually entered price can be placed above it.
+      if (/خریدار\s*مکبوک|خریدار\s+مک\s*بوک/.test(line) &&
+          kept.every((item) => !/^توضیحات\s*[:：]?\s*$/.test(normalize(item)))) {
         kept.push('توضیحات:');
       }
 
