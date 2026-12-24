@@ -53,9 +53,17 @@ function cookie(token, maxAge) {
 async function rateLimit(request, env) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const key = "login:" + await sha256(ip);
-  const n = Number(await env.AUTH_KV.get(key) || "0") + 1;
-  await env.AUTH_KV.put(key, String(n), { expirationTtl: 900 });
-  return n <= 8;
+  const globalKey = "login:global";
+  const [ipCount, globalCount] = await Promise.all([
+    env.AUTH_KV.get(key), env.AUTH_KV.get(globalKey)
+  ]);
+  const n = Number(ipCount || "0") + 1;
+  const g = Number(globalCount || "0") + 1;
+  await Promise.all([
+    env.AUTH_KV.put(key, String(n), { expirationTtl: 900 }),
+    env.AUTH_KV.put(globalKey, String(g), { expirationTtl: 60 })
+  ]);
+  return n <= 8 && g <= 60;
 }
 function validImage(bytes) {
   const b = new Uint8Array(bytes);
@@ -99,8 +107,10 @@ async function handle(request, env) {
     const csrf=request.headers.get("X-CSRF-Token")||"";
     if(!csrf || await sha256(csrf)!==s.csrfHash) return json({success:false,error:"csrf_failed"},403,corsHeaders(env.ALLOWED_ORIGIN));
     if(!env.PUBLISH_DB || !env.TELEGRAM_BOT_TOKEN) return json({success:false,error:"publisher_not_configured"},503,corsHeaders(env.ALLOWED_ORIGIN));
-    const length=Number(request.headers.get("Content-Length")||0);
-    if(length>MAX_BODY) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
+    const rawLength=request.headers.get("Content-Length");
+    if(!rawLength || !/^\\d+$/.test(rawLength)) return json({success:false,error:"content_length_required"},411,corsHeaders(env.ALLOWED_ORIGIN));
+    const length=Number(rawLength);
+    if(!Number.isSafeInteger(length) || length>MAX_BODY) return json({success:false,error:"too_large"},413,corsHeaders(env.ALLOWED_ORIGIN));
     const form=await request.formData();
     const caption=form.get("caption"), id=form.get("idempotencyKey"), file=form.get("photo");
     if(typeof caption!=="string" || !caption.trim() || [...caption].length>MAX_CAPTION || typeof id!=="string" || !/^[0-9a-f-]{36}$/i.test(id) || !(file instanceof File)) return json({success:false,error:"invalid_payload"},400,corsHeaders(env.ALLOWED_ORIGIN));
