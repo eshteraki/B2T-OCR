@@ -21,6 +21,7 @@ Status: not executed; no deployment or Telegram send has been performed.
 - [ ] Empty or over-limit caption rejected.
 - [ ] Missing idempotency key rejected.
 - [ ] Duplicate idempotency key cannot create a second Telegram send.
+- [ ] Authenticated status lookup returns the stored state and never triggers a send.
 - [ ] Client cannot override the destination.
 - [ ] Definite Telegram rejection records failed.
 - [ ] Network timeout records unknown; client must not auto-retry.
