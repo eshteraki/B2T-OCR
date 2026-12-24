@@ -29,7 +29,7 @@ Generate the password salt/hash locally with `node generate-admin-credentials.mj
 - `POST /api/logout`
 - `POST /api/publish` multipart fields: `photo`, `caption`, `idempotencyKey`; include `X-CSRF-Token`.
 
-Sessions use Secure/HttpOnly/SameSite=Strict cookies, eight-hour expiry, KV-backed revocation and CSRF proof. Login attempts use atomic D1 fixed-window counters: eight attempts per IP per 15 minutes and sixty attempts globally per minute.
+Sessions use Secure/HttpOnly/SameSite=Strict cookies, eight-hour expiry, KV-backed revocation and CSRF proof. Multipart uploads are read through a bounded stream (10 MiB maximum), so the browser does not need to provide a Content-Length header. Login attempts use atomic D1 fixed-window counters: eight attempts per IP per 15 minutes and sixty attempts globally per minute.
 
 ## Safety status
 
