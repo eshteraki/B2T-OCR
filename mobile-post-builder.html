@@ -318,13 +318,21 @@
       const lines = previewText.split(/\r?\n/).filter(line => line.trim());
       lines.forEach((line, index) => {
         if (index) previewNode.append(document.createElement('br'));
-        const isHeading = index === 0 || /^(?:برند|وضعیت|سیستم عامل|قیمت|توضیحات)\s*[:：]/.test(line.trim());
-        if (isHeading) {
-          const strong = document.createElement('strong');
-          strong.textContent = line;
-          previewNode.append(strong);
+        const trimmedLine = line.trim();
+        if (index === 0) {
+          const title = document.createElement('strong');
+          title.textContent = line;
+          previewNode.append(title);
         } else {
-          previewNode.append(document.createTextNode(line));
+          const labelMatch = /^(برند|وضعیت|سیستم عامل|قیمت|توضیحات)(\s*[:：])/.exec(trimmedLine);
+          if (labelMatch) {
+            const label = document.createElement('strong');
+            label.textContent = labelMatch[1] + labelMatch[2];
+            previewNode.append(label);
+            previewNode.append(document.createTextNode(trimmedLine.slice(labelMatch[0].length)));
+          } else {
+            previewNode.append(document.createTextNode(line));
+          }
         }
       });
     } else {
