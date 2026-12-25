@@ -548,6 +548,37 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
 }
 
 {
+  const counters = new Map();
+  const db = {
+    prepare(sql) {
+      let values = [];
+      const statement = {
+        bind(...args) { values = args; return statement; },
+        async first() {
+          if (!sql.includes("auth_rate_limits")) return null;
+          const key = values[0] || "global";
+          const count = (counters.get(key) || 0) + 1;
+          counters.set(key, count);
+          return { hit_count: count };
+        }
+      };
+      return statement;
+    }
+  };
+  const env = { ...makeEnv(db), ADMIN_PASSWORD_SALT: undefined, ADMIN_PASSWORD_HASH: undefined };
+  for (let i = 1; i <= 60; i++) {
+    const response = await worker.fetch(req("/api/login", { password: "x" }, {
+      Origin: "https://publisher.test", "CF-Connecting-IP": "203.0.113." + i
+    }), env);
+    assert.equal(response.status, 401, "first sixty global attempts should reach credential verification");
+  }
+  const limited = await worker.fetch(req("/api/login", { password: "x" }, {
+    Origin: "https://publisher.test", "CF-Connecting-IP": "203.0.113.61"
+  }), env);
+  assert.equal(limited.status, 429, "sixty-first global login attempt must be rate limited");
+}
+
+{
   const db = makeDb();
   const salt = btoa("publisher-test-salt-32-bytes-long");
   const env = { ...makeEnv(db), ALLOWED_ORIGIN: "https://publisher.test", ADMIN_PASSWORD_SALT: salt,
