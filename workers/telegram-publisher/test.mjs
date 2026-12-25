@@ -29,58 +29,57 @@ function makeDb(initialRow = null) {
   return {
     state,
     prepare(sql) {
-      return {
-        bind(...values) {
-          return {
-            async first() {
-              if (sql.includes("SELECT status,media_file_ids,caption")) return state.row ? { ...state.row } : null;
-              if (sql.includes("SELECT status,message_id,created_at,reviewed_at,sent_at")) return state.row ? { ...state.row } : null;
-              if (sql.includes("auth_rate_limits")) return { hit_count: 1 };
-              return null;
-            },
-            async run() {
-              state.updates.push({ sql, values });
-              if (sql.includes("INSERT INTO publish_jobs")) {
-                if (state.row) throw new Error("duplicate");
-                state.row = { idempotency_key: values[0], status: "preview_sending", created_at: Math.floor(Date.now() / 1000), caption: values[1] };
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET status='pending_approval'")) {
-                state.row.status = "pending_approval";
-                state.row.media_file_ids = values[0];
-                state.row.admin_preview_message_id = values[1];
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET admin_control_message_id")) {
-                state.row.admin_control_message_id = values[0];
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET status='publishing'")) {
-                if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
-                state.row.status = "publishing";
-                state.row.reviewed_at = Math.floor(Date.now() / 1000);
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET status='rejected'")) {
-                if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
-                state.row.status = "rejected";
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET status='sent'")) {
-                state.row.status = "sent";
-                state.row.message_id = values[0];
-                state.row.sent_at = Math.floor(Date.now() / 1000);
-                return { meta: { changes: 1 } };
-              }
-              if (sql.includes("SET status=?")) {
-                state.row.status = values[0];
-                return { meta: { changes: 1 } };
-              }
-              return { meta: { changes: 1 } };
-            }
-          };
+      let values = [];
+      const statement = {
+        bind(...args) { values = args; return statement; },
+        async first() {
+          if (sql.includes("SELECT status,media_file_ids,caption")) return state.row ? { ...state.row } : null;
+          if (sql.includes("SELECT status,message_id,created_at,reviewed_at,sent_at")) return state.row ? { ...state.row } : null;
+          if (sql.includes("auth_rate_limits")) return { hit_count: 1 };
+          return null;
+        },
+        async run() {
+          state.updates.push({ sql, values });
+          if (sql.includes("INSERT INTO publish_jobs")) {
+            if (state.row) throw new Error("duplicate");
+            state.row = { idempotency_key: values[0], status: "preview_sending", created_at: Math.floor(Date.now() / 1000), caption: values[1] };
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status='pending_approval'")) {
+            state.row.status = "pending_approval";
+            state.row.media_file_ids = values[0];
+            state.row.admin_preview_message_id = values[1];
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET admin_control_message_id")) {
+            state.row.admin_control_message_id = values[0];
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status='publishing'")) {
+            if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
+            state.row.status = "publishing";
+            state.row.reviewed_at = Math.floor(Date.now() / 1000);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status='rejected'")) {
+            if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
+            state.row.status = "rejected";
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status='sent'")) {
+            state.row.status = "sent";
+            state.row.message_id = values[0];
+            state.row.sent_at = Math.floor(Date.now() / 1000);
+            return { meta: { changes: 1 } };
+          }
+          if (sql.includes("SET status=?")) {
+            state.row.status = values[0];
+            return { meta: { changes: 1 } };
+          }
+          return { meta: { changes: 1 } };
         }
       };
+      return statement;
     }
   };
 }
