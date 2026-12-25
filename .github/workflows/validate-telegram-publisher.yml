@@ -1,0 +1,40 @@
+name: Validate Telegram Publisher
+
+on:
+  push:
+    branches: ['feature/telegram-publisher']
+    paths:
+      - "workers/telegram-publisher/**"
+      - "docs/TELEGRAM_PUBLISHER_DESIGN.md"
+      - ".github/workflows/validate-telegram-publisher.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publisher-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check publisher JavaScript syntax
+        run: node --check workers/telegram-publisher/index.js
+      - name: Run publisher approval safety tests
+        run: node workers/telegram-publisher/test.mjs
+      - name: Validate publisher D1 schema
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(":memory:")
+          db.executescript(Path("workers/telegram-publisher/schema.sql").read_text(encoding="utf-8"))
+          columns = {row[1] for row in db.execute("PRAGMA table_info(publish_jobs)")}
+          required = {"idempotency_key", "status", "caption", "media_file_ids", "message_id", "reviewed_at", "sent_at"}
+          assert required <= columns, f"Missing columns: {required - columns}"
+          print("Publisher D1 schema is valid.")
+          PY
