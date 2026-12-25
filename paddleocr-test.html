@@ -23,7 +23,7 @@
     <p class="muted">با یک کلیک، وضعیت اجرا، متن استخراج‌شده و تمام جزئیات فنی پنج بخش در یک گزارش کپی می‌شود.</p>
   </div>
   <div class="panel">
-    <div class="section-head"><b>وضعیت اجرا</b><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button></div>
+    <div class="section-head"><b>وضعیت اجرا</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button><button class="copy-btn" type="button" data-copy-target="statusTiming">کپی زمان‌بندی</button></div></div>
     <p id="status">در حال بارگذاری کد آزمایش…</p>
     <pre id="statusTiming" dir="rtl" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;padding:12px;background:#f7f9fc;border:1px solid #e1e7ef;border-radius:8px;font:13px/1.9 Tahoma,Arial,sans-serif">زمان‌بندی اجرا در حال آماده‌سازی است…</pre>
   </div>
@@ -115,6 +115,7 @@ document.querySelectorAll("[data-copy-target]").forEach(button => {
 async function copyAllReport(button) {
   const sections = [
     ["وضعیت اجرا", "status"],
+    ["زمان‌بندی اجرا", "statusTiming"],
     ["متن استخراج‌شده", "output"],
     ["جزئیات تشخیص (JSON)", "debug"],
     ["بازخوانی اختصاصی ناحیه قیمت", "priceDebug"],
@@ -217,6 +218,7 @@ function setDownloadStatus(label, message) {
   downloadStatuses.set(label, message);
   renderStatus();
 }
+window.setInterval(renderStatus, 1000);
 
 setStatus("صفحه آماده است؛ کتابخانه و مدل‌ها پس از شروع آزمایش بارگیری می‌شوند.");
 async function loadLocalBundle(timeoutMs = 120000) {
