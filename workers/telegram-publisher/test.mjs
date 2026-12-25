@@ -155,6 +155,19 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
 
 {
   const db = makeDb();
+  const incomplete = await worker.fetch(new Request("https://publisher.test/health"), makeEnv(db));
+  assert.equal((await incomplete.json()).configured, false,
+    "health must not report configured when required password salt or release bindings are absent");
+  const completeEnv = {
+    ...makeEnv(db), ADMIN_PASSWORD_SALT: btoa("publisher-test-salt-32-bytes-long")
+  };
+  const complete = await worker.fetch(new Request("https://publisher.test/health"), completeEnv);
+  assert.equal((await complete.json()).configured, true,
+    "health should report configured only when every required runtime secret and binding exists");
+}
+
+{
+  const db = makeDb();
   const response = await worker.fetch(new Request("https://publisher.test/api/publish", {
     method: "POST", headers: { Origin: ORIGIN }
   }), makeEnv(db));
