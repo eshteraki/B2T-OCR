@@ -639,6 +639,60 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
 
 {
   const db = makeDb();
+  const headers = await seedSession("invalid-price-image-session", "invalid-price-image-csrf");
+  const form = new FormData();
+  form.set("caption", "برش قیمت نامعتبر");
+  form.set("idempotencyKey", "21212121-2121-4121-8121-212121212121");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  form.set("pricePhoto", new File(["not an image"], "price.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 415);
+  assert.equal((await response.json()).error, "invalid_price_image");
+  assert.equal(db.state.row, null);
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("preview-reject-session", "preview-reject-csrf");
+  const form = new FormData();
+  form.set("caption", "پیش‌نمایش ردشده توسط تلگرام");
+  form.set("idempotencyKey", "22222222-2222-4222-8222-222222222223");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  telegramFailureMode = { method: "sendPhoto", mode: "reject" };
+  let response;
+  try {
+    response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+      method: "POST", headers, body: form
+    }), makeEnv(db));
+  } finally { telegramFailureMode = null; }
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).status, "failed");
+  assert.equal(db.state.row.status, "failed", "Telegram rejection while creating preview must be recorded as failed");
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("preview-timeout-session", "preview-timeout-csrf");
+  const form = new FormData();
+  form.set("caption", "نتیجه ارسال پیش‌نمایش نامشخص");
+  form.set("idempotencyKey", "23232323-2323-4232-8232-232323232323");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  telegramFailureMode = { method: "sendPhoto", mode: "timeout" };
+  let response;
+  try {
+    response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+      method: "POST", headers, body: form
+    }), makeEnv(db));
+  } finally { telegramFailureMode = null; }
+  assert.equal(response.status, 202);
+  assert.equal((await response.json()).status, "unknown");
+  assert.equal(db.state.row.status, "unknown", "preview timeout must be recorded as unknown");
+}
+
+{
+  const db = makeDb();
   const headers = await seedSession("long-caption-session", "long-caption-csrf");
   const form = new FormData();
   form.set("caption", "x".repeat(1025));
