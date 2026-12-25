@@ -1538,7 +1538,7 @@ runBtn.addEventListener("click", async () => {
           if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله/u.test(line)) return false;
           return true;
         });
-        if (draftLines.length) draftTextReports.push(draftLines.join("\\n"));
+        if (draftLines.length) draftTextReports.push(draftLines.join("\n"));
         if (priceResult && priceResult.status === "independent_validation_passed") {
           lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
         } else {
