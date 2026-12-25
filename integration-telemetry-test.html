@@ -521,6 +521,20 @@ async function loadLocalBundle(timeoutMs = 120000) {
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+
+  // The bundle is an esbuild IIFE that exposes a module object named
+  // PaddleOCRBundle; PaddleOCR itself is an export on that object.
+  const bundleExports = window.PaddleOCRBundle;
+  if (bundleExports && typeof bundleExports.PaddleOCR === "function") {
+    PaddleOCR = bundleExports.PaddleOCR;
+    window.PaddleOCR = bundleExports.PaddleOCR;
+  } else {
+    throw new Error(
+      "فایل اجرا شد، اما خروجی PaddleOCRBundle.PaddleOCR پیدا نشد. " +
+      "کلیدهای خروجی: " +
+      (bundleExports ? Object.keys(bundleExports).join(", ") : "PaddleOCRBundle تعریف نشده است.")
+    );
+  }
 }
 function writeString(view, offset, length, value) {
   const bytes = new TextEncoder().encode(value);
