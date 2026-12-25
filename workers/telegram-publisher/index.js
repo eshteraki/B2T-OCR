@@ -290,9 +290,16 @@ async function handle(request, env) {
     } catch { return json({success:false,error:"duplicate_or_storage_error"},409,corsHeaders(env.ALLOWED_ORIGIN)); }
     try {
       const preview=await sendAdminPreview(env,caption,{bytes:mainBytes,mime:mainMime},priceData);
-      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='pending_approval',media_file_ids=?,admin_preview_message_id=? WHERE idempotency_key=? AND status='preview_sending'").bind(JSON.stringify(preview.media),preview.firstMessageId,id).run();
+      const ready = await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='pending_approval',media_file_ids=?,admin_preview_message_id=? WHERE idempotency_key=? AND status='preview_sending'").bind(JSON.stringify(preview.media),preview.firstMessageId,id).run();
+      if (!ready.meta?.changes) {
+        return json({success:false,status:"unknown",error:"preview_state_changed",idempotencyKey:id,manual_reconciliation_required:true},202,corsHeaders(env.ALLOWED_ORIGIN));
+      }
       const controlMessageId=await finishAdminPreview(env,id,preview.firstMessageId);
-      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET admin_control_message_id=? WHERE idempotency_key=? AND status='pending_approval'").bind(controlMessageId,id).run();
+      const linked = await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET admin_control_message_id=? WHERE idempotency_key=? AND status='pending_approval'").bind(controlMessageId,id).run();
+      if (!linked.meta?.changes) {
+        await removeAdminButtons(env, ADMIN_ID, controlMessageId);
+        return json({success:false,status:"unknown",error:"preview_control_link_failed",idempotencyKey:id,manual_reconciliation_required:true},202,corsHeaders(env.ALLOWED_ORIGIN));
+      }
       return json({success:true,status:"pending_approval",idempotencyKey:id,message:"پیش‌نمایش برای مدیر ارسال شد؛ انتشار فقط پس از تأیید مدیر انجام می‌شود."},202,corsHeaders(env.ALLOWED_ORIGIN));
     } catch (error) {
       const status=error.message==="telegram_rejected"?"failed":"unknown";
