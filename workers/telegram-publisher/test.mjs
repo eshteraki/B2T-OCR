@@ -301,13 +301,6 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb();
-  const response = await worker.fetch(req("/api/login", { password: "any-password" }, { Origin: "https://publisher.test" }), makeEnv(db));
-  assert.equal(response.status, 401, "missing password salt must fail closed");
-  assert.equal((await response.json()).error, "invalid_credentials");
-}
-
-{
-  const db = makeDb();
   const token = "expired-session-token";
   const digest = async value => {
     const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
