@@ -24,7 +24,9 @@ jobs:
         with:
           node-version: 20
       - name: Check publisher JavaScript syntax
-        run: node --check workers/telegram-publisher/index.js
+        run: |
+          node --check workers/telegram-publisher/index.js
+          node --check workers/telegram-publisher/generate-admin-credentials.mjs
       - name: Run publisher approval safety tests
         run: node workers/telegram-publisher/test.mjs
       - name: Check deployed static builder JavaScript and alias consistency
