@@ -585,7 +585,9 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
     ADMIN_PASSWORD_HASH: await passwordHash("correct-test-password", salt) };
   const wrong = await worker.fetch(req("/api/login", { password: "wrong-test-password" }, { Origin: "https://publisher.test" }), env);
   assert.equal(wrong.status, 401, "wrong passwords must return an authentication failure");
-  assert.equal((await wrong.json()).error, "invalid_credentials", "wrong password errors must be generic");
+  const wrongData = await wrong.json();
+  assert.equal(wrongData.error, "invalid_credentials", "wrong password errors must be generic");
+  assert.equal(JSON.stringify(wrongData).includes("wrong-test-password"), false, "authentication errors must not echo password material");
 
   const correct = await worker.fetch(req("/api/login", { password: "correct-test-password" }, { Origin: "https://publisher.test" }), env);
   assert.equal(correct.status, 200, "correct password should create a session");
@@ -935,5 +937,8 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
   assert.equal(response.status, 403, "cross-origin preview submissions must be rejected");
   assert.equal(telegramCalls.length, before, "cross-origin requests must never call Telegram");
 }
+
+assert.equal(/\\bconsole\\.(?:log|info|warn|error)\\s*\\(/.test(source), false,
+  "the Worker must not log request data, credentials or Telegram secrets");
 
 console.log("Telegram publisher approval-flow and same-origin routing tests passed.");
