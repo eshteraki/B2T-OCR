@@ -10,7 +10,7 @@ globalThis.fetch = async (url, init = {}) => {
   const method = String(url).split("/").pop();
   let params = {};
   if (init.body instanceof URLSearchParams) params = Object.fromEntries(init.body.entries());
-  if (init.body instanceof FormData) params = { formData: true };
+  if (init.body instanceof FormData) params = { formData: true, ...Object.fromEntries(init.body.entries()) };
   telegramCalls.push({ method, params });
   if (telegramFailureMode?.method === method && telegramFailureMode.mode === "timeout") {
     throw new Error("network timeout");
@@ -595,6 +595,20 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
 
 {
   const db = makeDb();
+  const headers = await seedSession("long-caption-session", "long-caption-csrf");
+  const form = new FormData();
+  form.set("caption", "x".repeat(1025));
+  form.set("idempotencyKey", "19191919-1919-4191-8191-191919191919");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 400, "captions above 1024 characters must be rejected");
+  assert.equal(db.state.row, null);
+}
+
+{
+  const db = makeDb();
   const headers = await seedSession("invalid-caption-session", "invalid-caption-csrf");
   const form = new FormData();
   form.set("caption", "   ");
@@ -704,6 +718,25 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
   const calls = telegramCalls.slice(before);
   assert.deepEqual(calls.map(x => x.method), ["sendPhoto", "sendMessage"]);
   assert.equal(calls[0].params.formData, true);
+  assert.equal(calls[0].params.chat_id, "7417918029", "admin previews must go only to the configured admin");
+  assert.equal(db.state.row.destination, undefined, "browser-supplied destination fields must not be persisted");
+
+  const duplicateForm = new FormData();
+  duplicateForm.set("caption", "کپشن تکراری");
+  duplicateForm.set("idempotencyKey", "44444444-4444-4444-8444-444444444444");
+  duplicateForm.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  const beforeDuplicate = telegramCalls.length;
+  const duplicate = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: {
+      Origin: "https://publisher.test",
+      Cookie: "__Host-b2t_pub_session=" + token,
+      "X-CSRF-Token": csrf
+    },
+    body: duplicateForm
+  }), makeEnv(db));
+  assert.equal(duplicate.status, 409, "duplicate idempotency keys must not create another preview");
+  assert.equal(telegramCalls.length, beforeDuplicate, "duplicate idempotency keys must not send another admin preview");
 }
 
 {
