@@ -24,6 +24,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Callback in a chat other than the admin's private chat is rejected.
 - [x] Approval/rejection callback message ID must match the stored admin control message ID.
 - [x] Reject callback marks the job rejected and removes approval controls.
+- [x] Callback action names are normalized consistently regardless of letter case.
 - [x] Approve callback claims a pending row atomically before sending (single-process mock coverage).
 - [ ] Duplicate/concurrent approval callbacks cannot send twice. (Concurrent in-memory mock coverage added; real D1 concurrency remains unverified.)
 - [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
