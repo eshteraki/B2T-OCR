@@ -111,6 +111,17 @@ const req = (path, body, headers = {}) => new Request("https://publisher.test" +
 });
 const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret" };
 
+async function passwordHash(password, saltText) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const salt = Uint8Array.from(atob(saltText), c => c.charCodeAt(0));
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+async function sha256ForTest(value) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return btoa(String.fromCharCode(...bytes));
+}
+
 {
   const db = makeDb();
   const response = await worker.fetch(new Request("https://publisher.test/api/publish", {
@@ -339,6 +350,71 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   assert.equal(response.status, 200);
   assert.equal((await response.json()).authenticated, false, "expired sessions must not authenticate");
   assert.equal(sessionStore.has(key), false, "expired sessions must be removed from KV");
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(req("/api/login", { password: "anything" }, { Origin: "https://publisher.test" }), makeEnv(db));
+  assert.equal(response.status, 401, "missing password salt must fail closed");
+  assert.equal((await response.json()).error, "invalid_credentials");
+}
+
+{
+  const db = makeDb();
+  const salt = btoa("publisher-test-salt-32-bytes-long");
+  const env = { ...makeEnv(db), ALLOWED_ORIGIN: "https://publisher.test", ADMIN_PASSWORD_SALT: salt,
+    ADMIN_PASSWORD_HASH: await passwordHash("correct-test-password", salt) };
+  const wrong = await worker.fetch(req("/api/login", { password: "wrong-test-password" }, { Origin: "https://publisher.test" }), env);
+  assert.equal(wrong.status, 401, "wrong passwords must return an authentication failure");
+  assert.equal((await wrong.json()).error, "invalid_credentials", "wrong password errors must be generic");
+
+  const correct = await worker.fetch(req("/api/login", { password: "correct-test-password" }, { Origin: "https://publisher.test" }), env);
+  assert.equal(correct.status, 200, "correct password should create a session");
+  const loginData = await correct.json();
+  assert.equal(loginData.success, true);
+  assert.equal(typeof loginData.csrfToken, "string");
+  assert.equal(loginData.csrfToken.length > 20, true);
+  const setCookie = correct.headers.get("set-cookie") || "";
+  assert.match(setCookie, /__Host-b2t_pub_session=/);
+  assert.match(setCookie, /; Path=\//);
+  assert.match(setCookie, /; Secure/);
+  assert.match(setCookie, /; HttpOnly/);
+  assert.match(setCookie, /; SameSite=Strict/);
+  const token = decodeURIComponent(setCookie.match(/__Host-b2t_pub_session=([^;]+)/)[1]);
+  const cookieHeader = "__Host-b2t_pub_session=" + encodeURIComponent(token);
+
+  const session = await worker.fetch(new Request("https://publisher.test/api/session", {
+    headers: { Origin: "https://publisher.test", Cookie: cookieHeader }
+  }), env);
+  assert.equal(session.status, 200);
+  assert.equal((await session.json()).authenticated, true);
+
+  const logout = await worker.fetch(new Request("https://publisher.test/api/logout", {
+    method: "POST", headers: { Origin: "https://publisher.test", Cookie: cookieHeader }
+  }), env);
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get("set-cookie") || "", /Max-Age=0/);
+
+  const afterLogout = await worker.fetch(new Request("https://publisher.test/api/session", {
+    headers: { Origin: "https://publisher.test", Cookie: cookieHeader }
+  }), env);
+  assert.equal((await afterLogout.json()).authenticated, false, "logout must revoke the KV session");
+}
+
+{
+  const db = makeDb();
+  const token = "auth-version-rotation-token";
+  const key = "session:" + await sha256ForTest(token);
+  sessionStore.set(key, JSON.stringify({
+    csrfHash: await sha256ForTest("rotation-csrf"), csrfToken: "rotation-csrf",
+    expiresAt: Date.now() + 60_000, authVersion: "1"
+  }));
+  const env = { ...makeEnv(db), AUTH_VERSION: "2" };
+  const response = await worker.fetch(new Request("https://publisher.test/api/session", {
+    headers: { Origin: "https://publisher.test", Cookie: "__Host-b2t_pub_session=" + token }
+  }), env);
+  assert.equal((await response.json()).authenticated, false, "rotating AUTH_VERSION must invalidate old sessions");
+  assert.equal(sessionStore.has(key), false, "rotated sessions must be deleted from KV");
 }
 
 {
