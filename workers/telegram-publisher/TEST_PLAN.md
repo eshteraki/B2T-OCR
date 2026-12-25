@@ -15,15 +15,15 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] Preview is sent only to admin ID 7417918029.
 - [x] Main image and optional price crop are shown in the admin preview.
 - [x] Approval controls are attached to a separate admin message.
-- [ ] Direct `/api/publish` returns 410 and never calls Telegram send methods.
-- [ ] Missing/invalid Telegram webhook secret is rejected.
-- [ ] Callback from any Telegram user other than 7417918029 is rejected.
-- [ ] Callback in a chat other than the admin's private chat is rejected.
+- [x] Direct `/api/publish` returns 410 and never calls Telegram send methods.
+- [x] Missing Telegram webhook secret is rejected. (Invalid non-empty secret remains to be tested.)
+- [x] Callback from any Telegram user other than 7417918029 is rejected.
+- [x] Callback in a chat other than the admin's private chat is rejected.
 - [x] Approval/rejection callback message ID must match the stored admin control message ID.
 - [ ] Reject callback marks the job rejected and removes approval controls.
-- [ ] Approve callback claims a pending row atomically before sending.
+- [x] Approve callback claims a pending row atomically before sending (single-process mock coverage).
 - [ ] Duplicate/concurrent approval callbacks cannot send twice.
-- [ ] Only approved jobs are sent to the fixed `@forward2groups` destination.
+- [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
 - [ ] Browser-supplied destination overrides are ignored or rejected.
 - [ ] Telegram rejection records failed; network timeout records unknown.
 - [ ] Unknown and stale sending states are never automatically retried.
