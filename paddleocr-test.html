@@ -25,6 +25,7 @@
   <div class="panel">
     <div class="section-head"><b>وضعیت اجرا</b><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button></div>
     <p id="status">در حال بارگذاری کد آزمایش…</p>
+    <pre id="statusTiming" dir="rtl" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;padding:12px;background:#f7f9fc;border:1px solid #e1e7ef;border-radius:8px;font:13px/1.9 Tahoma,Arial,sans-serif">زمان‌بندی اجرا در حال آماده‌سازی است…</pre>
   </div>
   <div class="panel">
     <div class="section-head"><b>متن استخراج‌شده</b><button class="copy-btn" type="button" data-copy-target="output">کپی متن</button></div>
@@ -162,11 +163,51 @@ let selectedFile = null;
 let ocrEngine = null;
 let initializationPromise = null;
 
+const pageStartedAt = new Date();
+const pageStartedPerf = performance.now();
+const timingEvents = [];
 let generalStatus = "صفحه آماده است.";
 const downloadStatuses = new Map();
+
+function formatClock(date) {
+  return new Intl.DateTimeFormat("fa-IR", {
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).format(date);
+}
+function formatDuration(ms) {
+  const safe = Math.max(0, Number(ms) || 0);
+  if (safe < 1000) return Math.round(safe) + " میلی‌ثانیه";
+  if (safe < 60000) return (safe / 1000).toFixed(1) + " ثانیه";
+  const minutes = Math.floor(safe / 60000);
+  const seconds = ((safe % 60000) / 1000).toFixed(1);
+  return minutes + " دقیقه و " + seconds + " ثانیه";
+}
+function recordTiming(label, startedAt, startedPerf, detail = "") {
+  const endedAt = new Date();
+  const elapsed = performance.now() - startedPerf;
+  timingEvents.push(
+    label + " | شروع: " + formatClock(startedAt) +
+    " | پایان: " + formatClock(endedAt) +
+    " | مدت: " + formatDuration(elapsed) +
+    (detail ? " | " + detail : "")
+  );
+  if (timingEvents.length > 12) timingEvents.shift();
+  renderStatus();
+  return elapsed;
+}
 function renderStatus() {
   const downloads = [...downloadStatuses.entries()].map(([label, message]) => "• " + label + ": " + message);
   statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\n");
+  const timingEl = document.getElementById("statusTiming");
+  if (timingEl) {
+    const elapsed = performance.now() - pageStartedPerf;
+    timingEl.textContent = [
+      "شروع اجرای صفحه: " + formatClock(pageStartedAt),
+      "زمان سپری‌شده از بازشدن صفحه: " + formatDuration(elapsed),
+      "گزارش مراحل (قدیمی‌ترین تا جدیدترین):",
+      ...(timingEvents.length ? timingEvents : ["هنوز مرحله‌ای به پایان نرسیده است."])
+    ].join("\n");
+  }
 }
 function setStatus(message) {
   generalStatus = message;
@@ -179,6 +220,9 @@ function setDownloadStatus(label, message) {
 
 setStatus("در حال دریافت فایل محلی کتابخانه PaddleOCR…");
 async function loadLocalBundle(timeoutMs = 120000) {
+  const stageStartedAt = new Date();
+  const stageStartedPerf = performance.now();
+  setStatus("شروع بارگذاری کتابخانه PaddleOCR در " + formatClock(stageStartedAt) + "…");
   let response = null;
   let lastFetchError = null;
   let objectUrl = null;
@@ -271,7 +315,9 @@ async function loadLocalBundle(timeoutMs = 120000) {
       }, { once: true });
       document.head.appendChild(script);
     });
+    recordTiming("بارگیری و آماده‌سازی کتابخانه PaddleOCR", stageStartedAt, stageStartedPerf, (received / 1048576).toFixed(1) + " مگابایت");
   } catch (error) {
+    recordTiming("بارگیری کتابخانه PaddleOCR (ناموفق)", stageStartedAt, stageStartedPerf, error && error.message ? error.message : String(error));
     throw error;
   } finally {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -326,21 +372,52 @@ function makeTar(files) {
   return new Blob(chunks, { type: "application/x-tar" });
 }
 async function fetchBytes(url, label, timeoutMs = 240000) {
-  setDownloadStatus(label, "در حال دریافت…");
+  const startedAt = new Date();
+  const startedPerf = performance.now();
+  setDownloadStatus(label, "شروع: " + formatClock(startedAt) + "؛ در حال اتصال…");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(url, { signal: controller.signal, cache: "force-cache" });
     if (!response.ok) throw new Error("دریافت " + label + " ناموفق بود: HTTP " + response.status);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const total = Number(response.headers.get("content-length")) || 0;
+    let bytes;
+    if (response.body && response.body.getReader) {
+      const reader = response.body.getReader();
+      const chunks = [];
+      let received = 0;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+        received += part.value.byteLength;
+        const progress = total
+          ? "؛ " + Math.min(100, Math.round(received / total * 100)) + "% (" +
+            (received / 1048576).toFixed(1) + " از " + (total / 1048576).toFixed(1) + " مگابایت)"
+          : "؛ " + (received / 1048576).toFixed(1) + " مگابایت دریافت‌شده";
+        setDownloadStatus(label, "شروع: " + formatClock(startedAt) + "؛ دریافت" + progress);
+      }
+      bytes = new Uint8Array(received);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+    } else {
+      bytes = new Uint8Array(await response.arrayBuffer());
+    }
     if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
-    setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
+    const elapsed = performance.now() - startedPerf;
+    const size = (bytes.length / 1048576).toFixed(1);
+    setDownloadStatus(label, "کامل؛ شروع " + formatClock(startedAt) + "؛ مدت " + formatDuration(elapsed) + "؛ حجم " + size + " مگابایت");
+    recordTiming("دریافت " + label, startedAt, startedPerf, size + " مگابایت");
     return bytes;
   } catch (error) {
     const message = error && error.name === "AbortError"
       ? "مهلت دریافت تمام شد؛ دسترسی اینترنت به مخزن مدل را بررسی کن."
       : (error && error.message ? error.message : String(error));
     setDownloadStatus(label, "خطا: " + message);
+    recordTiming("دریافت " + label + " (ناموفق)", startedAt, startedPerf, message);
     if (error && error.name === "AbortError") throw new Error("مهلت دریافت " + label + " تمام شد. دسترسی اینترنت به مخزن مدل را بررسی کن.");
     throw error;
   } finally {
@@ -382,6 +459,8 @@ async function initializeOcr() {
     ]);
     const detTarUrl = URL.createObjectURL(detTarBlob);
     const recTarUrl = URL.createObjectURL(recTarBlob);
+    const engineStartedAt = new Date();
+    const engineStartedPerf = performance.now();
     try {
       setStatus("مدل‌ها دریافت شدند. در حال ساخت موتور OCR و آماده‌سازی پردازشگر تصویر…");
       ocrEngine = await PaddleOCR.create({
@@ -393,6 +472,10 @@ async function initializeOcr() {
         textDetectionBatchSize: 1,
         textRecognitionBatchSize: 2
       });
+      recordTiming("ساخت و آماده‌سازی موتور OCR", engineStartedAt, engineStartedPerf);
+    } catch (error) {
+      recordTiming("ساخت موتور OCR (ناموفق)", engineStartedAt, engineStartedPerf, error && error.message ? error.message : String(error));
+      throw error;
     } finally {
       URL.revokeObjectURL(detTarUrl);
       URL.revokeObjectURL(recTarUrl);
@@ -948,6 +1031,10 @@ fileEl.addEventListener("change", () => {
 });
 runBtn.addEventListener("click", async () => {
   if (!selectedFile) return;
+  const runStartedAt = new Date();
+  const runStartedPerf = performance.now();
+  let runTimingRecorded = false;
+  setStatus("شروع آزمایش OCR در " + formatClock(runStartedAt) + "؛ در حال آماده‌سازی…");
   runBtn.disabled = true;
   outputEl.textContent = "";
   debugEl.textContent = "در حال جمع‌آوری جزئیات…";
@@ -957,12 +1044,18 @@ runBtn.addEventListener("click", async () => {
   try {
     const engine = await initializeOcr();
     setStatus("در حال تشخیص متن تصویر …");
+    const recognitionStartedAt = new Date();
+    const recognitionStartedPerf = performance.now();
     const [result] = await engine.predict(selectedFile);
+    const recognitionElapsed = recordTiming("تشخیص اصلی متن تصویر", recognitionStartedAt, recognitionStartedPerf);
     const items = result.items || [];
     const metrics = result.metrics || {};
+    const secondPassStartedAt = new Date();
+    const secondPassStartedPerf = performance.now();
     const priceResult = await runPriceSecondPass(engine, items);
     await runPriceSplitDiagnostic(engine, items);
     const memoryResult = await runMemorySecondPass(engine, items);
+    const secondPassElapsed = recordTiming("بازخوانی‌های تکمیلی قیمت و حافظه", secondPassStartedAt, secondPassStartedPerf);
 
     const lines = items.map(item => restoreArabicReadingOrder(item.text));
     if (priceResult && priceResult.status === "confirmed_by_independent_passes") {
@@ -990,18 +1083,29 @@ runBtn.addEventListener("click", async () => {
         height: previewEl.naturalHeight
       },
       metrics,
+      timing: {
+        runStartedAt: runStartedAt.toISOString(),
+        primaryRecognitionMs: Math.round(recognitionElapsed),
+        secondaryPassesMs: Math.round(secondPassElapsed),
+        totalRunMs: Math.round(performance.now() - runStartedPerf)
+      },
       itemCount: items.length,
       items,
       fieldSecondPass: { price: priceResult, internalMemory: memoryResult }
     }, null, 2);
+    const totalRunElapsed = recordTiming("کل اجرای آزمایش OCR", runStartedAt, runStartedPerf);
+    runTimingRecorded = true;
     setStatus(
       "پردازش تمام شد.\n" +
+      "شروع آزمایش: " + formatClock(runStartedAt) + "\n" +
+      "مدت اجرای این آزمایش: " + formatDuration(totalRunElapsed) + "\n" +
       "تعداد ناحیه‌های شناسایی‌شده: " + (metrics.detectedBoxes ?? "نامشخص") + "\n" +
       "تعداد خطوط خوانده‌شده: " + (metrics.recognizedCount ?? items.length) + "\n" +
-      "زمان کل: " + (metrics.totalMs ?? "نامشخص") + " میلی‌ثانیه"
+      "زمان داخلی گزارش‌شده موتور: " + (metrics.totalMs ?? "نامشخص") + " میلی‌ثانیه"
     );
   } catch (error) {
     const message = error && error.message ? error.message : String(error);
+    if (!runTimingRecorded) recordTiming("کل اجرای آزمایش OCR (ناموفق)", runStartedAt, runStartedPerf, message);
     setStatus("خطا در اجرای آزمایش:\n" + message + "\n\nاگر خطا مربوط به دریافت مدل بود، ممکن است دسترسی اینترنت به مخزن مدل محدود باشد.");
     outputEl.textContent = "OCR اجرا نشد.";
   } finally {
