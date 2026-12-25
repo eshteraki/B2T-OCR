@@ -22,6 +22,23 @@
     <button id="copyAllReportBtn" class="copy-btn" type="button">کپی کامل گزارش</button>
     <p class="muted">با یک کلیک، وضعیت اجرا، متن استخراج‌شده و تمام جزئیات فنی پنج بخش در یک گزارش کپی می‌شود.</p>
   </div>
+
+  <div class="panel">
+    <b>تصویر اصلی آگهی (جدا از تصویر OCR)</b>
+    <p class="muted">این تصویر برای پیش‌نمایش و پست نهایی است؛ می‌تواند با تصویر استفاده‌شده برای استخراج متن متفاوت باشد.</p>
+    <input id="mainImageFile" type="file" accept="image/*">
+    <img id="mainImagePreview" alt="پیش‌نمایش تصویر اصلی" hidden>
+  </div>
+  <div class="panel">
+    <b>دسته‌بندی آگهی</b>
+    <label for="adGroup">گروه کالا</label>
+    <select id="adGroup" style="display:block;width:100%;padding:10px;margin:6px 0 12px;font:inherit"></select>
+    <label for="adSubgroup">زیرگروه کالا</label>
+    <select id="adSubgroup" style="display:block;width:100%;padding:10px;margin:6px 0 12px;font:inherit"></select>
+    <b>کپشن پیشنهادی</b>
+    <div id="captionOutput" style="white-space:pre-wrap;background:#f7f9fc;padding:14px;border-radius:8px;min-height:100px"></div>
+    <button id="copyCaptionBtn" type="button" class="copy-btn">کپی کپشن</button>
+  </div>
   <div class="panel">
     <div class="section-head"><b>وضعیت اجرا</b><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button><button class="copy-btn" type="button" data-copy-target="statusTiming">کپی زمان‌بندی</button></div></div>
     <p id="status">در حال بارگذاری کد آزمایش…</p>
@@ -35,21 +52,6 @@
     <div class="section-head"><b>جزئیات تشخیص (برای بررسی خطا)</b><button class="copy-btn" type="button" data-copy-target="debug">کپی جزئیات</button></div>
     <p class="muted">این اطلاعات شامل مختصات و امتیاز اطمینان هر ناحیه است، اگر موتور آن‌ها را برگرداند. می‌توانی متن این بخش را کپی کنی و بفرستی؛ نیازی به ارسال تصویر نیست.</p>
     <pre id="debug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز داده‌ای ثبت نشده است.</pre>
-  </div>
-  <div class="panel">
-    <div class="section-head"><b>بازخوانی اختصاصی ناحیه قیمت</b><button class="copy-btn" type="button" data-copy-target="priceDebug">کپی اطلاعات قیمت</button></div>
-    <p class="muted">پس از OCR اصلی، ناحیه روبه‌روی برچسب «قیمت» به‌صورت خودکار برش می‌خورد و در سه نسخه پیش‌پردازش (بزرگ‌نمایی، افزایش کنتراست و آستانه‌گذاری تطبیقی ملایم) دوباره خوانده می‌شود.</p>
-    <pre id="priceDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی قیمت انجام نشده است.</pre>
-  </div>
-  <div class="panel">
-    <div class="section-head"><b>آزمایش ۲۱: جداسازی دو بخش قیمت</b><button class="copy-btn" type="button" data-copy-target="priceSplitDebug">کپی گزارش آزمایش ۲۱</button></div>
-    <p class="muted">این آزمایش فقط برای بررسی تشخیصی است: ناحیه قیمت به دو برش مستقل (ابتدای عدد و ادامه عدد) تقسیم می‌شود و هر برش جداگانه به OCR داده می‌شود. نتیجه آن در تأیید خودکار قیمت دخالت ندارد.</p>
-    <pre id="priceSplitDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">آزمایش ۲۱ هنوز اجرا نشده است.</pre>
-  </div>
-  <div class="panel">
-    <div class="section-head"><b>بازخوانی اختصاصی حافظه داخلی</b><button class="copy-btn" type="button" data-copy-target="memoryDebug">کپی اطلاعات حافظه</button></div>
-    <p class="muted">مقدار حافظه داخلی جداگانه از ناحیه مقابل برچسب آن بازخوانی می‌شود؛ اگر اطمینان کافی نباشد، مقدار قطعی اعلام نمی‌شود.</p>
-    <pre id="memoryDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی حافظه داخلی انجام نشده است.</pre>
   </div>
   <div class="panel warn">
     این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
@@ -118,9 +120,6 @@ async function copyAllReport(button) {
     ["زمان‌بندی اجرا", "statusTiming"],
     ["متن استخراج‌شده", "output"],
     ["جزئیات تشخیص (JSON)", "debug"],
-    ["بازخوانی اختصاصی ناحیه قیمت", "priceDebug"],
-    ["آزمایش ۲۱: جداسازی دو بخش قیمت", "priceSplitDebug"],
-    ["بازخوانی اختصاصی حافظه داخلی", "memoryDebug"]
   ];
   const report = sections.map(([title, id]) => {
     const element = document.getElementById(id);
@@ -161,6 +160,67 @@ document.getElementById("copyAllReportBtn").addEventListener("click", event => {
   copyAllReport(event.currentTarget);
 });
 let selectedFile = null;
+const mainImageInput = document.getElementById("mainImageFile");
+const mainImagePreview = document.getElementById("mainImagePreview");
+const captionOutput = document.getElementById("captionOutput");
+const groupSelect = document.getElementById("adGroup");
+const subgroupSelect = document.getElementById("adSubgroup");
+let mainImageUrl = null;
+const categoryOptions = [
+  {name:"کالای دیجیتال", subs:["لپ‌تاپ و مک‌بوک","موبایل و تلفن همراه","تبلت","کامپیوتر و قطعات","لوازم جانبی دیجیتال"]},
+  {name:"خودرو و وسایل نقلیه", subs:["خودرو سواری","موتورسیکلت","دوچرخه، اسکیت و اسکوتر","قطعات و لوازم خودرو"]},
+  {name:"پوشاک و مد", subs:["لباس زنانه","لباس مردانه","کفش","کیف و اکسسوری"]},
+  {name:"لوازم منزل", subs:["مبلمان و سرویس چوب","لوازم آشپزخانه","لوازم برقی منزل","دکوراسیون"]},
+  {name:"املاک", subs:["آپارتمان مسکونی","خانه و ویلا","زمین و کلنگی","مغازه و واحد تجاری"]},
+  {name:"صنعت و تجهیزات", subs:["ماشین‌آلات صنعتی","تجهیزات بسته‌بندی و تولید","ابزار و تجهیزات"]},
+  {name:"خدمات", subs:["خدمات فنی و تعمیرات","خدمات تخصصی","سایر خدمات"]},
+  {name:"سایر کالاها", subs:["لوازم‌التحریر و نوشت‌افزار","لوازم کودک و نوزاد","کالاهای متفرقه"]}
+];
+function fillSubgroups(preferred) {
+  const group = categoryOptions[groupSelect.selectedIndex];
+  subgroupSelect.replaceChildren();
+  (group ? group.subs : []).forEach(name => {
+    const option = document.createElement("option");
+    option.value = name; option.textContent = name; subgroupSelect.append(option);
+  });
+  if (preferred && group && group.subs.includes(preferred)) subgroupSelect.value = preferred;
+}
+categoryOptions.forEach((group, index) => {
+  const option = document.createElement("option");
+  option.value = group.name; option.textContent = group.name; groupSelect.append(option);
+});
+groupSelect.selectedIndex = 0;
+fillSubgroups("لپ‌تاپ و مک‌بوک");
+function composeCaption() {
+  const raw = outputEl.textContent || "";
+  const lines = raw.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean)
+    .filter(x => !x.replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g,"").trimStart().startsWith("<"))
+    .filter(x => !/^قیمت(?:\\s*[:：(]|$)/.test(x));
+  const title = lines.shift() || "";
+  const body = lines.filter(x => !/^(?:برند|وضعیت|سیستم عامل|توضیحات)\\s*[:：]?\\s*$/.test(x));
+  const caption = [
+    "گروه: " + groupSelect.value,
+    "زیرگروه: " + subgroupSelect.value,
+    title ? "عنوان: " + title : "",
+    ...body
+  ].filter(Boolean).join("\\n");
+  captionOutput.textContent = caption;
+}
+groupSelect.addEventListener("change", () => { fillSubgroups(); composeCaption(); });
+subgroupSelect.addEventListener("change", composeCaption);
+mainImageInput.addEventListener("change", () => {
+  const file = mainImageInput.files && mainImageInput.files[0];
+  if (mainImageUrl) URL.revokeObjectURL(mainImageUrl);
+  mainImageUrl = file ? URL.createObjectURL(file) : null;
+  mainImagePreview.hidden = !file;
+  if (file) mainImagePreview.src = mainImageUrl;
+});
+document.getElementById("copyCaptionBtn").addEventListener("click", async () => {
+  composeCaption();
+  try { await navigator.clipboard.writeText(captionOutput.textContent); }
+  catch (_) { setStatus("کپی خودکار ممکن نشد؛ کپشن را دستی انتخاب و کپی کن."); }
+});
+
 let ocrEngine = null;
 let initializationPromise = null;
 
@@ -1066,30 +1126,15 @@ runBtn.addEventListener("click", async () => {
     const metrics = result.metrics || {};
     const secondPassStartedAt = new Date();
     const secondPassStartedPerf = performance.now();
-    const priceResult = await runPriceSecondPass(engine, items);
-    await runPriceSplitDiagnostic(engine, items);
-    const memoryResult = await runMemorySecondPass(engine, items);
+    const priceResult = null;
+    const memoryResult = null;
     const secondPassElapsed = recordTiming("بازخوانی‌های تکمیلی قیمت و حافظه", secondPassStartedAt, secondPassStartedPerf);
 
-    const lines = items.map(item => restoreArabicReadingOrder(item.text));
-    if (priceResult && priceResult.status === "confirmed_by_independent_passes") {
-      lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
-    } else {
-      lines.push("قیمت (بازخوانی اختصاصی): نیازمند بررسی دستی؛ بازخوانی‌ها توافق کافی ندارند.");
-    }
-    const hasMemoryLabel = items.some(item => {
-      const text = normalizedPersianText(item.text);
-      return /حافظه\s*داخلی/.test(text) ||
-        /حافظه\s*داخلی/.test(Array.from(text).reverse().join(""));
-    });
-    if (hasMemoryLabel) {
-      if (memoryResult) {
-        lines.push("حافظه داخلی (بازخوانی اختصاصی): " + restoreArabicReadingOrder(memoryResult.text));
-      } else {
-        lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
-      }
-    }
+    const lines = items.map(item => restoreArabicReadingOrder(item.text))
+      .filter(line => !String(line).replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, "").trimStart().startsWith("<"))
+      .filter(line => !/^\\s*قیمت(?:\\s*[:：(]|$)/.test(line));
     outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
+    composeCaption();
     debugEl.textContent = JSON.stringify({
       image: {
         name: selectedFile.name,
