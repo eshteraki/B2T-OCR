@@ -15,6 +15,8 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Preview is sent only to admin ID 7417918029.
 - [x] Main image and optional price crop are shown in the admin preview.
 - [x] Approval controls are attached to a separate admin message.
+- [x] A preview whose state changes to `unknown` during delivery does not receive stale approval controls.
+- [x] Approval-control message linkage is checked; controls are removed if the database cannot attach the message to a still-pending job.
 - [x] Direct `/api/publish` returns 410 and never calls Telegram send methods.
 - [x] Missing and invalid Telegram webhook secrets are rejected.
 - [x] Callback from any Telegram user other than 7417918029 is rejected.
