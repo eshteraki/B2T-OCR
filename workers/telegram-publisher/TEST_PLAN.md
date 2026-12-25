@@ -3,12 +3,12 @@
 Status: implementation in progress; tests must pass before deployment. No deployment or Telegram send has been performed.
 
 ## Authentication
-- [ ] Missing password verifier/salt fails closed.
+- [x] Missing password verifier/salt fails closed.
 - [ ] Wrong password returns a generic authentication error.
 - [ ] Correct password issues Secure, HttpOnly, SameSite=Strict cookie and CSRF token.
-- [ ] Session expiry, logout revocation, and AUTH_VERSION rotation work.
+- [ ] Session expiry, logout revocation, and AUTH_VERSION rotation work. (Expiry covered; logout revocation and AUTH_VERSION rotation remain.)
 - [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests.
-- [ ] Cross-origin login, logout, session and preview requests are rejected.
+- [ ] Cross-origin login, logout, session and preview requests are rejected. (Login/logout/session/preview rejection covered.)
 - [x] Preview without session or with invalid CSRF token is rejected.
 
 ## Preview and approval
