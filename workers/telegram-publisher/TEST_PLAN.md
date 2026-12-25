@@ -9,7 +9,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] Session expiry, logout revocation, and AUTH_VERSION rotation work.
 - [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests.
 - [ ] Cross-origin login, logout, session and preview requests are rejected.
-- [ ] Preview without session or with invalid CSRF token is rejected.
+- [x] Preview without session or with invalid CSRF token is rejected.
 
 ## Preview and approval
 - [ ] Preview is sent only to admin ID 7417918029.
@@ -27,7 +27,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] Browser-supplied destination overrides are ignored or rejected.
 - [ ] Telegram rejection records failed; network timeout records unknown.
 - [ ] Unknown and stale sending states are never automatically retried.
-- [ ] Status lookup never triggers a Telegram send.
+- [x] Status lookup never triggers a Telegram send.
 
 ## Input and delivery validation
 - [ ] Missing Content-Length is accepted only when streamed body remains within 10 MiB.
