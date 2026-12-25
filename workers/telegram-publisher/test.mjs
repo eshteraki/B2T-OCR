@@ -37,7 +37,7 @@ globalThis.fetch = async (url, init = {}) => {
 };
 
 function makeDb(initialRow = null) {
-  const state = { row: initialRow ? { ...initialRow } : null, updates: [] };
+  const state = { row: initialRow ? { ...initialRow } : null, updates: [], loseNextStaleUpdate: false };
   return {
     state,
     prepare(sql) {
@@ -86,6 +86,11 @@ function makeDb(initialRow = null) {
             return { meta: { changes: 1 } };
           }
           if (sql.includes("SET status='unknown'")) {
+            if (state.loseNextStaleUpdate) {
+              state.loseNextStaleUpdate = false;
+              state.row.status = "pending_approval";
+              return { meta: { changes: 0 } };
+            }
             state.row.status = "unknown";
             return { meta: { changes: 1 } };
           }
@@ -442,6 +447,25 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
     assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends,
       "stale job reconciliation must never resend media");
   }
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "25252525-2525-4525-8525-252525252525",
+    status: "preview_sending",
+    created_at: Math.floor(Date.now() / 1000) - 180,
+    reviewed_at: Math.floor(Date.now() / 1000) - 180
+  });
+  db.state.loseNextStaleUpdate = true;
+  const headers = await seedSession("stale-race-token", "stale-race-csrf");
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-status/25252525-2525-4525-8525-252525252525", {
+    method: "GET", headers: { Origin: "https://publisher.test", Cookie: headers.Cookie }
+  }), makeEnv(db));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.status, "pending_approval",
+    "status lookup must reread the row when its stale-state update loses a race");
+  assert.equal(db.state.row.status, "pending_approval");
 }
 
 {
