@@ -228,14 +228,14 @@ async function loadLocalBundle(timeoutMs = 120000) {
   let objectUrl = null;
   const bundleSources = [
     {
-      label: "سرور مستقیم GitHub",
-      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/main/vendor/paddleocr.bundle.js",
-      timeoutMs: 90000
+      label: "مخزن محلی صفحه (GitHub Pages)",
+      url: "./vendor/paddleocr.bundle.js?v=execution-timing-cache-20261225",
+      timeoutMs
     },
     {
-      label: "GitHub Pages",
-      url: "./vendor/paddleocr.bundle.js?v=raw-fallback-20261218",
-      timeoutMs
+      label: "سرور مستقیم GitHub (مسیر جایگزین)",
+      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/main/vendor/paddleocr.bundle.js?v=execution-timing-cache-20261225",
+      timeoutMs: 90000
     }
   ];
   try {
@@ -246,7 +246,9 @@ async function loadLocalBundle(timeoutMs = 120000) {
       try {
         const candidate = await fetch(source.url, {
           signal: controller.signal,
-          cache: "no-store"
+          // Reuse the browser HTTP cache on repeat visits; the versioned URL
+          // makes intentional bundle refreshes explicit.
+          cache: "force-cache"
         });
         if (!candidate.ok) {
           throw new Error(source.label + " پاسخ HTTP " + candidate.status + " برگرداند.");
