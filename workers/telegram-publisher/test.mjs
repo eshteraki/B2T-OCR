@@ -240,7 +240,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
   const response = await worker.fetch(new Request("https://publisher.test/api/publish-status/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", {
     method: "GET",
-    headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token }
+    headers: { Origin: "https://publisher.test", Cookie: "__Host-b2t_pub_session=" + token }
   }), makeEnv(db));
   const data = await response.json();
   assert.equal(response.status, 200);
@@ -256,7 +256,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
   const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
     method: "POST",
-    headers: { Origin: ORIGIN, "content-type": "application/json" },
+    headers: { Origin: "https://publisher.test", "content-type": "application/json" },
     body: JSON.stringify({ caption: "بدون نشست نباید پذیرفته شود" })
   }), makeEnv(db));
   assert.equal(response.status, 401, "preview without a session must be rejected");
@@ -281,7 +281,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
   const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
     method: "POST",
-    headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token, "X-CSRF-Token": "wrong-csrf" },
+    headers: { Origin: "https://publisher.test", Cookie: "__Host-b2t_pub_session=" + token, "X-CSRF-Token": "wrong-csrf" },
     body: form
   }), makeEnv(db));
   assert.equal(response.status, 403, "invalid CSRF token must be rejected");
@@ -301,7 +301,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb();
-  const response = await worker.fetch(req("/api/login", { password: "any-password" }, { Origin: ORIGIN }), makeEnv(db));
+  const response = await worker.fetch(req("/api/login", { password: "any-password" }, { Origin: "https://publisher.test" }), makeEnv(db));
   assert.equal(response.status, 401, "missing password salt must fail closed");
   assert.equal((await response.json()).error, "invalid_credentials");
 }
