@@ -1,0 +1,50 @@
+# Telegram Publisher Test Plan
+
+Status: implementation in progress; tests must pass before deployment. No deployment or Telegram send has been performed.
+
+## Authentication
+- [ ] Missing password verifier/salt fails closed.
+- [ ] Wrong password returns a generic authentication error.
+- [ ] Correct password issues Secure, HttpOnly, SameSite=Strict cookie and CSRF token.
+- [ ] Session expiry, logout revocation, and AUTH_VERSION rotation work.
+- [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests.
+- [ ] Cross-origin login, logout, session and preview requests are rejected.
+- [ ] Preview without session or with invalid CSRF token is rejected.
+
+## Preview and approval
+- [ ] Preview is sent only to admin ID 7417918029.
+- [ ] Main image and optional price crop are shown in the admin preview.
+- [ ] Approval controls are attached to a separate admin message.
+- [ ] Direct `/api/publish` returns 410 and never calls Telegram send methods.
+- [ ] Missing/invalid Telegram webhook secret is rejected.
+- [ ] Callback from any Telegram user other than 7417918029 is rejected.
+- [ ] Callback in a chat other than the admin's private chat is rejected.
+- [ ] Reject callback marks the job rejected and removes approval controls.
+- [ ] Approve callback claims a pending row atomically before sending.
+- [ ] Duplicate/concurrent approval callbacks cannot send twice.
+- [ ] Only approved jobs are sent to the fixed `@forward2groups` destination.
+- [ ] Browser-supplied destination overrides are ignored or rejected.
+- [ ] Telegram rejection records failed; network timeout records unknown.
+- [ ] Unknown and stale sending states are never automatically retried.
+- [ ] Status lookup never triggers a Telegram send.
+
+## Input and delivery validation
+- [ ] Missing Content-Length is accepted only when streamed body remains within 10 MiB.
+- [ ] Oversized streamed request is cancelled before multipart parsing.
+- [ ] Invalid image bytes are rejected even if filename/MIME claims image.
+- [ ] Main and optional price images are each limited to 9 MiB.
+- [ ] Empty or over-limit caption is rejected.
+- [ ] Missing or duplicate idempotency key cannot create a second preview.
+- [ ] Success records message_id and canonical test-group URL.
+- [ ] Responses and logs contain no bot token or password material.
+
+## Configuration and release gates
+- [ ] Create dedicated KV namespace and D1 database; apply schema.sql.
+- [ ] Set exact ALLOWED_ORIGIN.
+- [ ] Configure TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET as Worker secrets.
+- [ ] Generate ADMIN_PASSWORD_SALT and ADMIN_PASSWORD_HASH offline.
+- [ ] Set Telegram webhook URL and secret token.
+- [ ] Admin opens @B2T_OCR_create_post and presses Start.
+- [ ] Confirm Worker health and all automated tests in a non-production environment.
+- [ ] Obtain explicit approval before deploying.
+- [ ] Obtain a separate explicit approval before the first live preview and first group post.
