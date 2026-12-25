@@ -26,7 +26,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
 - [x] Browser-supplied destination overrides are ignored; publication uses the fixed test group.
 - [x] Telegram rejection records failed; network timeout records unknown.
-- [x] Unknown approval callbacks are never automatically retried; stale-state reconciliation still needs coverage.
+- [x] Unknown callbacks are never automatically retried; stale `publishing` and `preview_sending` jobs become `unknown` without retry.
 - [x] Status lookup never triggers a Telegram send.
 
 ## Input and delivery validation
