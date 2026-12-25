@@ -187,6 +187,7 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
     status: "pending_approval",
     media_file_ids: '["telegram-file-2"]',
     caption: "متن نهایی آگهی",
+    destination: "@attacker_channel",
     admin_control_message_id: 31
   });
   const env = makeEnv(db);
