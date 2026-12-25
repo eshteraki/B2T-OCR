@@ -19,6 +19,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] Missing/invalid Telegram webhook secret is rejected.
 - [ ] Callback from any Telegram user other than 7417918029 is rejected.
 - [ ] Callback in a chat other than the admin's private chat is rejected.
+- [x] Approval/rejection callback message ID must match the stored admin control message ID.
 - [ ] Reject callback marks the job rejected and removes approval controls.
 - [ ] Approve callback claims a pending row atomically before sending.
 - [ ] Duplicate/concurrent approval callbacks cannot send twice.
