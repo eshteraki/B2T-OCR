@@ -219,6 +219,76 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 
 {
+  const db = makeDb({
+    idempotency_key: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    status: "sent",
+    message_id: 777,
+    created_at: Math.floor(Date.now() / 1000),
+    reviewed_at: Math.floor(Date.now() / 1000),
+    sent_at: Math.floor(Date.now() / 1000)
+  });
+  const token = "status-session-token";
+  const csrf = "status-csrf-token";
+  const digest = async value => {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    return btoa(String.fromCharCode(...bytes));
+  };
+  sessionStore.set("session:" + await digest(token), JSON.stringify({
+    csrfHash: await digest(csrf), csrfToken: csrf,
+    expiresAt: Date.now() + 60_000, authVersion: "1"
+  }));
+  const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-status/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", {
+    method: "GET",
+    headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token }
+  }), makeEnv(db));
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(data.status, "sent");
+  assert.equal(data.message_id, 777);
+  assert.equal(data.url, "https://t.me/forward2groups/777");
+  assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends,
+    "status lookup must never trigger Telegram publication");
+}
+
+{
+  const db = makeDb();
+  const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: { Origin: ORIGIN, "content-type": "application/json" },
+    body: JSON.stringify({ caption: "بدون نشست نباید پذیرفته شود" })
+  }), makeEnv(db));
+  assert.equal(response.status, 401, "preview without a session must be rejected");
+  assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends);
+}
+
+{
+  const db = makeDb();
+  const token = "invalid-csrf-session-token";
+  const digest = async value => {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    return btoa(String.fromCharCode(...bytes));
+  };
+  sessionStore.set("session:" + await digest(token), JSON.stringify({
+    csrfHash: await digest("expected-csrf"), csrfToken: "expected-csrf",
+    expiresAt: Date.now() + 60_000, authVersion: "1"
+  }));
+  const form = new FormData();
+  form.set("caption", "نباید ارسال شود");
+  form.set("idempotencyKey", "cccccccc-cccc-4ccc-8ccc-cccccccccccc");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token, "X-CSRF-Token": "wrong-csrf" },
+    body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 403, "invalid CSRF token must be rejected");
+  assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends);
+}
+
+{
   const db = makeDb();
   const token = "test-session-token";
   const csrf = "test-csrf-token";
