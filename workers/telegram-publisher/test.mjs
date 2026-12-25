@@ -149,7 +149,8 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
     idempotency_key: "22222222-2222-4222-8222-222222222222",
     status: "pending_approval",
     media_file_ids: '["telegram-file-2"]',
-    caption: "متن نهایی آگهی"
+    caption: "متن نهایی آگهی",
+    admin_control_message_id: 31
   });
   const env = makeEnv(db);
   const update = {
@@ -176,10 +177,33 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb({
+    idempotency_key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-forged-control"]',
+    caption: "نباید منتشر شود",
+    admin_control_message_id: 900
+  });
+  const before = telegramCalls.length;
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: {
+      id: "cb-wrong-control-message",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 901 },
+      data: "approve:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+    }
+  }, webhookHeaders), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "pending_approval", "a callback from a different admin message must not approve the job");
+  assert.equal(telegramCalls.length, before, "a callback from a different admin message must never send to Telegram");
+}
+
+{
+  const db = makeDb({
     idempotency_key: "33333333-3333-4333-8333-333333333333",
     status: "pending_approval",
     media_file_ids: '["telegram-file-3"]',
-    caption: "رد شده"
+    caption: "رد شده",
+    admin_control_message_id: 32
   });
   const response = await worker.fetch(req("/telegram/webhook", {
     callback_query: {
