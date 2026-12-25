@@ -360,6 +360,40 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb();
+  const token = "price-crop-session-token";
+  const csrf = "price-crop-csrf-token";
+  const digest = async value => {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    return btoa(String.fromCharCode(...bytes));
+  };
+  sessionStore.set("session:" + await digest(token), JSON.stringify({
+    csrfHash: await digest(csrf), csrfToken: csrf,
+    expiresAt: Date.now() + 60_000, authVersion: "1"
+  }));
+  const png = new Uint8Array([137,80,78,71,13,10,26,10,0]);
+  const form = new FormData();
+  form.set("caption", "پیش‌نمایش همراه تصویر برش قیمت");
+  form.set("idempotencyKey", "dddddddd-dddd-4ddd-8ddd-dddddddddddd");
+  form.set("photo", new File([png], "main.png", { type: "image/png" }));
+  form.set("pricePhoto", new File([png], "price.png", { type: "image/png" }));
+  const before = telegramCalls.length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: {
+      Origin: "https://publisher.test",
+      Cookie: "__Host-b2t_pub_session=" + token,
+      "X-CSRF-Token": csrf
+    },
+    body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 202);
+  assert.equal(db.state.row.media_file_ids, '["preview-main-file-id","preview-price-file-id"]');
+  assert.deepEqual(telegramCalls.slice(before).map(x => x.method), ["sendMediaGroup", "sendMessage"],
+    "main image and price crop must be delivered together to the admin before approval controls");
+}
+
+{
+  const db = makeDb();
   const env = makeEnv(db);
   const before = assetRequests.length;
   const root = await worker.fetch(new Request("https://publisher.test/"), env);
