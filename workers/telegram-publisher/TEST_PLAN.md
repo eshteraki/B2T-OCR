@@ -30,6 +30,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Telegram rejection records failed; network timeout records unknown, for both preview delivery and final publication.
 - [x] Unknown callbacks are never automatically retried; stale `publishing` and `preview_sending` jobs become `unknown` without retry.
 - [x] Status lookup never triggers a Telegram send.
+- [x] Status lookup rereads the job when stale-state reconciliation loses a concurrent state-transition race.
 
 ## Input and delivery validation
 - [x] Missing Content-Length is accepted when the streamed body remains within 10 MiB.
