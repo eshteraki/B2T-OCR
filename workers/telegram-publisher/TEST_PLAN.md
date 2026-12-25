@@ -7,7 +7,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Wrong password returns a generic authentication error.
 - [x] Correct password issues Secure, HttpOnly, SameSite=Strict cookie and CSRF token.
 - [x] Session expiry, logout revocation, and AUTH_VERSION rotation work.
-- [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests. (Sequential per-IP threshold is tested; true concurrent D1 behavior remains unverified.)
+- [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests. (Sequential per-IP and global thresholds are tested; true concurrent D1 behavior remains unverified.)
 - [x] Cross-origin login, logout, session and preview requests are rejected.
 - [x] Preview without session or with invalid CSRF token is rejected.
 
@@ -25,14 +25,14 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] Duplicate/concurrent approval callbacks cannot send twice. (Concurrent in-memory mock coverage added; real D1 concurrency remains unverified.)
 - [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
 - [x] Browser-supplied destination overrides are ignored; publication uses the fixed test group.
-- [x] Telegram rejection records failed; network timeout records unknown.
+- [x] Telegram rejection records failed; network timeout records unknown, for both preview delivery and final publication.
 - [x] Unknown callbacks are never automatically retried; stale `publishing` and `preview_sending` jobs become `unknown` without retry.
 - [x] Status lookup never triggers a Telegram send.
 
 ## Input and delivery validation
 - [x] Missing Content-Length is accepted when the streamed body remains within 10 MiB.
 - [x] Oversized streamed request is cancelled before multipart parsing.
-- [x] Invalid image bytes are rejected even if filename/MIME claims image.
+- [x] Invalid main-image and price-crop bytes are rejected even if filename/MIME claims image.
 - [x] Main and optional price images are each limited to 9 MiB.
 - [x] Empty and over-limit captions are rejected.
 - [x] Missing or duplicate idempotency keys cannot create a second preview.
