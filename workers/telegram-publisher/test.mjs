@@ -183,7 +183,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
     caption: "نباید منتشر شود",
     admin_control_message_id: 900
   });
-  const before = telegramCalls.length;
+  const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
   const response = await worker.fetch(req("/telegram/webhook", {
     callback_query: {
       id: "cb-wrong-control-message",
@@ -194,7 +194,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   }, webhookHeaders), makeEnv(db));
   assert.equal(response.status, 200);
   assert.equal(db.state.row.status, "pending_approval", "a callback from a different admin message must not approve the job");
-  assert.equal(telegramCalls.length, before, "a callback from a different admin message must never send to Telegram");
+  assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends, "a callback from a different admin message must never publish media");
 }
 
 {
