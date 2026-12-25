@@ -177,6 +177,28 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb({
+    idempotency_key: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-private-chat-check"]',
+    caption: "ارسال از چت گروهی نباید تأیید شود",
+    admin_control_message_id: 902
+  });
+  const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: {
+      id: "cb-admin-group-chat",
+      from: { id: 7417918029 },
+      message: { chat: { id: -1001234567890 }, message_id: 902 },
+      data: "approve:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+    }
+  }, webhookHeaders), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "pending_approval", "admin callbacks in group chats must not approve jobs");
+  assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends);
+}
+
+{
+  const db = makeDb({
     idempotency_key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     status: "pending_approval",
     media_file_ids: '["telegram-file-forged-control"]',
