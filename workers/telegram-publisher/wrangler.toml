@@ -1,0 +1,17 @@
+name = "b2t-telegram-publisher"
+main = "index.js"
+compatibility_date = "2026-12-24"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "AUTH_KV"
+id = "REPLACE_WITH_DEDICATED_KV_NAMESPACE_ID"
+
+[[d1_databases]]
+binding = "PUBLISH_DB"
+database_name = "b2t-telegram-publisher"
+database_id = "REPLACE_WITH_DEDICATED_D1_DATABASE_ID"
+
+[vars]
+ALLOWED_ORIGIN = "REPLACE_WITH_EXACT_HTTPS_APP_ORIGIN"
+AUTH_VERSION = "1"
