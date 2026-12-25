@@ -572,27 +572,80 @@ function makeTar(files) {
   chunks.push(new Uint8Array(1024));
   return new Blob(chunks, { type: "application/x-tar" });
 }
-async function fetchBytes(url, label, timeoutMs = 240000) {
-  setDownloadStatus(label, "در حال دریافت…");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(url, { signal: controller.signal, cache: "force-cache" });
-    if (!response.ok) throw new Error("دریافت " + label + " ناموفق بود: HTTP " + response.status);
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
-    setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
-    return bytes;
-  } catch (error) {
-    const message = error && error.name === "AbortError"
-      ? "مهلت دریافت تمام شد؛ دسترسی اینترنت به مخزن مدل را بررسی کن."
-      : (error && error.message ? error.message : String(error));
-    setDownloadStatus(label, "خطا: " + message);
-    if (error && error.name === "AbortError") throw new Error("مهلت دریافت " + label + " تمام شد. دسترسی اینترنت به مخزن مدل را بررسی کن.");
-    throw error;
-  } finally {
-    clearTimeout(timer);
+async function fetchBytes(url, label, timeoutMs = 360000) {
+  const sources = label === "مدل خواندن متن فارسی"
+    ? [
+        { name: "GitHub", url },
+        {
+          name: "CDN جایگزین",
+          url: "https://cdn.jsdelivr.net/gh/eshteraki/B2T-OCR@feature/paddleocr-main-migration/vendor/models/arabic_PP-OCRv5_rec_mobile.onnx"
+        },
+        {
+          name: "GitHub مستقیم",
+          url: "https://github.com/eshteraki/B2T-OCR/raw/refs/heads/feature/paddleocr-main-migration/vendor/models/arabic_PP-OCRv5_rec_mobile.onnx"
+        }
+      ]
+    : [{ name: "مخزن اصلی", url }];
+  const failures = [];
+  for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+    const source = sources[sourceIndex];
+    setDownloadStatus(
+      label,
+      "در حال دریافت از " + source.name + " (تلاش " + (sourceIndex + 1) + " از " + sources.length + ")…"
+    );
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(source.url, {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status + " از " + source.name);
+      }
+      let bytes;
+      if (response.body && response.body.getReader) {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value);
+          total += part.value.byteLength;
+          setDownloadStatus(
+            label,
+            "دریافت از " + source.name + ": " +
+            (total / 1048576).toFixed(1) + " مگابایت دریافت شد…"
+          );
+        }
+        bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+      } else {
+        bytes = new Uint8Array(await response.arrayBuffer());
+      }
+      if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
+      setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
+      return bytes;
+    } catch (error) {
+      const message = error && error.name === "AbortError"
+        ? "مهلت " + Math.round(timeoutMs / 60000) + " دقیقه‌ای دریافت از " + source.name + " تمام شد."
+        : (error && error.message ? error.message : String(error));
+      failures.push(message);
+      if (sourceIndex < sources.length - 1) {
+        setDownloadStatus(label, message + "؛ تلاش با منبع جایگزین…");
+      }
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  const summary = failures.join(" | ");
+  setDownloadStatus(label, "خطا: " + summary);
+  throw new Error("دریافت " + label + " از همه منابع ناموفق بود: " + summary);
 }
 async function initializeOcr() {
   if (ocrEngine) return ocrEngine;
