@@ -167,10 +167,14 @@ async function handleTelegramUpdate(request, env) {
     return json({ success: true });
   }
   const [, action, id] = match;
-  const row = await env.PUBLISH_DB.prepare("SELECT status,media_file_ids,caption FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
+  const row = await env.PUBLISH_DB.prepare("SELECT status,media_file_ids,caption,admin_control_message_id FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
   if (!row || row.status !== "pending_approval") {
     await answerCallback(env, q.id, "این پیش‌نویس قبلاً بررسی شده یا منقضی شده است.");
     await removeAdminButtons(env, chatId, adminMessageId);
+    return json({ success: true });
+  }
+  if (Number(row.admin_control_message_id) !== adminMessageId) {
+    await answerCallback(env, q.id, "این دکمه تأیید معتبر نیست.");
     return json({ success: true });
   }
   if (action === "reject") {
