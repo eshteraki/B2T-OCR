@@ -129,6 +129,16 @@ async function sha256ForTest(value) {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
   return btoa(String.fromCharCode(...bytes));
 }
+async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now() + 60_000) {
+  sessionStore.set("session:" + await sha256ForTest(token), JSON.stringify({
+    csrfHash: await sha256ForTest(csrf), csrfToken: csrf, expiresAt, authVersion
+  }));
+  return {
+    Origin: "https://publisher.test",
+    Cookie: "__Host-b2t_pub_session=" + encodeURIComponent(token),
+    "X-CSRF-Token": csrf
+  };
+}
 
 {
   const db = makeDb();
@@ -563,6 +573,95 @@ async function sha256ForTest(value) {
   }), env);
   assert.equal((await response.json()).authenticated, false, "rotating AUTH_VERSION must invalidate old sessions");
   assert.equal(sessionStore.has(key), false, "rotated sessions must be deleted from KV");
+}
+
+{
+  const db = makeDb();
+  const token = "invalid-image-session";
+  const headers = await seedSession(token, "invalid-image-csrf");
+  const form = new FormData();
+  form.set("caption", "تصویر نامعتبر");
+  form.set("idempotencyKey", "15151515-1515-4151-8151-151515151515");
+  form.set("photo", new File(["not an image"], "main.png", { type: "image/png" }));
+  const before = telegramCalls.length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 415, "image bytes must be validated rather than trusting MIME and filename");
+  assert.equal((await response.json()).error, "invalid_image");
+  assert.equal(db.state.row, null);
+  assert.equal(telegramCalls.length, before);
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("invalid-caption-session", "invalid-caption-csrf");
+  const form = new FormData();
+  form.set("caption", "   ");
+  form.set("idempotencyKey", "16161616-1616-4161-8161-161616161616");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 400, "empty captions must be rejected");
+  assert.equal(db.state.row, null);
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("oversize-main-session", "oversize-main-csrf");
+  const bytes = new Uint8Array(9 * 1024 * 1024 + 1);
+  bytes.set([137,80,78,71,13,10,26,10,0]);
+  const form = new FormData();
+  form.set("caption", "فایل بیش از حد بزرگ");
+  form.set("idempotencyKey", "17171717-1717-4171-8171-171717171717");
+  form.set("photo", new File([bytes], "main.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 413, "main images above 9 MiB must be rejected");
+  assert.equal((await response.json()).error, "photo_too_large");
+  assert.equal(db.state.row, null);
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("oversize-price-session", "oversize-price-csrf");
+  const bytes = new Uint8Array(9 * 1024 * 1024 + 1);
+  bytes.set([137,80,78,71,13,10,26,10,0]);
+  const form = new FormData();
+  form.set("caption", "برش قیمت بیش از حد بزرگ");
+  form.set("idempotencyKey", "18181818-1818-4181-8181-181818181818");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  form.set("pricePhoto", new File([bytes], "price.png", { type: "image/png" }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST", headers, body: form
+  }), makeEnv(db));
+  assert.equal(response.status, 413, "price crops above 9 MiB must be rejected");
+  assert.equal((await response.json()).error, "photo_too_large");
+  assert.equal(db.state.row, null);
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("stream-limit-session", "stream-limit-csrf");
+  let cancelled = false;
+  const stream = new ReadableStream({
+    pull(controller) {
+      controller.enqueue(new Uint8Array(10 * 1024 * 1024 + 1));
+    },
+    cancel() { cancelled = true; }
+  });
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: { ...headers, "Content-Type": "multipart/form-data; boundary=not-parsed" },
+    body: stream,
+    duplex: "half"
+  }), makeEnv(db));
+  assert.equal(response.status, 413, "streamed request bodies above 10 MiB must be rejected");
+  assert.equal((await response.json()).error, "too_large");
+  assert.equal(cancelled, true, "oversized streams must be cancelled before multipart parsing");
+  assert.equal(db.state.row, null);
 }
 
 {
