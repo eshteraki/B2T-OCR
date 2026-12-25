@@ -12,10 +12,15 @@ globalThis.fetch = async (url, init = {}) => {
   if (init.body instanceof FormData) params = { formData: true };
   telegramCalls.push({ method, params });
   let result = true;
-  if (method === "sendPhoto") result = [{ message_id: 501, photo: [] }];
+  if (method === "sendPhoto") result = { message_id: 501, photo: [{ file_id: "preview-file-id" }] };
+  if (method === "sendMediaGroup") result = [
+    { message_id: 500, photo: [{ file_id: "preview-main-file-id" }] },
+    { message_id: 501, photo: [{ file_id: "preview-price-file-id" }] }
+  ];
+  if (method === "sendMessage") result = { message_id: 502 };
   return new Response(JSON.stringify({
     ok: true,
-    result: method === "sendPhoto" ? { message_id: 501 } : true
+    result
   }), { status: 200, headers: { "content-type": "application/json" } });
 };
 
@@ -35,6 +40,21 @@ function makeDb(initialRow = null) {
             },
             async run() {
               state.updates.push({ sql, values });
+              if (sql.includes("INSERT INTO publish_jobs")) {
+                if (state.row) throw new Error("duplicate");
+                state.row = { idempotency_key: values[0], status: "preview_sending", created_at: Math.floor(Date.now() / 1000), caption: values[1] };
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status='pending_approval'")) {
+                state.row.status = "pending_approval";
+                state.row.media_file_ids = values[0];
+                state.row.admin_preview_message_id = values[1];
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET admin_control_message_id")) {
+                state.row.admin_control_message_id = values[0];
+                return { meta: { changes: 1 } };
+              }
               if (sql.includes("SET status='publishing'")) {
                 if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
                 state.row.status = "publishing";
@@ -65,6 +85,7 @@ function makeDb(initialRow = null) {
   };
 }
 const assetRequests = [];
+const sessionStore = new Map();
 const makeEnv = db => ({
   ASSETS: { async fetch(request) {
     const path = new URL(request.url).pathname;
@@ -72,7 +93,11 @@ const makeEnv = db => ({
     return new Response("static:" + path, { status: 200, headers: { "content-type": "text/plain" } });
   } },
   ALLOWED_ORIGIN: ORIGIN,
-  AUTH_KV: { async get(){ return null; }, async put(){}, async delete(){} },
+  AUTH_KV: {
+    async get(key){ return sessionStore.get(key) || null; },
+    async put(key,value){ sessionStore.set(key,value); },
+    async delete(key){ sessionStore.delete(key); }
+  },
   PUBLISH_DB: db,
   TELEGRAM_BOT_TOKEN: "test-token",
   TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
@@ -168,6 +193,45 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   assert.equal(db.state.row.status, "rejected");
 }
 
+
+{
+  const db = makeDb();
+  const token = "test-session-token";
+  const csrf = "test-csrf-token";
+  const digest = async value => {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    return btoa(String.fromCharCode(...bytes));
+  };
+  sessionStore.set("session:" + await digest(token), JSON.stringify({
+    csrfHash: await digest(csrf),
+    csrfToken: csrf,
+    expiresAt: Date.now() + 60_000,
+    authVersion: "1"
+  }));
+  const form = new FormData();
+  form.set("caption", "کپشن آزمایشی");
+  form.set("idempotencyKey", "44444444-4444-4444-8444-444444444444");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  const before = telegramCalls.length;
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: {
+      Origin: "https://publisher.test",
+      Cookie: "__Host-b2t_pub_session=" + token,
+      "X-CSRF-Token": csrf
+    },
+    body: form
+  }), makeEnv(db));
+  const data = await response.json();
+  assert.equal(response.status, 202, "valid same-origin preview should be accepted");
+  assert.equal(data.status, "pending_approval");
+  assert.equal(db.state.row.status, "pending_approval");
+  assert.equal(db.state.row.media_file_ids, '["preview-file-id"]');
+  assert.equal(db.state.row.admin_control_message_id, 502);
+  const calls = telegramCalls.slice(before);
+  assert.deepEqual(calls.map(x => x.method), ["sendPhoto", "sendMessage"]);
+  assert.equal(calls[0].params.formData, true);
+}
 
 {
   const db = makeDb();
