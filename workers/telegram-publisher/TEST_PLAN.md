@@ -3,11 +3,11 @@
 Status: implementation in progress; tests must pass before deployment. No deployment or Telegram send has been performed.
 
 ## Authentication
-- [ ] Missing password verifier/salt fails closed.
-- [ ] Wrong password returns a generic authentication error.
-- [ ] Correct password issues Secure, HttpOnly, SameSite=Strict cookie and CSRF token.
-- [ ] Session expiry, logout revocation, and AUTH_VERSION rotation work. (Expiry covered; logout revocation and AUTH_VERSION rotation remain.)
-- [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests.
+- [x] Missing password verifier/salt fails closed.
+- [x] Wrong password returns a generic authentication error.
+- [x] Correct password issues Secure, HttpOnly, SameSite=Strict cookie and CSRF token.
+- [x] Session expiry, logout revocation, and AUTH_VERSION rotation work.
+- [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests. (Sequential per-IP threshold is tested; true concurrent D1 behavior remains unverified.)
 - [x] Cross-origin login, logout, session and preview requests are rejected.
 - [x] Preview without session or with invalid CSRF token is rejected.
 
@@ -16,17 +16,17 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Main image and optional price crop are shown in the admin preview.
 - [x] Approval controls are attached to a separate admin message.
 - [x] Direct `/api/publish` returns 410 and never calls Telegram send methods.
-- [x] Missing Telegram webhook secret is rejected. (Invalid non-empty secret remains to be tested.)
+- [x] Missing and invalid Telegram webhook secrets are rejected.
 - [x] Callback from any Telegram user other than 7417918029 is rejected.
 - [x] Callback in a chat other than the admin's private chat is rejected.
 - [x] Approval/rejection callback message ID must match the stored admin control message ID.
-- [ ] Reject callback marks the job rejected and removes approval controls.
+- [x] Reject callback marks the job rejected and removes approval controls.
 - [x] Approve callback claims a pending row atomically before sending (single-process mock coverage).
-- [ ] Duplicate/concurrent approval callbacks cannot send twice.
+- [ ] Duplicate/concurrent approval callbacks cannot send twice. (Concurrent in-memory mock coverage added; real D1 concurrency remains unverified.)
 - [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
 - [ ] Browser-supplied destination overrides are ignored or rejected.
-- [ ] Telegram rejection records failed; network timeout records unknown.
-- [ ] Unknown and stale sending states are never automatically retried.
+- [x] Telegram rejection records failed; network timeout records unknown.
+- [x] Unknown approval callbacks are never automatically retried; stale-state reconciliation still needs coverage.
 - [x] Status lookup never triggers a Telegram send.
 
 ## Input and delivery validation
