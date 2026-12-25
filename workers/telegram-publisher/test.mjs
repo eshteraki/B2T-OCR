@@ -290,6 +290,44 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb();
+  const env = makeEnv(db);
+  const login = await worker.fetch(req("/api/login", { password: "anything" }, { Origin: "https://evil.test" }), env);
+  assert.equal(login.status, 403, "cross-origin login must be rejected");
+  const logout = await worker.fetch(new Request("https://publisher.test/api/logout", {
+    method: "POST", headers: { Origin: "https://evil.test" }
+  }), env);
+  assert.equal(logout.status, 403, "cross-origin logout must be rejected");
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(req("/api/login", { password: "any-password" }, { Origin: ORIGIN }), makeEnv(db));
+  assert.equal(response.status, 401, "missing password salt must fail closed");
+  assert.equal((await response.json()).error, "invalid_credentials");
+}
+
+{
+  const db = makeDb();
+  const token = "expired-session-token";
+  const digest = async value => {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+    return btoa(String.fromCharCode(...bytes));
+  };
+  const key = "session:" + await digest(token);
+  sessionStore.set(key, JSON.stringify({
+    csrfHash: await digest("expired-csrf"), csrfToken: "expired-csrf",
+    expiresAt: Date.now() - 1, authVersion: "1"
+  }));
+  const response = await worker.fetch(new Request("https://publisher.test/api/session", {
+    method: "GET", headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token }
+  }), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).authenticated, false, "expired sessions must not authenticate");
+  assert.equal(sessionStore.has(key), false, "expired sessions must be removed from KV");
+}
+
+{
+  const db = makeDb();
   const token = "test-session-token";
   const csrf = "test-csrf-token";
   const digest = async value => {
