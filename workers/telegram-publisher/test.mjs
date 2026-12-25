@@ -323,7 +323,7 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
       id: "cb-reject-controls",
       from: { id: 7417918029 },
       message: { chat: { id: 7417918029 }, message_id: 33 },
-      data: "reject:ffffffff-ffff-4fff-8fff-ffffffffffff"
+      data: "REJECT:ffffffff-ffff-4fff-8fff-ffffffffffff"
     }
   }, webhookHeaders), makeEnv(db));
   assert.equal(response.status, 200);
