@@ -938,7 +938,7 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
   assert.equal(telegramCalls.length, before, "cross-origin requests must never call Telegram");
 }
 
-assert.equal(/\\bconsole\\.(?:log|info|warn|error)\\s*\\(/.test(source), false,
+assert.equal(/\bconsole\.(?:log|info|warn|error)\s*\(/.test(source), false,
   "the Worker must not log request data, credentials or Telegram secrets");
 
 console.log("Telegram publisher approval-flow and same-origin routing tests passed.");
