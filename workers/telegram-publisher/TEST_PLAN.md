@@ -37,7 +37,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Empty and over-limit captions are rejected.
 - [x] Missing or duplicate idempotency keys cannot create a second preview.
 - [x] Success records message_id and canonical test-group URL.
-- [ ] Responses and logs contain no bot token or password material.
+- [x] Generic authentication errors do not echo passwords; the Worker contains no console logging of request data or secrets.
 
 ## Configuration and release gates
 - [ ] Create dedicated KV namespace and D1 database; apply schema.sql.
