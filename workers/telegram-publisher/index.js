@@ -219,7 +219,7 @@ async function handle(request, env) {
     if (!allowedOrigin(request)) return json({success:false},403);
     return new Response(null,{status:204,headers:{...corsHeaders(env.ALLOWED_ORIGIN),"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-csrf-token","access-control-max-age":"600"}});
   }
-  if (url.pathname === "/health" && request.method === "GET") return json({success:true,service:"B2T Telegram Publisher",configured:!!(env.ADMIN_PASSWORD_HASH && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET && env.PUBLISH_DB)});
+  if (url.pathname === "/health" && request.method === "GET") return json({success:true,service:"B2T Telegram Publisher",configured:!!(env.ADMIN_PASSWORD_SALT && env.ADMIN_PASSWORD_HASH && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET && env.ALLOWED_ORIGIN && env.AUTH_KV && env.PUBLISH_DB)});
   if (url.pathname === "/api/login" && request.method === "POST") {
     if (!allowedOrigin(request, env)) return json({success:false,error:"forbidden"},403);
     if (!await rateLimit(request, env)) return json({success:false,error:"try_later"},429);
