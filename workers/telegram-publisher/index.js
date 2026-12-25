@@ -8,8 +8,8 @@ const TEST_CHAT_ID = "@forward2groups";
 
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } });
-const corsHeaders = origin => ({ "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "vary": "Origin" });
-const allowedOrigin = (request, env) => request.headers.get("Origin") === env.ALLOWED_ORIGIN;
+const corsHeaders = origin => origin ? ({ "access-control-allow-origin": origin, "access-control-allow-credentials": "true", "vary": "Origin" }) : {};
+const allowedOrigin = request => { const origin = request.headers.get("Origin"); return !origin || origin === new URL(request.url).origin; };
 function cookieValue(request) {
   const item = (request.headers.get("Cookie") || "").split(";").map(x => x.trim()).find(x => x.startsWith(COOKIE + "="));
   if (!item) return "";
@@ -210,9 +210,9 @@ async function handleTelegramUpdate(request, env) {
 async function handle(request, env) {
   const url = new URL(request.url);
   if (url.pathname === "/telegram/webhook" && request.method === "POST") return handleTelegramUpdate(request, env);
-  if (!env.ALLOWED_ORIGIN || !env.AUTH_KV || !env.PUBLISH_DB) return json({ success:false, error:"service_not_configured" }, 503);
+  if (!env.AUTH_KV || !env.PUBLISH_DB) return json({ success:false, error:"service_not_configured" }, 503);
   if (request.method === "OPTIONS") {
-    if (!allowedOrigin(request, env)) return json({success:false},403);
+    if (!allowedOrigin(request)) return json({success:false},403);
     return new Response(null,{status:204,headers:{...corsHeaders(env.ALLOWED_ORIGIN),"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"content-type,x-csrf-token","access-control-max-age":"600"}});
   }
   if (url.pathname === "/health" && request.method === "GET") return json({success:true,service:"B2T Telegram Publisher",configured:!!(env.ADMIN_PASSWORD_HASH && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET && env.PUBLISH_DB)});
@@ -296,6 +296,7 @@ async function handle(request, env) {
       return json({success:false,status,error:status==="failed"?"preview_rejected":"preview_delivery_unknown",idempotencyKey:id},status==="failed"?502:202,corsHeaders(env.ALLOWED_ORIGIN));
     }
   }
+  if (request.method === "GET" && env.ASSETS) return env.ASSETS.fetch(request);
   return json({success:false,error:"not_found"},404);
 }
 export default { fetch(request,env) { return handle(request,env).catch(()=>json({success:false,error:"internal_error"},500)); } };
