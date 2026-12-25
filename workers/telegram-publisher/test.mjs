@@ -683,7 +683,7 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
   form.set("idempotencyKey", "44444444-4444-4444-8444-444444444444");
   form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
   const before = telegramCalls.length;
-  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+  const previewRequest = new Request("https://publisher.test/api/publish-preview", {
     method: "POST",
     headers: {
       Origin: "https://publisher.test",
@@ -691,7 +691,10 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
       "X-CSRF-Token": csrf
     },
     body: form
-  }), makeEnv(db));
+  });
+  assert.equal(previewRequest.headers.has("content-length"), false,
+    "the successful multipart preview should exercise the missing Content-Length path");
+  const response = await worker.fetch(previewRequest, makeEnv(db));
   const data = await response.json();
   assert.equal(response.status, 202, "valid same-origin preview should be accepted");
   assert.equal(data.status, "pending_approval");
