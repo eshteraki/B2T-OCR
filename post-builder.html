@@ -122,7 +122,7 @@ function setPublisherAuth(yes,csrf=""){
   publisherAuthMessage(yes?"ورود مدیر موفق بود؛ ارسال فقط پس از پیش‌نمایش و تأیید تلگرامی انجام می‌شود.":"برای ارسال، ابتدا وارد شوید.");
 }
 async function restorePublisherSession(){
-  if(!PUBLISHER_API_BASE){publisherAuthMessage("نشانی سرویس ناشر هنوز تنظیم نشده است؛ پس از آماده‌شدن Worker در همین خط کد ثبت می‌شود.");return;}
+  if(!PUBLISHER_API_BASE){$('publisherLogin').disabled=true;publisherAuthMessage("نشانی سرویس ناشر هنوز تنظیم نشده است؛ تا تعیین آدرس Worker هیچ درخواستی به تلگرام فرستاده نمی‌شود.");return;}
   try{
     const r=await publisherFetch("/api/session");
     const d=await r.json();
@@ -183,6 +183,7 @@ $('checkPublishStatus').onclick=async()=>{
   try{
     const r=await publisherFetch("/api/publish-status/"+encodeURIComponent(currentPublishId));
     const d=await r.json();
+    if(r.status===404){publisherStatusMessage("این شناسه هنوز در سرور ثبت نشده است؛ می‌توانید همان درخواست را با همان شناسه دوباره ارسال کنید.");$('sendForApproval').disabled=false;return;}
     if(!r.ok)throw new Error(d.error||"بررسی وضعیت ناموفق بود.");
     const labels={preview_sending:"پیش‌نمایش در حال ارسال است.",pending_approval:"پیش‌نمایش به مدیر رسیده و منتظر تأیید است.",publishing:"مدیر تأیید کرده؛ ارسال به گروه در حال انجام است.",sent:"پست با موفقیت در گروه آزمایشی منتشر شد.",rejected:"مدیر این آگهی را رد کرده است.",failed:"تلگرام درخواست را نپذیرفت؛ می‌توانید پس از بررسی، ارسال جدید بسازید.",unknown:"نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار ممنوع است."};
     publisherStatusMessage(labels[d.status]||("وضعیت: "+d.status)+(d.url?" — "+d.url:""));
