@@ -411,6 +411,31 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
 }
 
 {
+  for (const [status, suffix] of [["publishing", "a"], ["preview_sending", "b"]]) {
+    const id = "20202020-2020-4202-8202-20202020202" + suffix;
+    const db = makeDb({
+      idempotency_key: id,
+      status,
+      created_at: Math.floor(Date.now() / 1000) - 180,
+      reviewed_at: Math.floor(Date.now() / 1000) - 180
+    });
+    const token = "stale-status-token-" + suffix;
+    const headers = await seedSession(token, "stale-status-csrf-" + suffix);
+    const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
+    const response = await worker.fetch(new Request("https://publisher.test/api/publish-status/" + id, {
+      method: "GET", headers: { Origin: "https://publisher.test", Cookie: headers.Cookie }
+    }), makeEnv(db));
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.status, "unknown", "stale in-progress jobs must be marked unknown");
+    assert.equal(data.manual_reconciliation_required, true);
+    assert.equal(db.state.row.status, "unknown");
+    assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends,
+      "stale job reconciliation must never resend media");
+  }
+}
+
+{
   const db = makeDb();
   const beforeSends = telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length;
   const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
