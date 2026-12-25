@@ -12,7 +12,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Preview without session or with invalid CSRF token is rejected.
 
 ## Preview and approval
-- [ ] Preview is sent only to admin ID 7417918029.
+- [x] Preview is sent only to admin ID 7417918029.
 - [x] Main image and optional price crop are shown in the admin preview.
 - [x] Approval controls are attached to a separate admin message.
 - [x] Direct `/api/publish` returns 410 and never calls Telegram send methods.
@@ -24,19 +24,19 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [x] Approve callback claims a pending row atomically before sending (single-process mock coverage).
 - [ ] Duplicate/concurrent approval callbacks cannot send twice. (Concurrent in-memory mock coverage added; real D1 concurrency remains unverified.)
 - [x] Only approved jobs are sent to the fixed `@forward2groups` destination.
-- [ ] Browser-supplied destination overrides are ignored or rejected.
+- [x] Browser-supplied destination overrides are ignored; publication uses the fixed test group.
 - [x] Telegram rejection records failed; network timeout records unknown.
 - [x] Unknown approval callbacks are never automatically retried; stale-state reconciliation still needs coverage.
 - [x] Status lookup never triggers a Telegram send.
 
 ## Input and delivery validation
-- [ ] Missing Content-Length is accepted only when streamed body remains within 10 MiB.
-- [ ] Oversized streamed request is cancelled before multipart parsing.
-- [ ] Invalid image bytes are rejected even if filename/MIME claims image.
-- [ ] Main and optional price images are each limited to 9 MiB.
-- [ ] Empty or over-limit caption is rejected.
-- [ ] Missing or duplicate idempotency key cannot create a second preview.
-- [ ] Success records message_id and canonical test-group URL.
+- [x] Missing Content-Length is accepted when the streamed body remains within 10 MiB.
+- [x] Oversized streamed request is cancelled before multipart parsing.
+- [x] Invalid image bytes are rejected even if filename/MIME claims image.
+- [x] Main and optional price images are each limited to 9 MiB.
+- [x] Empty and over-limit captions are rejected.
+- [x] Missing or duplicate idempotency keys cannot create a second preview.
+- [x] Success records message_id and canonical test-group URL.
 - [ ] Responses and logs contain no bot token or password material.
 
 ## Configuration and release gates
