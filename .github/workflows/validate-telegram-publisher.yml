@@ -42,6 +42,8 @@ jobs:
           if builder_html.count(marker) != 1:
               raise SystemExit("Expected exactly one script in workers/telegram-publisher/site/post-builder.html")
           script = builder_html.split(marker, 1)[1].split("</script>", 1)[0]
+          if "function compose(){previewReady=false;" not in script:
+              raise SystemExit("Regenerating the caption must invalidate the previous preview state")
           Path("/tmp/site-post-builder.js").write_text(script, encoding="utf-8")
           PY
           node --check /tmp/site-post-builder.js
