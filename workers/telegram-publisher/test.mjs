@@ -27,6 +27,9 @@ globalThis.fetch = async (url, init = {}) => {
     { message_id: 501, photo: [{ file_id: "preview-price-file-id" }] }
   ];
   if (method === "sendMessage") result = { message_id: 502 };
+  if (telegramFailureMode?.method === method && typeof telegramFailureMode.afterSuccess === "function") {
+    telegramFailureMode.afterSuccess();
+  }
   return new Response(JSON.stringify({
     ok: true,
     result
@@ -55,6 +58,7 @@ function makeDb(initialRow = null) {
             return { meta: { changes: 1 } };
           }
           if (sql.includes("SET status='pending_approval'")) {
+            if (state.row?.status !== "preview_sending") return { meta: { changes: 0 } };
             state.row.status = "pending_approval";
             state.row.media_file_ids = values[0];
             state.row.admin_preview_message_id = values[1];
@@ -722,6 +726,31 @@ async function seedSession(token, csrf, authVersion = "1", expiresAt = Date.now(
   assert.equal(response.status, 202);
   assert.equal((await response.json()).status, "unknown");
   assert.equal(db.state.row.status, "unknown", "preview timeout must be recorded as unknown");
+}
+
+{
+  const db = makeDb();
+  const headers = await seedSession("preview-race-session", "preview-race-csrf");
+  const form = new FormData();
+  form.set("caption", "پیش‌نمایش که هم‌زمان منقضی شده است");
+  form.set("idempotencyKey", "24242424-2424-4424-8424-242424242424");
+  form.set("photo", new File([new Uint8Array([137,80,78,71,13,10,26,10,0])], "main.png", { type: "image/png" }));
+  telegramFailureMode = {
+    method: "sendPhoto",
+    afterSuccess: () => { db.state.row.status = "unknown"; }
+  };
+  let response;
+  try {
+    response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+      method: "POST", headers, body: form
+    }), makeEnv(db));
+  } finally { telegramFailureMode = null; }
+  const data = await response.json();
+  assert.equal(response.status, 202);
+  assert.equal(data.status, "unknown", "a preview whose state changed during delivery must remain unknown");
+  assert.equal(db.state.row.status, "unknown");
+  assert.deepEqual(telegramCalls.slice(-1).map(call => call.method), ["sendPhoto"],
+    "approval controls must not be sent when the preview cannot enter pending_approval");
 }
 
 {
