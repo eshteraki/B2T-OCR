@@ -1607,7 +1607,7 @@ runBtn.addEventListener("click", async () => {
       activeUsageSessionToken = null;
     }
 
-    completedDraftText = draftTextReports.join("\\n\\n").trim();
+    completedDraftText = draftTextReports.join("\n\n").trim();
     openPostBuilderBtn.disabled = !(succeeded > 0 && completedDraftText);
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
