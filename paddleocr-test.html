@@ -218,7 +218,7 @@ function setDownloadStatus(label, message) {
   renderStatus();
 }
 
-setStatus("در حال دریافت فایل محلی کتابخانه PaddleOCR…");
+setStatus("صفحه آماده است؛ کتابخانه و مدل‌ها پس از شروع آزمایش بارگیری می‌شوند.");
 async function loadLocalBundle(timeoutMs = 120000) {
   const stageStartedAt = new Date();
   const stageStartedPerf = performance.now();
@@ -325,16 +325,25 @@ async function loadLocalBundle(timeoutMs = 120000) {
     if (objectUrl) URL.revokeObjectURL(objectUrl);
   }
 }
-try {
-  await loadLocalBundle();
-  PaddleOCR = window.PaddleOCRBundle && window.PaddleOCRBundle.PaddleOCR;
-  if (typeof PaddleOCR !== "function") {
-    throw new Error("فایل دریافت و اجرا شد، اما تابع PaddleOCR در window.PaddleOCRBundle پیدا نشد؛ ساختار خروجی bundle باید بررسی شود.");
+async function ensurePaddleOcrLoaded() {
+  if (typeof PaddleOCR === "function") return PaddleOCR;
+  if (window.PaddleOCRBundle && typeof window.PaddleOCRBundle.PaddleOCR === "function") {
+    PaddleOCR = window.PaddleOCRBundle.PaddleOCR;
+    return PaddleOCR;
   }
-  setStatus("کتابخانه PaddleOCR دریافت و با موفقیت اجرا شد.");
-} catch (error) {
-  const detail = error && error.message ? error.message : String(error);
-  setStatus("خطا در بارگذاری کتابخانه محلی PaddleOCR:\n" + detail);
+  try {
+    await loadLocalBundle();
+    PaddleOCR = window.PaddleOCRBundle && window.PaddleOCRBundle.PaddleOCR;
+    if (typeof PaddleOCR !== "function") {
+      throw new Error("فایل دریافت و اجرا شد، اما تابع PaddleOCR در window.PaddleOCRBundle پیدا نشد؛ ساختار خروجی bundle باید بررسی شود.");
+    }
+    setStatus("کتابخانه PaddleOCR آماده شد؛ اکنون مدل‌ها بررسی و بارگیری می‌شوند.");
+    return PaddleOCR;
+  } catch (error) {
+    const detail = error && error.message ? error.message : String(error);
+    setStatus("خطا در بارگذاری کتابخانه محلی PaddleOCR:\n" + detail);
+    throw error;
+  }
 }
 
 function writeString(view, offset, length, value) {
@@ -430,7 +439,8 @@ async function initializeOcr() {
   if (ocrEngine) return ocrEngine;
   if (initializationPromise) return initializationPromise;
   initializationPromise = (async () => {
-    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");
+    await ensurePaddleOcrLoaded();
+    setStatus("کتابخانه آماده است؛ سه فایل مدل و فرهنگ حروف به‌صورت هم‌زمان دریافت می‌شوند.");
     const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
       fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
       fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
@@ -1114,9 +1124,7 @@ runBtn.addEventListener("click", async () => {
     runBtn.disabled = !selectedFile;
   }
 });
-if (typeof PaddleOCR === "function") {
-  setStatus("کتابخانه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
-}
+setStatus("صفحه آماده است. کتابخانه و مدل‌ها فقط پس از زدن «شروع آزمایش OCR» بارگیری می‌شوند.");
 </script>
 </body>
 </html>
