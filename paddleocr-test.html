@@ -1131,8 +1131,8 @@ runBtn.addEventListener("click", async () => {
     const secondPassElapsed = recordTiming("بازخوانی‌های تکمیلی قیمت و حافظه", secondPassStartedAt, secondPassStartedPerf);
 
     const lines = items.map(item => restoreArabicReadingOrder(item.text))
-      .filter(line => !String(line).replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, "").trimStart().startsWith("<"))
-      .filter(line => !/^\\s*قیمت(?:\\s*[:：(]|$)/.test(line));
+      .filter(line => !String(line).replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trimStart().startsWith("<"))
+      .filter(line => !/^\s*قیمت(?:\s*[:：(]|$)/.test(line));
     outputEl.textContent = lines.join("\n") || "متنی شناسایی نشد.";
     composeCaption();
     debugEl.textContent = JSON.stringify({
