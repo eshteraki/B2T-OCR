@@ -27,18 +27,22 @@ jobs:
         run: node --check workers/telegram-publisher/index.js
       - name: Run publisher approval safety tests
         run: node workers/telegram-publisher/test.mjs
-      - name: Check post-builder JavaScript syntax
+      - name: Check deployed static builder JavaScript and alias consistency
         run: |
           python - <<'PY'
           from pathlib import Path
-          html = Path("post-builder.html").read_text(encoding="utf-8")
+          site = Path("workers/telegram-publisher/site")
+          index_html = (site / "index.html").read_text(encoding="utf-8")
+          builder_html = (site / "post-builder.html").read_text(encoding="utf-8")
+          if index_html != builder_html:
+              raise SystemExit("site/index.html and site/post-builder.html must stay identical")
           marker = "<script>"
-          if html.count(marker) != 1:
-              raise SystemExit("Expected exactly one script in post-builder.html")
-          script = html.split(marker, 1)[1].split("</script>", 1)[0]
-          Path("/tmp/post-builder.js").write_text(script, encoding="utf-8")
+          if builder_html.count(marker) != 1:
+              raise SystemExit("Expected exactly one script in workers/telegram-publisher/site/post-builder.html")
+          script = builder_html.split(marker, 1)[1].split("</script>", 1)[0]
+          Path("/tmp/site-post-builder.js").write_text(script, encoding="utf-8")
           PY
-          node --check /tmp/post-builder.js
+          node --check /tmp/site-post-builder.js
       - name: Validate publisher D1 schema
         run: |
           python - <<'PY'
