@@ -81,6 +81,10 @@ function makeDb(initialRow = null) {
             state.row.sent_at = Math.floor(Date.now() / 1000);
             return { meta: { changes: 1 } };
           }
+          if (sql.includes("SET status='unknown'")) {
+            state.row.status = "unknown";
+            return { meta: { changes: 1 } };
+          }
           if (sql.includes("SET status=?")) {
             state.row.status = values[0];
             return { meta: { changes: 1 } };
