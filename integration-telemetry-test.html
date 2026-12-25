@@ -1569,9 +1569,22 @@ runBtn.addEventListener("click", async () => {
   }
 });
 
-if (typeof PaddleOCR === "function") {
-  setStatus("کتابخانه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
-}
+(async () => {
+  try {
+    await loadLocalBundle();
+    if (typeof PaddleOCR !== "function" && typeof window.PaddleOCR === "function") {
+      PaddleOCR = window.PaddleOCR;
+    }
+    if (typeof PaddleOCR !== "function") {
+      throw new Error("کتابخانه دریافت و اجرا شد، اما تابع PaddleOCR در دسترس قرار نگرفت.");
+    }
+    setStatus("کتابخانه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    setStatus("بارگذاری کتابخانه PaddleOCR ناموفق بود: " + message);
+    console.error("B2T-OCR PaddleOCR bundle initialization failed:", error);
+  }
+})();
 </script>
 </body>
 </html>
