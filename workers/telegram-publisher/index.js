@@ -250,8 +250,13 @@ async function handle(request, env) {
     if(!row) return json({success:false,status:"not_found"},404,corsHeaders(env.ALLOWED_ORIGIN));
     let status=row.status;
     if(["preview_sending","publishing"].includes(status) && Number(row.reviewed_at||row.created_at)<=Math.floor(Date.now()/1000)-90) {
-      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status=?").bind(id,status).run();
-      status="unknown";
+      const reconciled = await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status=?").bind(id,status).run();
+      if (reconciled.meta?.changes) {
+        status="unknown";
+      } else {
+        const latest = await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,reviewed_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
+        status=latest?.status || status;
+      }
     }
     return json({success:true,status,message_id:row.message_id||null,url:row.message_id?"https://t.me/forward2groups/"+row.message_id:null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconciliation_required:status==="unknown"},200,corsHeaders(env.ALLOWED_ORIGIN));
   }
