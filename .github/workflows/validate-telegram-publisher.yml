@@ -2,7 +2,7 @@ name: Validate Telegram Publisher
 
 on:
   push:
-    branches: ['feature/telegram-publisher']
+    branches: ['feature/telegram-publisher', 'feature/telegram-publisher-post-builder']
     paths:
       - "workers/telegram-publisher/**"
       - "docs/TELEGRAM_PUBLISHER_DESIGN.md"
