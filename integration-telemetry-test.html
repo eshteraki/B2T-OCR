@@ -698,7 +698,7 @@ async function initializeOcr() {
           backend: "wasm",
           wasmPaths: {
             mjs: new URL("./vendor/ort-wasm-simd-threaded.jsep.mjs", window.location.href).href,
-            wasm: new URL("./vendor/ort-wasm-simd-threaded.jsep.wasm", window.location.href).href
+            wasm: "https://cdn.jsdelivr.net/gh/eshteraki/B2T-OCR@b173cb1d4ae58f18c4af6660736250ef07506f47/vendor/ort-wasm-simd-threaded.jsep.wasm"
           },
           numThreads: 1,
           simd: true
