@@ -2,10 +2,11 @@ name: Validate B2T-OCR integration
 
 on:
   push:
-    branches: [main, 'security/**', 'feature/paddleocr-main-migration']
+    branches: [main, 'security/**', 'feature/paddleocr-main-migration', 'feature/paddleocr-post-builder']
     paths:
       - "integration-test.html"
       - "integration-telemetry-test.html"
+      - "post-builder.html"
       - "worker/index.js"
       - "worker/test.mjs"
       - "worker/wrangler.toml"
@@ -70,3 +71,16 @@ jobs:
           PY
           node --check /tmp/integration-test.mjs
           node --check /tmp/integration-telemetry-test.mjs
+ 
+      - name: Extract and check post-builder JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("post-builder.html").read_text(encoding="utf-8")
+          marker = "<script>"
+          if html.count(marker) != 1:
+              raise SystemExit("Expected exactly one script in post-builder.html")
+          script = html.split(marker, 1)[1].split("</script>", 1)[0]
+          Path("/tmp/post-builder.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/post-builder.js
