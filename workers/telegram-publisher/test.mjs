@@ -192,13 +192,14 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
 
 {
   const db = makeDb();
+  const before = telegramCalls.length;
   const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
     method: "POST",
     headers: { Origin: "https://evil.test", "content-type": "application/json" },
     body: JSON.stringify({ caption: "must not pass" })
   }), makeEnv(db));
   assert.equal(response.status, 403, "cross-origin preview submissions must be rejected");
-  assert.equal(telegramCalls.length, 0, "cross-origin requests must never call Telegram");
+  assert.equal(telegramCalls.length, before, "cross-origin requests must never call Telegram");
 }
 
 console.log("Telegram publisher approval-flow and same-origin routing tests passed.");
