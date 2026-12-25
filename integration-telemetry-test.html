@@ -34,6 +34,8 @@
   <div class="panel">
     <div class="section-head"><b>متن استخراج‌شده</b><button class="copy-btn" type="button" data-copy-target="output">کپی متن</button></div>
     <div id="output">هنوز تصویری پردازش نشده است.</div>
+    <p class="muted">پس از پایان OCR، می‌توانید متن را برای ساخت پیش‌نویس آگهی منتقل کنید.</p>
+    <button id="openPostBuilder" type="button" disabled>ادامه به ساخت پیش‌نویس پست</button>
   </div>
   <div class="panel">
     <div class="section-head"><b>جزئیات تشخیص (برای بررسی خطا)</b><button class="copy-btn" type="button" data-copy-target="debug">کپی جزئیات</button></div>
@@ -234,6 +236,8 @@ window.addEventListener("pagehide", () => {
 
 const statusEl = document.getElementById("status");
 const outputEl = document.getElementById("output");
+const openPostBuilderBtn = document.getElementById("openPostBuilder");
+let completedDraftText = "";
 const debugEl = document.getElementById("debug");
 const fileEl = document.getElementById("imageFile");
 const previewEl = document.getElementById("preview");
@@ -1446,6 +1450,12 @@ fileEl.addEventListener("change", () => {
   }
 });
 
+openPostBuilderBtn.addEventListener("click", () => {
+  if (!completedDraftText) return;
+  sessionStorage.setItem("b2t_ocr_draft_text", completedDraftText);
+  window.location.href = "post-builder.html";
+});
+
 runBtn.addEventListener("click", async () => {
   const files = selectedFiles.slice();
   if (!files.length) return;
@@ -1462,6 +1472,7 @@ runBtn.addEventListener("click", async () => {
     return null;
   });
   const outputReports = [];
+  const draftTextReports = [];
   const debugReports = [];
   const priceReports = [];
   const priceSplitReports = [];
@@ -1516,6 +1527,16 @@ runBtn.addEventListener("click", async () => {
         const memoryResult = await runMemorySecondPass(engine, items);
 
         const lines = items.map(item => restoreArabicReadingOrder(item.text));
+        const draftLines = lines.filter((value, lineIndex) => {
+          const line = String(value || "").replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, "").trim();
+          if (!line) return false;
+          if (lineIndex < 2 && line.startsWith(">")) return false;
+          if (/^قیمت\\s*[:：]?$/u.test(line)) return false;
+          if (/^[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\\s]*(?:تومان)?$/u.test(line)) return false;
+          if (/زنگ\\s*خطرهای?\\s*قبل\\s*از\\s*معامله/u.test(line)) return false;
+          return true;
+        });
+        if (draftLines.length) draftTextReports.push(draftLines.join("\\n"));
         if (priceResult && priceResult.status === "independent_validation_passed") {
           lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
         } else {
@@ -1584,6 +1605,8 @@ runBtn.addEventListener("click", async () => {
       activeUsageSessionToken = null;
     }
 
+    completedDraftText = draftTextReports.join("\\n\\n").trim();
+    openPostBuilderBtn.disabled = !(succeeded > 0 && completedDraftText);
     debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
     priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
     priceSplitDebugEl.textContent = JSON.stringify(priceSplitReports, null, 2);
