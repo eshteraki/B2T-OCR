@@ -10,13 +10,13 @@
 <header class="hero"><h1>ساخت پیش‌نویس آگهی</h1><p>متن OCR را بازبینی کنید، عکس اصلی و قیمت را جداگانه مشخص کنید و پیش‌نمایش نهایی را بسازید.</p></header>
 <section class="panel">
 <h2>۱. متن استخراج‌شده</h2><p class="muted">متن از مرحله OCR منتقل شده است. خروجی را بررسی و در صورت نیاز اصلاح کنید. ردیف‌های قیمت از متن حذف می‌شوند؛ قیمت فقط دستی ثبت می‌شود.</p>
-<textarea id="adText" placeholder="متن استخراج‌شده اینجا قرار می‌گیرد..."></textarea><div class="row"><button id="copyAdText" class="soft copy-btn" type="button">کپی متن استخراج‌شده</button></div>
+<textarea id="adText" placeholder="متن استخراج‌شده اینجا قرار می‌گیرد..."></textarea>
 </section>
 <section class="panel">
 <h2>۲. قیمت و تصویر مرجع قیمت</h2>
 <label class="field" for="price">قیمت (تومان) — ورود دستی</label><input id="price" type="text" placeholder="مثلاً ۵۵٬۰۰۰٬۰۰۰"><div class="row"><button id="copyPrice" class="soft copy-btn" type="button">کپی قیمت</button></div>
 <p class="muted">برای نمایش تصویر قیمت، تصویر مرجع را انتخاب کنید و محدوده مبلغ را با کشیدن ماوس یا انگشت مشخص کنید. این برش از تصویر اصلی و بدون فیلتر تصویری ساخته می‌شود.</p>
-<label class="field" for="priceSource">تصویر مرجع قیمت</label><input id="priceSource" type="file" accept="image/*">
+<label class="field" for="priceSource">تصویر مرجع قیمت</label><input id="priceSource" type="file" accept="image/*"><div class="row"><button id="copyAdText" class="soft copy-btn" type="button">کپی متن استخراج‌شده</button></div>
 <div id="cropWrap" class="crop-wrap hidden"><img id="cropImage" alt="تصویر مرجع برای انتخاب برش قیمت"><div id="cropRect" class="crop-rect"></div></div>
 <div class="row"><button id="clearCrop" class="soft" type="button">پاک‌کردن برش</button><button id="useWholeRow" class="soft" type="button">نمایش کل تصویر</button></div>
 <div id="cropStatus" class="status">هنوز تصویر مرجع انتخاب نشده است.</div><canvas id="priceCrop" class="thumb hidden"></canvas>
