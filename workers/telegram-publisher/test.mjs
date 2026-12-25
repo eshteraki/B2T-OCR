@@ -5,12 +5,21 @@ const { default: worker } = await import("data:text/javascript;base64," + Buffer
 
 const ORIGIN = "https://example.test";
 let telegramCalls = [];
+let telegramFailureMode = null;
 globalThis.fetch = async (url, init = {}) => {
   const method = String(url).split("/").pop();
   let params = {};
   if (init.body instanceof URLSearchParams) params = Object.fromEntries(init.body.entries());
   if (init.body instanceof FormData) params = { formData: true };
   telegramCalls.push({ method, params });
+  if (telegramFailureMode?.method === method && telegramFailureMode.mode === "timeout") {
+    throw new Error("network timeout");
+  }
+  if (telegramFailureMode?.method === method && telegramFailureMode.mode === "reject") {
+    return new Response(JSON.stringify({ ok: false, description: "Forbidden" }), {
+      status: 400, headers: { "content-type": "application/json" }
+    });
+  }
   let result = true;
   if (method === "sendPhoto") result = { message_id: 501, photo: [{ file_id: "preview-file-id" }] };
   if (method === "sendMediaGroup") result = [
@@ -133,6 +142,14 @@ async function sha256ForTest(value) {
 {
   const db = makeDb();
   const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: { id: "cb-invalid-secret", from: { id: 7417918029 }, message: { chat: { id: 7417918029 }, message_id: 1 }, data: "approve:11111111-1111-4111-8111-111111111111" }
+  }, { "X-Telegram-Bot-Api-Secret-Token": "incorrect-secret" }), makeEnv(db));
+  assert.equal(response.status, 403, "invalid webhook secret must be rejected");
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(req("/telegram/webhook", {
     callback_query: { id: "cb1", from: { id: 999 }, message: { chat: { id: 999 }, message_id: 1 }, data: "approve:11111111-1111-4111-8111-111111111111" }
   }), makeEnv(db));
   assert.equal(response.status, 403, "webhook without secret must be rejected");
@@ -227,6 +244,80 @@ async function sha256ForTest(value) {
   assert.equal(response.status, 200);
   assert.equal(db.state.row.status, "pending_approval", "a callback from a different admin message must not approve the job");
   assert.equal(telegramCalls.filter(x => ["sendPhoto", "sendMediaGroup"].includes(x.method)).length, beforeSends, "a callback from a different admin message must never publish media");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "ffffffff-ffff-4fff-8fff-ffffffffffff",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-rejected"]',
+    caption: "این آگهی رد می‌شود",
+    admin_control_message_id: 33
+  });
+  const before = telegramCalls.length;
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: {
+      id: "cb-reject-controls",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 33 },
+      data: "reject:ffffffff-ffff-4fff-8fff-ffffffffffff"
+    }
+  }, webhookHeaders), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "rejected");
+  const calls = telegramCalls.slice(before);
+  assert.equal(calls.some(x => x.method === "editMessageReplyMarkup" && x.params.message_id === "33"), true,
+    "rejecting an item must remove its approval controls");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "12121212-1212-4121-8121-121212121212",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-failed"]',
+    caption: "رد از سوی تلگرام",
+    admin_control_message_id: 34
+  });
+  telegramFailureMode = { method: "sendPhoto", mode: "reject" };
+  try {
+    await worker.fetch(req("/telegram/webhook", {
+      callback_query: {
+        id: "cb-telegram-reject",
+        from: { id: 7417918029 },
+        message: { chat: { id: 7417918029 }, message_id: 34 },
+        data: "approve:12121212-1212-4121-8121-121212121212"
+      }
+    }, webhookHeaders), makeEnv(db));
+  } finally { telegramFailureMode = null; }
+  assert.equal(db.state.row.status, "failed", "Telegram API rejection must be recorded as failed");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "13131313-1313-4131-8131-131313131313",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-timeout"]',
+    caption: "نتیجه ارسال نامشخص",
+    admin_control_message_id: 35
+  });
+  const update = {
+    callback_query: {
+      id: "cb-telegram-timeout",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 35 },
+      data: "approve:13131313-1313-4131-8131-131313131313"
+    }
+  };
+  telegramFailureMode = { method: "sendPhoto", mode: "timeout" };
+  try {
+    await worker.fetch(req("/telegram/webhook", update, webhookHeaders), makeEnv(db));
+  } finally { telegramFailureMode = null; }
+  assert.equal(db.state.row.status, "unknown", "network timeout must be recorded as unknown");
+  const beforeRetry = telegramCalls.filter(x => x.method === "sendPhoto").length;
+  await worker.fetch(req("/telegram/webhook", update, webhookHeaders), makeEnv(db));
+  assert.equal(db.state.row.status, "unknown");
+  assert.equal(telegramCalls.filter(x => x.method === "sendPhoto").length, beforeRetry,
+    "unknown publication state must never be automatically retried");
 }
 
 {
