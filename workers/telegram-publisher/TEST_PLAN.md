@@ -10,6 +10,7 @@ Status: implementation in progress; tests must pass before deployment. No deploy
 - [ ] D1 atomic login rate limits cannot be bypassed by concurrent requests. (Sequential per-IP and global thresholds are tested; true concurrent D1 behavior remains unverified.)
 - [x] Cross-origin login, logout, session and preview requests are rejected.
 - [x] Preview without session or with invalid CSRF token is rejected.
+- [x] Health reports configured only when all required secrets and bindings are present.
 
 ## Preview and approval
 - [x] Preview is sent only to admin ID 7417918029.
