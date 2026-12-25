@@ -1,0 +1,1657 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>آزمایش یکپارچه چندتصویری PaddleOCR | B2T-OCR</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box}body{font-family:Tahoma,Arial,sans-serif;background:#f4f6f8;color:#18212b;margin:0;padding:24px;line-height:1.8}.wrap{max-width:820px;margin:auto}.panel{background:#fff;border:1px solid #dce2e8;border-radius:14px;padding:22px;margin:16px 0}h1{font-size:23px;margin:0 0 8px}p{margin:8px 0}.muted{color:#667085;font-size:14px}button,input{font:inherit}button{background:#1769aa;color:#fff;border:0;border-radius:9px;padding:10px 18px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}input[type=file]{display:block;margin:14px 0;max-width:100%}#status{padding:12px;background:#eef4fa;border-radius:8px;white-space:pre-wrap}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.copy-btn{font-size:13px;padding:6px 12px;background:#526579}.copy-btn.copied{background:#18794e}#output{white-space:pre-wrap;direction:auto;min-height:110px;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px}img{max-width:100%;max-height:360px;display:block;margin:12px auto;border-radius:8px} .warn{color:#8a4b08;background:#fff7e8;padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>آزمایش یکپارچه OCR فارسی با PaddleOCR</h1>
+  <p class="muted">این صفحه آزمایشی مستقل، نسخه اصلی و صفحه آزمایش قبلی را تغییر نمی‌دهد. می‌توانی چند تصویر را یک‌جا انتخاب کنی؛ تصاویر به‌ترتیب و در مرورگر خودت پردازش می‌شوند. برای دریافت مدل‌ها در بار اول اینترنت لازم است.</p>
+  <div class="panel">
+    <p><b>۱. تصاویر آگهی را انتخاب کن</b></p>
+    <input id="imageFile" type="file" accept="image/*" multiple>
+    <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده" hidden>
+    <button id="runBtn" disabled>شروع استخراج متن تصاویر</button>
+  </div>
+  <div class="panel">
+    <p><b>تأیید امنیتی برای ثبت آمار</b></p>
+    <p class="muted">این بررسی فقط برای جلوگیری از ارسال خودکار رویدادهای جعلی است و هیچ محدودیتی برای تعداد تصاویر یا دفعات استفاده از OCR ایجاد نمی‌کند.</p>
+    <div id="turnstileContainer" aria-live="polite">در صورت فعال‌بودن تأیید امنیتی، اینجا نمایش داده می‌شود.</div>
+  </div>
+  <div class="panel" style="text-align:center">
+    <button id="copyAllReportBtn" class="copy-btn" type="button">کپی کامل گزارش</button>
+    <p class="muted">با یک کلیک، وضعیت اجرا، متن استخراج‌شده و تمام جزئیات فنی پنج بخش در یک گزارش کپی می‌شود.</p>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>وضعیت اجرا</b><button class="copy-btn" type="button" data-copy-target="status">کپی وضعیت</button></div>
+    <p id="status">در حال بارگذاری کد آزمایش…</p>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>متن استخراج‌شده</b><button class="copy-btn" type="button" data-copy-target="output">کپی متن</button></div>
+    <div id="output">هنوز تصویری پردازش نشده است.</div>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>جزئیات تشخیص (برای بررسی خطا)</b><button class="copy-btn" type="button" data-copy-target="debug">کپی جزئیات</button></div>
+    <p class="muted">این اطلاعات شامل مختصات و امتیاز اطمینان هر ناحیه است، اگر موتور آن‌ها را برگرداند. می‌توانی متن این بخش را کپی کنی و بفرستی؛ نیازی به ارسال تصویر نیست.</p>
+    <pre id="debug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز داده‌ای ثبت نشده است.</pre>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>بازخوانی اختصاصی ناحیه قیمت</b><button class="copy-btn" type="button" data-copy-target="priceDebug">کپی اطلاعات قیمت</button></div>
+    <p class="muted">پس از OCR اصلی، ناحیه روبه‌روی برچسب «قیمت» به‌صورت خودکار برش می‌خورد و در سه نسخه پیش‌پردازش (بزرگ‌نمایی، افزایش کنتراست و آستانه‌گذاری تطبیقی ملایم) دوباره خوانده می‌شود.</p>
+    <pre id="priceDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی قیمت انجام نشده است.</pre>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>آزمایش ۲۱: جداسازی دو بخش قیمت</b><button class="copy-btn" type="button" data-copy-target="priceSplitDebug">کپی گزارش آزمایش ۲۱</button></div>
+    <p class="muted">این آزمایش فقط برای بررسی تشخیصی است: ناحیه قیمت به دو برش هندسی چپ و راست تقسیم می‌شود و هر برش جداگانه به OCR داده می‌شود. این تقسیم‌بندی هیچ فرضی درباره مرز رقم‌ها یا واژه واحد پول ندارد و نتیجه آن در تأیید خودکار قیمت دخالت نمی‌کند.</p>
+    <pre id="priceSplitDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">آزمایش ۲۱ هنوز اجرا نشده است.</pre>
+  </div>
+  <div class="panel">
+    <div class="section-head"><b>بازخوانی اختصاصی حافظه داخلی</b><button class="copy-btn" type="button" data-copy-target="memoryDebug">کپی اطلاعات حافظه</button></div>
+    <p class="muted">مقدار حافظه داخلی جداگانه از ناحیه مقابل برچسب آن بازخوانی می‌شود؛ اگر اطمینان کافی نباشد، مقدار قطعی اعلام نمی‌شود.</p>
+    <pre id="memoryDebug" dir="ltr" style="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;background:#fafafa;border:1px solid #e1e5ea;padding:14px;border-radius:8px;max-height:420px;overflow:auto">هنوز بازخوانی حافظه داخلی انجام نشده است.</pre>
+  </div>
+  <div class="panel warn">
+    این یک نمونه آزمایشی است. تا زمانی که نتیجه روی تصاویر واقعی بررسی نشده، از متن یا قیمت استخراج‌شده برای انتشار خودکار استفاده نکن.
+  </div>
+</div>
+<script type="module">
+let PaddleOCR;
+
+const MODEL_BASE = "https://raw.githubusercontent.com/eshteraki/B2T-OCR/feature/paddleocr-main-migration/vendor/models/";
+const DET_MODEL_URL = MODEL_BASE + "ch_PP-OCRv5_det_mobile.onnx";
+const REC_MODEL_URL = MODEL_BASE + "arabic_PP-OCRv5_rec_mobile.onnx";
+const DICT_URL = MODEL_BASE + "ppocrv5_arabic_dict.txt";
+const DET_MODEL_NAME = "PP-OCRv5_mobile_det";
+const REC_MODEL_NAME = "arabic_PP-OCRv5_mobile_rec";
+
+// Public sitekey only. Replace after creating the Turnstile widget for eshteraki.github.io.
+const TURNSTILE_SITE_KEY = "0x4AAAAAAG8tYreQze5k0NHt";
+const TURNSTILE_ACTION = "b2t_ocr_usage";
+const USAGE_API_URL = "https://b2t-ocr-quota-worker.persia-m-e.workers.dev/api/usage";
+const USAGE_SESSION_URL = "https://b2t-ocr-quota-worker.persia-m-e.workers.dev/api/session";
+let activeUsageRequestId = null;
+let activeUsageImageCount = 0;
+let activeUsageSessionToken = null;
+let usageTerminalEventSent = false;
+let activeUsageTerminalEventId = null;
+let usageEventQueue = Promise.resolve();
+let turnstileScriptPromise = null;
+
+function loadTurnstileScript() {
+  if (window.turnstile) return Promise.resolve();
+  if (turnstileScriptPromise) return turnstileScriptPromise;
+  turnstileScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    const timeout = window.setTimeout(() => reject(new Error("بارگذاری سرویس تأیید امنیتی بیش از حد طول کشید.")), 15000);
+    script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      window.clearTimeout(timeout);
+      if (window.turnstile) resolve();
+      else reject(new Error("کتابخانه Turnstile در دسترس قرار نگرفت."));
+    };
+    script.onerror = () => {
+      window.clearTimeout(timeout);
+      reject(new Error("ارتباط با سرویس تأیید امنیتی برقرار نشد."));
+    };
+    document.head.appendChild(script);
+  }).catch(error => {
+    turnstileScriptPromise = null;
+    throw error;
+  });
+  return turnstileScriptPromise;
+}
+
+async function getFreshTurnstileToken() {
+  if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.startsWith("REPLACE_")) {
+    throw new Error("کلید عمومی Turnstile هنوز در صفحه آزمایشی تنظیم نشده است.");
+  }
+  await loadTurnstileScript();
+  const container = document.getElementById("turnstileContainer");
+  if (!container) throw new Error("محل نمایش تأیید امنیتی پیدا نشد.");
+  container.textContent = "در انتظار تأیید امنیتی…";
+  return new Promise((resolve, reject) => {
+    let widgetId = null;
+    let settled = false;
+    const finish = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      callback(value);
+      if (widgetId !== null && window.turnstile) {
+        window.setTimeout(() => {
+          try { window.turnstile.remove(widgetId); } catch (_) {}
+          container.textContent = "تأیید امنیتی این نوبت انجام شد.";
+        }, 0);
+      }
+    };
+    const timeout = window.setTimeout(() => {
+      finish(reject, new Error("تأیید امنیتی در زمان مجاز تکمیل نشد."));
+    }, 120000);
+    try {
+      container.textContent = "";
+      widgetId = window.turnstile.render(container, {
+        sitekey: TURNSTILE_SITE_KEY,
+        action: TURNSTILE_ACTION,
+        execution: "execute",
+        appearance: "interaction-only",
+        callback: token => finish(resolve, token),
+        "error-callback": () => finish(reject, new Error("تأیید امنیتی ناموفق بود؛ دوباره تلاش کن.")),
+        "expired-callback": () => finish(reject, new Error("اعتبار تأیید امنیتی منقضی شد؛ دوباره تلاش کن."))
+      });
+      window.turnstile.execute(widgetId);
+    } catch (error) {
+      finish(reject, error);
+    }
+  });
+}
+
+async function createUsageSession(requestId) {
+  const turnstileToken = await getFreshTurnstileToken();
+  const response = await fetch(USAGE_SESSION_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ request_id: requestId, turnstile_token: turnstileToken })
+  });
+  if (!response.ok) throw new Error("تأیید امنیتی سمت سرور پذیرفته نشد (HTTP " + response.status + ").");
+  const result = await response.json();
+  if (!result.success || typeof result.session_token !== "string") {
+    throw new Error("سرور نشست امن ثبت آمار را صادر نکرد.");
+  }
+  return result.session_token;
+}
+
+function makeUsagePayload(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
+  return {
+    event_id: eventId || crypto.randomUUID(),
+    request_id: requestId,
+    session_token: activeUsageSessionToken,
+    event_type: eventType,
+    status: eventType,
+    image_count: imageCount,
+    estimated_input_tokens: 0,
+    reserved_output_tokens: 0,
+    actual_input_tokens: null,
+    actual_output_tokens: null,
+    error_code: errorCode,
+    details
+  };
+}
+
+async function sendUsageEvent(requestId, eventType, imageCount, details = {}, errorCode = null, eventId = null) {
+  if (!activeUsageSessionToken) return false;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const payload = makeUsagePayload(requestId, eventType, imageCount, details, errorCode, eventId);
+    const response = await fetch(USAGE_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: ["unknown", "completed", "failed", "released"].includes(eventType),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return true;
+  } catch (error) {
+    console.warn("B2T-OCR usage event was not recorded:", error);
+    return false;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
+function sendUnknownUsageBeacon(requestId, reason, eventId = activeUsageTerminalEventId) {
+  if (!requestId || !activeUsageSessionToken || !navigator.sendBeacon) return false;
+  const payload = makeUsagePayload(
+    requestId,
+    "unknown",
+    activeUsageImageCount,
+    { reason, engine: "PaddleOCR-browser" },
+    null,
+    eventId
+  );
+  return navigator.sendBeacon(
+    USAGE_API_URL,
+    new Blob([JSON.stringify(payload)], { type: "text/plain;charset=UTF-8" })
+  );
+}
+
+window.addEventListener("pagehide", () => {
+  if (!activeUsageRequestId || !activeUsageSessionToken || usageTerminalEventSent) return;
+  // A terminal fetch that has not been confirmed is not proof of delivery.
+  // Prefer an at-least-once UNKNOWN beacon over silently losing the batch outcome.
+  if (sendUnknownUsageBeacon(activeUsageRequestId, "pagehide_before_terminal_confirmation")) {
+    usageTerminalEventSent = true;
+  }
+});
+
+const statusEl = document.getElementById("status");
+const outputEl = document.getElementById("output");
+const debugEl = document.getElementById("debug");
+const fileEl = document.getElementById("imageFile");
+const previewEl = document.getElementById("preview");
+
+const runBtn = document.getElementById("runBtn");
+
+async function copySectionText(targetId, button) {
+  const target = document.getElementById(targetId);
+  if (!target) return;
+  const text = target.innerText || target.textContent || "";
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const temporary = document.createElement("textarea");
+      temporary.value = text;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "fixed";
+      temporary.style.opacity = "0";
+      document.body.appendChild(temporary);
+      temporary.select();
+      const copied = document.execCommand("copy");
+      temporary.remove();
+      if (!copied) throw new Error("copy command failed");
+    }
+    const originalLabel = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalLabel;
+    button.textContent = "کپی شد ✓";
+    button.classList.add("copied");
+    window.setTimeout(() => {
+      button.textContent = originalLabel;
+      button.classList.remove("copied");
+    }, 1800);
+  } catch (error) {
+    button.textContent = "کپی انجام نشد";
+    window.setTimeout(() => {
+      button.textContent = button.dataset.originalLabel || "تلاش دوباره";
+    }, 1800);
+  }
+}
+
+document.querySelectorAll("[data-copy-target]").forEach(button => {
+  button.addEventListener("click", () => copySectionText(button.dataset.copyTarget, button));
+});
+
+async function copyAllReport(button) {
+  const sections = [
+    ["وضعیت اجرا", "status"],
+    ["متن استخراج‌شده", "output"],
+    ["جزئیات تشخیص (JSON)", "debug"],
+    ["بازخوانی اختصاصی ناحیه قیمت", "priceDebug"],
+    ["آزمایش ۲۱: جداسازی دو بخش قیمت", "priceSplitDebug"],
+    ["بازخوانی اختصاصی حافظه داخلی", "memoryDebug"]
+  ];
+  const report = sections.map(([title, id]) => {
+    const element = document.getElementById(id);
+    const content = element ? (element.innerText || element.textContent || "").trim() : "بخش در دسترس نیست.";
+    return "========== " + title + " ==========\n" + content;
+  }).join("\n\n");
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(report);
+    } else {
+      const temporary = document.createElement("textarea");
+      temporary.value = report;
+      temporary.setAttribute("readonly", "");
+      temporary.style.position = "fixed";
+      temporary.style.opacity = "0";
+      document.body.appendChild(temporary);
+      temporary.select();
+      const copied = document.execCommand("copy");
+      temporary.remove();
+      if (!copied) throw new Error("copy command failed");
+    }
+    const originalLabel = button.dataset.originalLabel || button.textContent;
+    button.dataset.originalLabel = originalLabel;
+    button.textContent = "گزارش کامل کپی شد ✓";
+    button.classList.add("copied");
+    window.setTimeout(() => {
+      button.textContent = originalLabel;
+      button.classList.remove("copied");
+    }, 2200);
+  } catch (error) {
+    button.textContent = "کپی انجام نشد؛ دوباره تلاش کن";
+    window.setTimeout(() => {
+      button.textContent = button.dataset.originalLabel || "کپی کامل گزارش";
+    }, 2200);
+  }
+}
+document.getElementById("copyAllReportBtn").addEventListener("click", event => {
+  copyAllReport(event.currentTarget);
+});
+let selectedFile = null;
+let selectedFiles = [];
+let previewObjectUrl = null;
+let ocrEngine = null;
+let initializationPromise = null;
+
+let generalStatus = "صفحه آماده است.";
+const downloadStatuses = new Map();
+function renderStatus() {
+  const downloads = [...downloadStatuses.entries()].map(([label, message]) => "• " + label + ": " + message);
+  statusEl.textContent = [generalStatus, ...downloads].filter(Boolean).join("\n");
+}
+function setStatus(message) {
+  generalStatus = message;
+  renderStatus();
+}
+function setDownloadStatus(label, message) {
+  downloadStatuses.set(label, message);
+  renderStatus();
+}
+
+setStatus("در حال دریافت فایل محلی کتابخانه PaddleOCR…");
+async function loadLocalBundle(timeoutMs = 120000) {
+  const EXPECTED_BUNDLE_BYTES = 10908161;
+  const bundleSources = [
+    {
+      label: "فایل محلی شاخه جاری (Preview)",
+      url: "./vendor/paddleocr.bundle.js?v=feature-preview-20261223",
+      timeoutMs
+    },
+    {
+      label: "سرور مستقیم GitHub (مسیر جایگزین)",
+      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/fix/preview-paddleocr-download-retry/vendor/paddleocr.bundle.js",
+      timeoutMs: 180000
+    }
+  ];
+
+  let bundleBlob = null;
+  let lastDownloadError = null;
+
+  for (const source of bundleSources) {
+    setStatus("در حال اتصال به " + source.label + " برای دریافت کتابخانه…");
+
+    const controller = new AbortController();
+    const fetchTimer = window.setTimeout(() => controller.abort(), source.timeoutMs);
+    let reader = null;
+    const chunks = [];
+    let received = 0;
+
+    try {
+      const response = await fetch(source.url, {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error(source.label + " پاسخ HTTP " + response.status + " برگرداند.");
+      }
+
+      setStatus("اتصال به " + source.label + " برقرار شد؛ دریافت کامل فایل آغاز می‌شود…");
+
+      if (response.body && response.body.getReader) {
+        reader = response.body.getReader();
+
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+
+          chunks.push(part.value);
+          received += part.value.byteLength;
+
+          if (received > EXPECTED_BUNDLE_BYTES) {
+            throw new Error("حجم داده دریافتی از اندازه معتبر کتابخانه بیشتر شد؛ دریافت متوقف شد.");
+          }
+
+          // Fetch exposes the decompressed response body. Content-Length may
+          // describe the compressed Brotli transfer, so it is not a valid
+          // denominator for this progress counter.
+          setStatus(
+            "دریافت فایل کتابخانه: " +
+            (received / 1048576).toFixed(1) +
+            " از " +
+            (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(1) +
+            " مگابایت"
+          );
+        }
+      } else {
+        const bytes = await response.arrayBuffer();
+        chunks.push(bytes);
+        received = bytes.byteLength;
+        setStatus(
+          "دریافت فایل کتابخانه: " +
+          (received / 1048576).toFixed(1) +
+          " از " +
+          (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(1) +
+          " مگابایت"
+        );
+      }
+
+      if (received !== EXPECTED_BUNDLE_BYTES) {
+        throw new Error(
+          "دریافت فایل کامل نشد؛ " +
+          (received / 1048576).toFixed(2) +
+          " مگابایت از " +
+          (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(2) +
+          " مگابایت دریافت شد."
+        );
+      }
+
+      bundleBlob = new Blob(chunks, { type: "text/javascript" });
+      chunks.length = 0;
+      setStatus(
+        "دریافت کامل شد (" +
+        (received / 1048576).toFixed(1) +
+        " مگابایت). اکنون مرورگر در حال اجرای کد کتابخانه است…"
+      );
+      lastDownloadError = null;
+      break;
+    } catch (sourceError) {
+      if (reader) {
+        try { await reader.cancel(); } catch (_) {}
+      }
+
+      lastDownloadError = sourceError && sourceError.name === "AbortError"
+        ? new Error("مهلت دریافت کامل فایل از " + source.label + " تمام شد.")
+        : sourceError;
+
+      setStatus(
+        "دریافت کامل از " + source.label + " ناموفق بود: " +
+        (lastDownloadError && lastDownloadError.message
+          ? lastDownloadError.message
+          : String(lastDownloadError)) +
+        "\nدر حال امتحان مسیر جایگزین…"
+      );
+    } finally {
+      window.clearTimeout(fetchTimer);
+      if (!bundleBlob) chunks.length = 0;
+    }
+  }
+
+  if (!bundleBlob) {
+    throw new Error(
+      "دریافت کامل کتابخانه از هر دو مسیر ناموفق بود. آخرین خطا: " +
+      (lastDownloadError && lastDownloadError.message
+        ? lastDownloadError.message
+        : String(lastDownloadError || "نامشخص"))
+    );
+  }
+
+  const objectUrl = URL.createObjectURL(bundleBlob);
+  try {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      let settled = false;
+
+      const cleanup = () => {
+        window.clearTimeout(executionTimer);
+        window.removeEventListener("error", runtimeErrorHandler);
+        script.onload = null;
+        script.onerror = null;
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        script.remove();
+        callback(value);
+      };
+
+      const executionTimer = window.setTimeout(() => {
+        finish(
+          reject,
+          new Error("فایل کامل دریافت شد، اما اجرای کد کتابخانه در مهلت مجاز تمام نشد.")
+        );
+      }, timeoutMs);
+
+      const runtimeErrorHandler = event => {
+        if (event.filename === objectUrl && event.message) {
+          finish(reject, new Error("خطای زمان اجرای bundle: " + event.message));
+        }
+      };
+
+      window.addEventListener("error", runtimeErrorHandler);
+      script.src = objectUrl;
+      script.onload = () => finish(resolve);
+      script.onerror = () => finish(
+        reject,
+        new Error("فایل کامل دریافت شد، اما مرورگر هنگام اجرای JavaScript کتابخانه خطا داد.")
+      );
+      document.head.appendChild(script);
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  // The bundle is an esbuild IIFE that exposes a module object named
+  // PaddleOCRBundle; PaddleOCR itself is an export on that object.
+  const bundleExports = window.PaddleOCRBundle;
+  if (bundleExports && typeof bundleExports.PaddleOCR === "function") {
+    PaddleOCR = bundleExports.PaddleOCR;
+    window.PaddleOCR = bundleExports.PaddleOCR;
+  } else {
+    throw new Error(
+      "فایل اجرا شد، اما خروجی PaddleOCRBundle.PaddleOCR پیدا نشد. " +
+      "کلیدهای خروجی: " +
+      (bundleExports ? Object.keys(bundleExports).join(", ") : "PaddleOCRBundle تعریف نشده است.")
+    );
+  }
+}
+function writeString(view, offset, length, value) {
+  const bytes = new TextEncoder().encode(value);
+  view.set(bytes.subarray(0, length), offset);
+}
+function writeOctal(view, offset, length, value) {
+  const text = Math.floor(value).toString(8).padStart(length - 1, "0") + "\0";
+  writeString(view, offset, length, text);
+}
+function makeTar(files) {
+  const encoder = new TextEncoder();
+  const chunks = [];
+  for (const file of files) {
+    const nameBytes = encoder.encode(file.name);
+    if (nameBytes.length > 100) throw new Error("نام فایل داخل بسته TAR بیش از حد طولانی است.");
+    const header = new Uint8Array(512);
+    const view = header;
+    header.set(nameBytes, 0);
+    writeOctal(view, 100, 8, 0o644);
+    writeOctal(view, 108, 8, 0);
+    writeOctal(view, 116, 8, 0);
+    writeOctal(view, 124, 12, file.bytes.length);
+    writeOctal(view, 136, 12, Math.floor(Date.now() / 1000));
+    header.fill(32, 148, 156);
+    header[156] = 48;
+    writeString(view, 257, 6, "ustar\0");
+    writeString(view, 263, 2, "00");
+    let checksum = 0;
+    for (const byte of header) checksum += byte;
+    writeString(view, 148, 8, checksum.toString(8).padStart(6, "0") + "\0 ");
+    chunks.push(header, file.bytes);
+    const padding = (512 - (file.bytes.length % 512)) % 512;
+    if (padding) chunks.push(new Uint8Array(padding));
+  }
+  chunks.push(new Uint8Array(1024));
+  return new Blob(chunks, { type: "application/x-tar" });
+}
+async function fetchBytes(url, label, timeoutMs = 360000) {
+  const sources = label === "مدل خواندن متن فارسی"
+    ? [
+        { name: "GitHub", url },
+        {
+          name: "CDN جایگزین",
+          url: "https://cdn.jsdelivr.net/gh/eshteraki/B2T-OCR@feature/paddleocr-main-migration/vendor/models/arabic_PP-OCRv5_rec_mobile.onnx"
+        },
+        {
+          name: "GitHub مستقیم",
+          url: "https://github.com/eshteraki/B2T-OCR/raw/refs/heads/feature/paddleocr-main-migration/vendor/models/arabic_PP-OCRv5_rec_mobile.onnx"
+        }
+      ]
+    : [{ name: "مخزن اصلی", url }];
+  const failures = [];
+  for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+    const source = sources[sourceIndex];
+    setDownloadStatus(
+      label,
+      "در حال دریافت از " + source.name + " (تلاش " + (sourceIndex + 1) + " از " + sources.length + ")…"
+    );
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const response = await fetch(source.url, {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+      if (!response.ok) {
+        throw new Error("HTTP " + response.status + " از " + source.name);
+      }
+      let bytes;
+      if (response.body && response.body.getReader) {
+        const reader = response.body.getReader();
+        const chunks = [];
+        let total = 0;
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value);
+          total += part.value.byteLength;
+          setDownloadStatus(
+            label,
+            "دریافت از " + source.name + ": " +
+            (total / 1048576).toFixed(1) + " مگابایت دریافت شد…"
+          );
+        }
+        bytes = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, offset);
+          offset += chunk.byteLength;
+        }
+      } else {
+        bytes = new Uint8Array(await response.arrayBuffer());
+      }
+      if (!bytes.length) throw new Error("فایل " + label + " خالی دریافت شد.");
+      setDownloadStatus(label, "کامل شد (" + (bytes.length / 1048576).toFixed(1) + " مگابایت)");
+      return bytes;
+    } catch (error) {
+      const message = error && error.name === "AbortError"
+        ? "مهلت " + Math.round(timeoutMs / 60000) + " دقیقه‌ای دریافت از " + source.name + " تمام شد."
+        : (error && error.message ? error.message : String(error));
+      failures.push(message);
+      if (sourceIndex < sources.length - 1) {
+        setDownloadStatus(label, message + "؛ تلاش با منبع جایگزین…");
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  const summary = failures.join(" | ");
+  setDownloadStatus(label, "خطا: " + summary);
+  throw new Error("دریافت " + label + " از همه منابع ناموفق بود: " + summary);
+}
+async function initializeOcr() {
+  if (ocrEngine) return ocrEngine;
+  if (initializationPromise) return initializationPromise;
+  initializationPromise = (async () => {
+    setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");
+    let [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
+      fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
+      fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
+      fetchBytes(DICT_URL, "فرهنگ حروف فارسی")
+    ]);
+    const dictText = new TextDecoder("utf-8").decode(dictBytes).replace(/\r/g, "");
+    dictBytes = null;
+    const chars = dictText.split("\n");
+    if (chars[chars.length - 1] === "") chars.pop();
+    if (chars.length !== 747) throw new Error("تعداد حروف فرهنگ مدل با مقدار مورد انتظار (۷۴۷) برابر نیست: " + chars.length);
+    const yamlChars = chars.map(ch => "      - " + JSON.stringify(ch)).join("\n");
+    const configText =
+      "Global:\n  model_name: " + REC_MODEL_NAME + "\n" +
+      "PreProcess:\n  transform_ops:\n    - RecResizeImg:\n        image_shape: [3, 48, 320]\n" +
+      "PostProcess:\n  name: CTCLabelDecode\n  character_dict:\n" + yamlChars + "\n";
+    const detConfigText =
+      "Global:\n  model_name: " + DET_MODEL_NAME + "\n" +
+      "PreProcess:\n  transform_ops:\n" +
+      "    - DetResizeForTest:\n        resize_long: 960\n        limit_type: max\n        max_side_limit: 4000\n" +
+      "    - NormalizeImage:\n        mean: [0.485, 0.456, 0.406]\n        std: [0.229, 0.224, 0.225]\n        scale: 1./255.\n" +
+      "PostProcess:\n  name: DBPostProcess\n  thresh: 0.3\n  box_thresh: 0.6\n  max_candidates: 1000\n  unclip_ratio: 1.5\n";
+    let detTarBlob = makeTar([
+      { name: "inference.onnx", bytes: detModelBytes },
+      { name: "inference.yml", bytes: new TextEncoder().encode(detConfigText) }
+    ]);
+    let recTarBlob = makeTar([
+      { name: "inference.onnx", bytes: recModelBytes },
+      { name: "inference.yml", bytes: new TextEncoder().encode(configText) }
+    ]);
+    detModelBytes = null;
+    recModelBytes = null;
+    const detTarUrl = URL.createObjectURL(detTarBlob);
+    const recTarUrl = URL.createObjectURL(recTarBlob);
+    detTarBlob = null;
+    recTarBlob = null;
+    try {
+      setStatus("مدل‌ها دریافت شدند. در حال بارگذاری موتور WebAssembly و آماده‌سازی پردازشگر تصویر…");
+      ocrEngine = await PaddleOCR.create({
+        textDetectionModelName: DET_MODEL_NAME,
+        textDetectionModelAsset: { url: detTarUrl },
+        textRecognitionModelName: REC_MODEL_NAME,
+        textRecognitionModelAsset: { url: recTarUrl },
+        ortOptions: {
+          backend: "wasm",
+          wasmPaths: {
+            mjs: new URL("./vendor/ort-wasm-simd-threaded.jsep.mjs", window.location.href).href,
+            wasm: new URL("./vendor/ort-wasm-simd-threaded.jsep.wasm", window.location.href).href
+          },
+          numThreads: 1,
+          simd: true
+        },
+        textDetectionBatchSize: 1,
+        textRecognitionBatchSize: 2
+      });
+    } finally {
+      URL.revokeObjectURL(detTarUrl);
+      URL.revokeObjectURL(recTarUrl);
+    }
+    return ocrEngine;
+  })();
+  try { return await initializationPromise; }
+  finally { initializationPromise = null; }
+}
+
+// PaddleOCR's official Arabic CTC decoder reverses Arabic-script character groups
+// while keeping Latin/digit runs intact. The JS SDK's inline-dictionary path
+// does not currently apply that Arabic-specific post-processing.
+function restoreArabicReadingOrder(text) {
+  // OCR returns Arabic-script phrases in reversed reading order.
+  // Reverse word order inside each RTL/numeric run, then reverse Arabic
+  // characters within each word. Numeric tokens and Latin runs stay intact.
+  const arabicChars = /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FC\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+  const digitChars = /[0-9٠-٩۰-۹]/;
+  const hasArabic = token => arabicChars.test(token);
+  const isNumeric = token => digitChars.test(token) && !hasArabic(token);
+  const tokens = String(text || "").match(/\S+|\s+/g) || [];
+  const output = [];
+  let words = [];
+  let separators = [];
+  let pendingSpace = "";
+
+  function flushRun() {
+    if (!words.length) return;
+    const reversedWords = words.slice().reverse().map(token => {
+      if (hasArabic(token) && !digitChars.test(token)) return Array.from(token).reverse().join("");
+      return token;
+    });
+    let rebuilt = "";
+    for (let i = 0; i < reversedWords.length; i++) {
+      if (i > 0) rebuilt += separators[i - 1] || " ";
+      rebuilt += reversedWords[i];
+    }
+    output.push(rebuilt);
+    words = [];
+    separators = [];
+  }
+
+  for (const token of tokens) {
+    if (/^\s+$/.test(token)) {
+      if (words.length) pendingSpace += token;
+      else output.push(token);
+      continue;
+    }
+    if (hasArabic(token) || isNumeric(token)) {
+      if (words.length && pendingSpace) separators.push(pendingSpace);
+      else if (!words.length && pendingSpace) output.push(pendingSpace);
+      pendingSpace = "";
+      words.push(token);
+    } else {
+      flushRun();
+      if (pendingSpace) output.push(pendingSpace);
+      pendingSpace = "";
+      output.push(token);
+    }
+  }
+  flushRun();
+  if (pendingSpace) output.push(pendingSpace);
+  return output.join("").replace(/[يى]/g, "ی").replace(/ك/g, "ک");
+}
+
+
+const priceDebugEl = document.getElementById("priceDebug");
+const memoryDebugEl = document.getElementById("memoryDebug");
+
+function getItemBounds(item) {
+  const points = item && Array.isArray(item.poly) ? item.poly : [];
+  if (!points.length) return null;
+  const xs = points.map(point => Number(point[0]));
+  const ys = points.map(point => Number(point[1]));
+  if (![...xs, ...ys].every(Number.isFinite)) return null;
+  return {
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+    bottom: Math.max(...ys)
+  };
+}
+
+function normalizedPersianText(text) {
+  return restoreArabicReadingOrder(text)
+    .replace(/[يى]/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function runFieldSecondPass(engine, items, labelPattern, debugEl, fieldName) {
+  debugEl.textContent = "در حال بازخوانی اختصاصی «" + fieldName + "»…";
+  const labelItem = items.find(item => {
+    const text = normalizedPersianText(item.text);
+    const reversedText = Array.from(text).reverse().join("");
+    // Arabic-script OCR may return Persian labels with character order reversed.
+    // Match either representation without changing the source text or numeric runs.
+    return labelPattern.test(text) || labelPattern.test(reversedText);
+  });
+  if (!labelItem) {
+    debugEl.textContent = "برچسب «" + fieldName + "» در OCR پیدا نشد.";
+    return null;
+  }
+  const labelBounds = getItemBounds(labelItem);
+  if (!labelBounds) {
+    debugEl.textContent = "مختصات برچسب «" + fieldName + "» معتبر نیست.";
+    return null;
+  }
+  const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
+  const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
+  const rowCandidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
+    .filter(entry => entry.bounds && entry.item !== labelItem)
+    .map(entry => {
+      const overlap = Math.max(0,
+        Math.min(labelBounds.bottom, entry.bounds.bottom) -
+        Math.max(labelBounds.top, entry.bounds.top));
+      const minHeight = Math.max(1, Math.min(
+        labelBounds.bottom - labelBounds.top,
+        entry.bounds.bottom - entry.bounds.top
+      ));
+      const centerX = (entry.bounds.left + entry.bounds.right) / 2;
+      return {
+        ...entry,
+        overlapRatio: overlap / minHeight,
+        centerX,
+        sideOfLabel: centerX < labelCenterX ? "left" : "right"
+      };
+    });
+  const alignedCandidates = rowCandidates.filter(entry => entry.overlapRatio >= 0.35);
+  const candidates = alignedCandidates
+    .filter(entry => entry.sideOfLabel === "left")
+    .sort((a, b) => b.overlapRatio - a.overlapRatio ||
+      ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
+
+  // Keep the legacy narrow pass diagnostic even when its left-of-label
+  // heuristic finds nothing; in that case OCR the label area, but never
+  // treat that fallback crop as a selected price region.
+  const candidate = candidates[0] || { item: labelItem, bounds: labelBounds };
+  const bounds = candidate.bounds;
+  const padX = Math.max(10, Math.round(labelHeight * 0.22));
+  const padY = Math.max(8, Math.round(labelHeight * 0.18));
+  const sx = Math.max(0, Math.floor(bounds.left - padX));
+  const sy = Math.max(0, Math.floor(bounds.top - padY));
+  const ex = Math.min(previewEl.naturalWidth, Math.ceil(bounds.right + padX));
+  const ey = Math.min(previewEl.naturalHeight, Math.ceil(bounds.bottom + padY));
+  const cropWidth = Math.max(1, ex - sx);
+  const cropHeight = Math.max(1, ey - sy);
+  const scale = 2.5;
+  const bitmap = await createImageBitmap(selectedFile);
+  try {
+    const plainCanvas = document.createElement("canvas");
+    plainCanvas.width = Math.round(cropWidth * scale);
+    plainCanvas.height = Math.round(cropHeight * scale);
+    const plainContext = plainCanvas.getContext("2d", { willReadFrequently: true });
+    plainContext.imageSmoothingEnabled = true;
+    plainContext.imageSmoothingQuality = "high";
+    plainContext.drawImage(bitmap, sx, sy, cropWidth, cropHeight,
+      0, 0, plainCanvas.width, plainCanvas.height);
+
+    const contrastCanvas = document.createElement("canvas");
+    contrastCanvas.width = plainCanvas.width;
+    contrastCanvas.height = plainCanvas.height;
+    const contrastContext = contrastCanvas.getContext("2d", { willReadFrequently: true });
+    contrastContext.drawImage(plainCanvas, 0, 0);
+    const pixels = contrastContext.getImageData(0, 0, contrastCanvas.width, contrastCanvas.height);
+    const data = pixels.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      const enhanced = Math.max(0, Math.min(255, (gray - 128) * 1.3 + 128));
+      data[i] = enhanced;
+      data[i + 1] = enhanced;
+      data[i + 2] = enhanced;
+    }
+    contrastContext.putImageData(pixels, 0, 0);
+
+    const adaptiveCanvas = document.createElement("canvas");
+    adaptiveCanvas.width = plainCanvas.width;
+    adaptiveCanvas.height = plainCanvas.height;
+    const adaptiveContext = adaptiveCanvas.getContext("2d", { willReadFrequently: true });
+    adaptiveContext.drawImage(plainCanvas, 0, 0);
+    const adaptivePixels = adaptiveContext.getImageData(0, 0, adaptiveCanvas.width, adaptiveCanvas.height);
+    const adaptiveData = adaptivePixels.data;
+    const imageWidth = adaptiveCanvas.width;
+    const imageHeight = adaptiveCanvas.height;
+    const integralWidth = imageWidth + 1;
+    const integral = new Float64Array(integralWidth * (imageHeight + 1));
+    const grayValues = new Uint8Array(imageWidth * imageHeight);
+    for (let y = 0; y < imageHeight; y++) {
+      let rowSum = 0;
+      for (let x = 0; x < imageWidth; x++) {
+        const pixelIndex = (y * imageWidth + x) * 4;
+        const gray = Math.round(
+          0.299 * adaptiveData[pixelIndex] +
+          0.587 * adaptiveData[pixelIndex + 1] +
+          0.114 * adaptiveData[pixelIndex + 2]
+        );
+        grayValues[y * imageWidth + x] = gray;
+        rowSum += gray;
+        integral[(y + 1) * integralWidth + (x + 1)] =
+          integral[y * integralWidth + (x + 1)] + rowSum;
+      }
+    }
+    const thresholdRadius = 25;
+    const thresholdBias = 5;
+    for (let y = 0; y < imageHeight; y++) {
+      const y1 = Math.max(0, y - thresholdRadius);
+      const y2 = Math.min(imageHeight - 1, y + thresholdRadius);
+      for (let x = 0; x < imageWidth; x++) {
+        const x1 = Math.max(0, x - thresholdRadius);
+        const x2 = Math.min(imageWidth - 1, x + thresholdRadius);
+        const count = (x2 - x1 + 1) * (y2 - y1 + 1);
+        const sum =
+          integral[(y2 + 1) * integralWidth + (x2 + 1)] -
+          integral[y1 * integralWidth + (x2 + 1)] -
+          integral[(y2 + 1) * integralWidth + x1] +
+          integral[y1 * integralWidth + x1];
+        const localMean = sum / count;
+        const gray = grayValues[y * imageWidth + x];
+        const binary = gray < localMean - thresholdBias ? 0 : 255;
+        const pixelIndex = (y * imageWidth + x) * 4;
+        adaptiveData[pixelIndex] = binary;
+        adaptiveData[pixelIndex + 1] = binary;
+        adaptiveData[pixelIndex + 2] = binary;
+        adaptiveData[pixelIndex + 3] = 255;
+      }
+    }
+    adaptiveContext.putImageData(adaptivePixels, 0, 0);
+
+    const canvases = [plainCanvas, contrastCanvas, adaptiveCanvas];
+    const variantNames = [
+      "برش بزرگ‌نمایی‌شده",
+      "برش با کنتراست بیشتر",
+      "سیاه‌وسفید با آستانه‌گذاری تطبیقی"
+    ];
+    let priceRowBounds = null;
+    let priceRowCanvasInfo = null;
+    let priceValueBounds = null;
+    let priceValueCanvasInfo = null;
+    if (fieldName === "قیمت") {
+      const rowPad = Math.max(8, Math.round(labelHeight * 0.8));
+      const rowTop = Math.max(0, Math.floor(labelBounds.top - rowPad));
+      const rowBottom = Math.min(
+        previewEl.naturalHeight,
+        Math.ceil(labelBounds.bottom + rowPad)
+      );
+      // Diagnostic-only full-width strip: retain both sides of the label so
+      // RTL/LTR layout assumptions cannot discard adjacent text or digits.
+      priceRowBounds = {
+        left: 0,
+        top: rowTop,
+        right: previewEl.naturalWidth,
+        bottom: rowBottom
+      };
+      const rowSourceWidth = Math.max(1, priceRowBounds.right - priceRowBounds.left);
+      const rowSourceHeight = Math.max(1, priceRowBounds.bottom - priceRowBounds.top);
+      // Bound diagnostic canvas memory and dimensions on large screenshots.
+      // Keep the intended enlargement when safe; otherwise downscale only
+      // this diagnostic strip. It never participates in price selection.
+      const maxDiagnosticPixels = 12 * 1024 * 1024;
+      const maxDiagnosticDimension = 8192;
+      const safeRowScale = Math.min(
+        scale,
+        maxDiagnosticDimension / rowSourceWidth,
+        maxDiagnosticDimension / rowSourceHeight,
+        Math.sqrt(maxDiagnosticPixels / (rowSourceWidth * rowSourceHeight))
+      );
+      const rowCanvas = document.createElement("canvas");
+      rowCanvas.width = Math.max(1, Math.floor(rowSourceWidth * safeRowScale));
+      rowCanvas.height = Math.max(1, Math.floor(rowSourceHeight * safeRowScale));
+      const rowContext = rowCanvas.getContext("2d", { willReadFrequently: true });
+      if (!rowContext) throw new Error("امکان ساخت بوم تشخیصی ردیف قیمت وجود ندارد.");
+      rowContext.imageSmoothingEnabled = true;
+      rowContext.imageSmoothingQuality = "high";
+      rowContext.drawImage(
+        bitmap,
+        priceRowBounds.left,
+        priceRowBounds.top,
+        rowSourceWidth,
+        rowSourceHeight,
+        0,
+        0,
+        rowCanvas.width,
+        rowCanvas.height
+      );
+      priceRowCanvasInfo = {
+        width: rowCanvas.width,
+        height: rowCanvas.height,
+        scale: Number(safeRowScale.toFixed(4)),
+        pixelCount: rowCanvas.width * rowCanvas.height,
+        maxDiagnosticPixels,
+        maxDiagnosticDimension
+      };
+      canvases.push(rowCanvas);
+      variantNames.push("نوار تشخیصی تمام عرض ردیف قیمت");
+
+      // Final price-region attempt: OCR the complete value side of the price
+      // label as one continuous strip. Avoid arbitrary splits and single-box
+      // selection that can sever currency words or digit groups.
+      const valueGap = Math.max(3, Math.round(labelHeight * 0.08));
+      const valueRight = Math.max(1, Math.min(
+        previewEl.naturalWidth,
+        Math.floor(labelBounds.left - valueGap)
+      ));
+      priceValueBounds = {
+        left: 0,
+        top: rowTop,
+        right: valueRight,
+        bottom: rowBottom
+      };
+      const valueSourceWidth = Math.max(1, priceValueBounds.right - priceValueBounds.left);
+      const valueSourceHeight = Math.max(1, priceValueBounds.bottom - priceValueBounds.top);
+      const safeValueScale = Math.min(
+        3.5,
+        maxDiagnosticDimension / valueSourceWidth,
+        maxDiagnosticDimension / valueSourceHeight,
+        Math.sqrt(maxDiagnosticPixels / (valueSourceWidth * valueSourceHeight))
+      );
+      const valueCanvas = document.createElement("canvas");
+      valueCanvas.width = Math.max(1, Math.floor(valueSourceWidth * safeValueScale));
+      valueCanvas.height = Math.max(1, Math.floor(valueSourceHeight * safeValueScale));
+      const valueContext = valueCanvas.getContext("2d", { willReadFrequently: true });
+      if (!valueContext) throw new Error("امکان ساخت برش کامل سمت مقدار قیمت وجود ندارد.");
+      valueContext.imageSmoothingEnabled = true;
+      valueContext.imageSmoothingQuality = "high";
+      valueContext.drawImage(
+        bitmap,
+        priceValueBounds.left,
+        priceValueBounds.top,
+        valueSourceWidth,
+        valueSourceHeight,
+        0,
+        0,
+        valueCanvas.width,
+        valueCanvas.height
+      );
+      priceValueCanvasInfo = {
+        width: valueCanvas.width,
+        height: valueCanvas.height,
+        scale: Number(safeValueScale.toFixed(4)),
+        pixelCount: valueCanvas.width * valueCanvas.height,
+        maxDiagnosticPixels,
+        maxDiagnosticDimension
+      };
+      canvases.push(valueCanvas);
+      variantNames.push("برش پیوسته تمام سمت مقدار قیمت");
+    }
+    // For internal memory, also OCR the full value-side row. The detector's
+    // original box can be too tight around Persian text and split/miss digits.
+    if (fieldName === "حافظه داخلی") {
+      const wideRight = Math.max(1, Math.min(
+        previewEl.naturalWidth,
+        Math.ceil(labelBounds.left - padX)
+      ));
+      const wideCanvas = document.createElement("canvas");
+      wideCanvas.width = Math.round(wideRight * scale);
+      wideCanvas.height = Math.round(cropHeight * scale);
+      const wideContext = wideCanvas.getContext("2d", { willReadFrequently: true });
+      wideContext.imageSmoothingEnabled = true;
+      wideContext.imageSmoothingQuality = "high";
+      wideContext.drawImage(bitmap, 0, sy, wideRight, cropHeight,
+        0, 0, wideCanvas.width, wideCanvas.height);
+      canvases.push(wideCanvas);
+      variantNames.push("برش گسترده تمام ردیف حافظه");
+    }
+
+    const results = await engine.predict(canvases, {
+      textDetLimitSideLen: 1280,
+      textDetLimitType: "max",
+      textDetMaxSideLimit: 4000
+    });
+    const passes = results.map((result, index) => ({
+      variant: variantNames[index],
+      items: (result.items || []).map(item => ({
+        text: normalizedPersianText(item.text),
+        rawText: item.text,
+        score: item.score
+      }))
+    }));
+    const digitPattern = /[0-9٠-٩۰-۹]/g;
+    let best = null;
+    let priceDecision = null;
+
+    if (fieldName === "قیمت") {
+      const normalizeDigits = value => String(value || "")
+        .replace(/[۰-۹]/g, ch => String(ch.charCodeAt(0) - 0x06F0))
+        .replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+
+      function extractPriceCandidates(text, score, source) {
+        const normalized = normalizeDigits(text);
+        const tokens = normalized.match(/[0-9](?:[0-9\s,٬،.٫]*[0-9])?/g) || [];
+        return tokens.map(token => {
+          const digits = token.replace(/[^0-9]/g, "");
+          const separators = token.match(/[\s,٬،.٫]/g) || [];
+          const groups = token.trim().split(/[\s,٬،.٫]+/).filter(Boolean);
+          const hasSeparators = separators.length > 0;
+          const validGrouping = !hasSeparators ||
+            (groups.length >= 2 && groups[0].length >= 1 && groups[0].length <= 3 &&
+             groups.slice(1).every(group => group.length === 3));
+          const validLength = digits.length >= 5 && digits.length <= 12;
+          const nonZeroValue = /[1-9]/.test(digits);
+          return {
+            source,
+            rawText: text,
+            token: token.trim(),
+            digits,
+            value: validLength && validGrouping && nonZeroValue ? digits : null,
+            score: Number(score) || 0,
+            validLength,
+            validGrouping,
+            nonZeroValue,
+            structurallyValid: validLength && validGrouping && nonZeroValue
+          };
+        }).filter(item => item.digits.length > 0);
+      }
+
+      // The full-row OCR is diagnostic-only. Keep it visible in the report,
+      // but exclude it from the legacy candidate/consensus decision path.
+      const priceDecisionPasses = passes.filter(pass =>
+        pass.variant !== "نوار تشخیصی تمام عرض ردیف قیمت"
+      );
+      const priceCandidates = [
+        ...extractPriceCandidates(candidate.item.text, candidate.item.score, "OCR اصلی"),
+        ...priceDecisionPasses.flatMap(pass => pass.items.flatMap(item =>
+          extractPriceCandidates(item.rawText, item.score, pass.variant)
+        ))
+      ];
+      const semanticPatterns = [
+        { state: "fixed_or_cut_price", pattern: /مقطوع/ },
+        { state: "negotiable", pattern: /توافقی/ },
+        { state: "free", pattern: /رایگان/ },
+        { state: "contact_for_price", pattern: /تماس\s*بگیرید/ }
+      ];
+      const semanticObservations = [
+        ...rowCandidates.map(entry => ({
+          source: "OCR اصلی - ردیف قیمت",
+          text: entry.item.text,
+          score: entry.item.score,
+          bounds: entry.bounds
+        })),
+        ...passes.flatMap(pass => pass.items.map(item => ({
+          source: pass.variant,
+          text: item.rawText,
+          score: item.score,
+          bounds: null
+        })))
+      ];
+      const semanticSignals = semanticObservations.flatMap(item => {
+        const text = normalizedPersianText(item.text);
+        const reversed = Array.from(text).reverse().join("");
+        return semanticPatterns
+          .filter(entry => entry.pattern.test(text) || entry.pattern.test(reversed))
+          .map(entry => ({
+            source: item.source,
+            state: entry.state,
+            text: item.text,
+            score: item.score,
+            bounds: item.bounds
+          }));
+      });
+      const validCandidates = priceCandidates.filter(item => item.structurallyValid);
+      const valueGroups = new Map();
+      for (const item of validCandidates) {
+        if (!valueGroups.has(item.value)) valueGroups.set(item.value, []);
+        valueGroups.get(item.value).push(item);
+      }
+      const consensus = [...valueGroups.entries()]
+        .map(([value, entries]) => ({
+          value,
+          count: entries.length,
+          sources: [...new Set(entries.map(entry => entry.source))],
+          entries,
+          averageScore: entries.reduce((sum, entry) => sum + entry.score, 0) / entries.length
+        }))
+        .filter(group => group.sources.length >= 2)
+        .sort((a, b) => b.sources.length - a.sources.length ||
+          b.count - a.count || b.averageScore - a.averageScore);
+
+      if (consensus.length === 1 ||
+          (consensus.length > 1 && consensus[0].sources.length > consensus[1].sources.length)) {
+        const winner = consensus[0];
+        const chosen = winner.entries.slice().sort((a, b) => b.score - a.score)[0];
+        best = {
+          text: chosen.rawText,
+          digits: winner.value,
+          score: chosen.score,
+          status: "corroborated_across_preprocessing_variants_not_independent",
+          consensusSources: winner.sources
+        };
+        priceDecision = "هم‌خوانی در چند نسخه پیش‌پردازش؛ این بازخوانی‌ها مستقل نیستند و قیمت همچنان نیازمند تأیید دستی است";
+      } else {
+        priceDecision = validCandidates.length === 0
+          ? "هیچ عدد قیمت با ساختار معتبر پیدا نشد"
+          : "نتایج معتبر بین بازخوانی‌ها توافق کافی ندارند؛ قیمت نیازمند بررسی دستی است";
+      }
+
+      debugEl.textContent = JSON.stringify({
+        field: fieldName,
+        label: normalizedPersianText(labelItem.text),
+        sourceText: candidate.item.text,
+        sourceScore: candidate.item.score,
+        cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+        narrowCropFallbackUsed: candidates.length === 0,
+        labelBounds,
+        priceRowBounds,
+        priceRowCanvasInfo,
+        priceValueBounds,
+        priceValueCanvasInfo,
+        candidateRegions: rowCandidates.map(entry => ({
+          text: entry.item.text,
+          score: entry.item.score,
+          bounds: entry.bounds,
+          overlapRatio: Number(entry.overlapRatio.toFixed(3)),
+          sideOfLabel: entry.sideOfLabel
+        })),
+        semanticSignals,
+        passes,
+        priceCandidates,
+        validCandidates,
+        valueGroups: [...valueGroups.entries()].map(([value, entries]) => ({
+          value,
+          sources: [...new Set(entries.map(entry => entry.source))],
+          count: entries.length
+        })),
+        decision: priceDecision,
+        selected: best
+      }, null, 2);
+      return best ? {
+        text: best.text,
+        digits: best.digits,
+        score: best.score,
+        status: best.status,
+        consensusSources: best.consensusSources
+      } : {
+        status: "needs_manual_review",
+        reason: priceDecision,
+        candidates: priceCandidates
+      };
+    }
+
+    const candidatesText = passes.flatMap(pass => pass.items.map(item => ({
+      ...item,
+      digits: (item.rawText.match(digitPattern) || []).join("")
+    }))).filter(item => item.digits.length > 0);
+    const eligibleCandidates = candidatesText
+      .filter(item => item.digits.length >= 2 && Number(item.score) >= 0.60);
+    best = eligibleCandidates.sort((a, b) =>
+      b.digits.length - a.digits.length || Number(b.score) - Number(a.score)
+    )[0] || null;
+
+    debugEl.textContent = JSON.stringify({
+      field: fieldName,
+      label: normalizedPersianText(labelItem.text),
+      sourceText: candidate.item.text,
+      sourceScore: candidate.item.score,
+      cropBounds: { left: sx, top: sy, right: ex, bottom: ey },
+      selectionPolicy: "highest vertical overlap among OCR boxes left of the price label",
+      candidateRegions: alignedCandidates.map(entry => ({
+        text: entry.item.text,
+        score: entry.item.score,
+        bounds: entry.bounds,
+        overlapRatio: Number(entry.overlapRatio.toFixed(3)),
+        sideOfLabel: entry.sideOfLabel
+      })),
+      passes,
+      selected: best
+    }, null, 2);
+    return best ? { text: best.rawText, digits: best.digits, score: Number(best.score) } : null;
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") bitmap.close();
+  }
+}
+
+async function runPriceSecondPass(engine, items) {
+  return runFieldSecondPass(engine, items, /قیمت/, priceDebugEl, "قیمت");
+}
+
+async function runMemorySecondPass(engine, items) {
+  return runFieldSecondPass(engine, items, /حافظه\s*داخلی/, memoryDebugEl, "حافظه داخلی");
+}
+
+const priceSplitDebugEl = document.getElementById("priceSplitDebug");
+
+async function runPriceSplitDiagnostic(engine, items) {
+  priceSplitDebugEl.textContent = "در حال آماده‌سازی دو برش هندسی قیمت…";
+  const labelItem = items.find(item => {
+    const text = normalizedPersianText(item.text);
+    const reversedText = Array.from(text).reverse().join("");
+    return /قیمت/.test(text) || /قیمت/.test(reversedText);
+  });
+  if (!labelItem) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "label_not_found",
+      message: "برچسب قیمت در OCR اصلی پیدا نشد؛ امکان تعیین ناحیه قیمت وجود ندارد."
+    }, null, 2);
+    return;
+  }
+  const labelBounds = getItemBounds(labelItem);
+  if (!labelBounds) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "invalid_label_bounds"
+    }, null, 2);
+    return;
+  }
+  const labelCenterX = (labelBounds.left + labelBounds.right) / 2;
+  const labelHeight = Math.max(1, labelBounds.bottom - labelBounds.top);
+  const candidates = items.map(item => ({ item, bounds: getItemBounds(item) }))
+    .filter(entry => entry.bounds && entry.item !== labelItem)
+    .map(entry => {
+      const overlap = Math.max(0,
+        Math.min(labelBounds.bottom, entry.bounds.bottom) -
+        Math.max(labelBounds.top, entry.bounds.top));
+      const minHeight = Math.max(1, Math.min(
+        labelBounds.bottom - labelBounds.top,
+        entry.bounds.bottom - entry.bounds.top
+      ));
+      return {
+        ...entry,
+        overlapRatio: overlap / minHeight,
+        centerX: (entry.bounds.left + entry.bounds.right) / 2
+      };
+    })
+    .filter(entry => entry.centerX < labelCenterX && entry.overlapRatio >= 0.35)
+    .sort((a, b) => b.overlapRatio - a.overlapRatio ||
+      ((b.bounds.right - b.bounds.left) - (a.bounds.right - a.bounds.left)));
+  if (!candidates.length) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "price_value_region_not_found",
+      label: normalizedPersianText(labelItem.text)
+    }, null, 2);
+    return;
+  }
+
+  const bounds = candidates[0].bounds;
+  const padX = Math.max(10, Math.round(labelHeight * 0.22));
+  const padY = Math.max(8, Math.round(labelHeight * 0.18));
+  const sx = Math.max(0, Math.floor(bounds.left - padX));
+  const sy = Math.max(0, Math.floor(bounds.top - padY));
+  const ex = Math.min(previewEl.naturalWidth, Math.ceil(bounds.right + padX));
+  const ey = Math.min(previewEl.naturalHeight, Math.ceil(bounds.bottom + padY));
+  const cropWidth = Math.max(1, ex - sx);
+  const cropHeight = Math.max(1, ey - sy);
+  const splitX = Math.max(1, Math.min(cropWidth - 1, Math.round(cropWidth * 0.38)));
+  const overlap = Math.max(2, Math.round(cropWidth * 0.06));
+  const scale = 3.5;
+  let bitmap = null;
+  try {
+    bitmap = await createImageBitmap(selectedFile);
+    const makeCrop = (left, width) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(cropHeight * scale));
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      context.drawImage(bitmap, sx + left, sy, width, cropHeight,
+        0, 0, canvas.width, canvas.height);
+      return canvas;
+    };
+    // This is only a geometric split for diagnosis. Text, currency labels,
+    // and digit groups may cross either boundary; do not infer semantic parts.
+    const firstWidth = Math.min(cropWidth, splitX + overlap);
+    const restLeft = Math.max(0, splitX - overlap);
+    const restWidth = cropWidth - restLeft;
+    const firstCanvas = makeCrop(0, firstWidth);
+    const restCanvas = makeCrop(restLeft, restWidth);
+    const results = await engine.predict([firstCanvas, restCanvas], {
+      textDetLimitSideLen: 1280,
+      textDetLimitType: "max",
+      textDetMaxSideLimit: 4000
+    });
+    const serialize = result => (result.items || []).map(item => ({
+      rawText: item.text,
+      normalizedText: normalizedPersianText(item.text),
+      score: item.score,
+      poly: item.poly || null
+    }));
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "completed",
+      note: "این خروجی تشخیصی است و در منطق تأیید قیمت استفاده نمی‌شود.",
+      sourceImage: {
+        name: selectedFile.name,
+        width: previewEl.naturalWidth,
+        height: previewEl.naturalHeight
+      },
+      originalPriceCrop: { left: sx, top: sy, right: ex, bottom: ey, width: cropWidth, height: cropHeight },
+      split: {
+        direction: "left_to_right",
+        leftCrop: "برش هندسی سمت چپ؛ بدون فرض معنایی",
+        rightCrop: "برش هندسی سمت راست؛ بدون فرض معنایی",
+        splitAt: splitX,
+        overlapPixels: overlap,
+        scale
+      },
+      leftCrop: {
+        crop: { left: 0, width: firstWidth },
+        items: serialize(results[0] || {})
+      },
+      rightCrop: {
+        crop: { left: restLeft, width: restWidth },
+        items: serialize(results[1] || {})
+      }
+    }, null, 2);
+  } catch (error) {
+    priceSplitDebugEl.textContent = JSON.stringify({
+      experiment: 21,
+      status: "error",
+      message: error && error.message ? error.message : String(error)
+    }, null, 2);
+  } finally {
+    if (bitmap && typeof bitmap.close === "function") bitmap.close();
+  }
+}
+
+fileEl.addEventListener("change", () => {
+  selectedFiles = Array.from(fileEl.files || []);
+  selectedFile = selectedFiles[0] || null;
+  runBtn.disabled = selectedFiles.length === 0;
+  outputEl.textContent = selectedFiles.length
+    ? selectedFiles.length + " تصویر انتخاب شده است؛ هنوز پردازشی انجام نشده است."
+    : "هنوز تصویری انتخاب نشده است.";
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = null;
+  }
+  if (selectedFile) {
+    previewObjectUrl = URL.createObjectURL(selectedFile);
+    previewEl.src = previewObjectUrl;
+    previewEl.hidden = false;
+  } else {
+    previewEl.removeAttribute("src");
+    previewEl.hidden = true;
+  }
+});
+
+runBtn.addEventListener("click", async () => {
+  const files = selectedFiles.slice();
+  if (!files.length) return;
+  runBtn.disabled = true;
+  const usageRequestId = crypto.randomUUID();
+  activeUsageRequestId = usageRequestId;
+  activeUsageImageCount = files.length;
+  activeUsageSessionToken = null;
+  usageTerminalEventSent = false;
+  activeUsageTerminalEventId = crypto.randomUUID();
+  usageEventQueue = Promise.resolve();
+  const usageSessionPromise = createUsageSession(usageRequestId).catch(error => {
+    console.warn("B2T-OCR telemetry security session unavailable; OCR will continue without telemetry:", error);
+    return null;
+  });
+  const outputReports = [];
+  const debugReports = [];
+  const priceReports = [];
+  const priceSplitReports = [];
+  const memoryReports = [];
+  let succeeded = 0;
+  let failed = 0;
+
+  outputEl.textContent = "در حال آماده‌سازی موتور OCR…";
+  debugEl.textContent = "در انتظار پردازش تصاویر…";
+  priceDebugEl.textContent = "در انتظار بازخوانی قیمت…";
+  priceSplitDebugEl.textContent = "در انتظار اجرای آزمایش ۲۱…";
+  memoryDebugEl.textContent = "در انتظار بازخوانی حافظه داخلی…";
+
+  try {
+    const engine = await initializeOcr();
+    activeUsageSessionToken = await usageSessionPromise;
+    if (activeUsageSessionToken) {
+      usageEventQueue = usageEventQueue
+        .then(() => sendUsageEvent(usageRequestId, "reserved", files.length, {
+          phase: "user_started",
+          engine: "PaddleOCR-browser"
+        }))
+        .then(() => sendUsageEvent(usageRequestId, "sent", files.length, {
+          phase: "local_ocr_started",
+          engine: "PaddleOCR-browser"
+        }));
+    }
+
+    for (let index = 0; index < files.length; index++) {
+      const file = files[index];
+      selectedFile = file;
+      setStatus("در حال پردازش تصویر " + (index + 1) + " از " + files.length + ": " + file.name);
+
+      try {
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = URL.createObjectURL(file);
+        previewEl.src = previewObjectUrl;
+        previewEl.hidden = false;
+        await previewEl.decode();
+
+        outputEl.textContent = "تصویر " + (index + 1) + " از " + files.length + " در حال پردازش است…";
+        debugEl.textContent = "در حال جمع‌آوری جزئیات تصویر " + (index + 1) + "…";
+        priceDebugEl.textContent = "در حال بازخوانی قیمت تصویر " + (index + 1) + "…";
+        priceSplitDebugEl.textContent = "در حال اجرای آزمایش ۲۱ تصویر " + (index + 1) + "…";
+        memoryDebugEl.textContent = "در حال بازخوانی حافظه تصویر " + (index + 1) + "…";
+
+        const [result] = await engine.predict(selectedFile);
+        const items = result.items || [];
+        const metrics = result.metrics || {};
+        const priceResult = await runPriceSecondPass(engine, items);
+        await runPriceSplitDiagnostic(engine, items);
+        const memoryResult = await runMemorySecondPass(engine, items);
+
+        const lines = items.map(item => restoreArabicReadingOrder(item.text));
+        if (priceResult && priceResult.status === "independent_validation_passed") {
+          lines.push("قیمت (بازخوانی اختصاصی و تأییدشده): " + restoreArabicReadingOrder(priceResult.text));
+        } else {
+          lines.push("قیمت (بازخوانی اختصاصی): نیازمند تأیید دستی؛ هم‌خوانی نسخه‌های پیش‌پردازش به‌تنهایی تأیید مستقل محسوب نمی‌شود.");
+        }
+        const hasMemoryLabel = items.some(item => {
+          const text = normalizedPersianText(item.text);
+          return /حافظه\s*داخلی/.test(text) ||
+            /حافظه\s*داخلی/.test(Array.from(text).reverse().join(""));
+        });
+        if (hasMemoryLabel) {
+          if (memoryResult) {
+            lines.push("حافظه داخلی (بازخوانی اختصاصی): " + restoreArabicReadingOrder(memoryResult.text));
+          } else {
+            lines.push("حافظه داخلی (بازخوانی اختصاصی): نیازمند بررسی");
+          }
+        }
+
+        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\n" +
+          (lines.join("\n") || "متنی شناسایی نشد."));
+        debugReports.push({ file: file.name, metrics, itemCount: items.length, items,
+          fieldSecondPass: { price: priceResult, internalMemory: memoryResult } });
+        priceReports.push({ file: file.name, report: priceDebugEl.textContent });
+        priceSplitReports.push({ file: file.name, report: priceSplitDebugEl.textContent });
+        memoryReports.push({ file: file.name, report: memoryDebugEl.textContent });
+        succeeded++;
+      } catch (error) {
+        failed++;
+        const message = error && error.message ? error.message : String(error);
+        outputReports.push("========== تصویر " + (index + 1) + ": " + file.name + " ==========\nخطا: " + message);
+        debugReports.push({ file: file.name, error: message });
+        priceReports.push({ file: file.name, report: "برای این تصویر بازخوانی قیمت انجام نشد." });
+        priceSplitReports.push({ file: file.name, report: "برای این تصویر آزمایش ۲۱ انجام نشد." });
+        memoryReports.push({ file: file.name, report: "برای این تصویر بازخوانی حافظه انجام نشد." });
+      }
+      outputEl.textContent = outputReports.join("\n\n");
+    }
+
+    await usageEventQueue;
+    const terminalRecorded = await sendUsageEvent(
+      usageRequestId,
+      succeeded > 0 ? "completed" : "failed",
+      files.length,
+      {
+        engine: "PaddleOCR-browser",
+        succeeded,
+        failed,
+        partial: succeeded > 0 && failed > 0
+      },
+      succeeded > 0 ? null : "all_images_failed",
+      activeUsageTerminalEventId
+    );
+
+    if (terminalRecorded) {
+      usageTerminalEventSent = true;
+    } else if (sendUnknownUsageBeacon(
+      usageRequestId,
+      "terminal_event_delivery_failed",
+      activeUsageTerminalEventId
+    )) {
+      // sendBeacon=true means the browser accepted the fallback for delivery.
+      usageTerminalEventSent = true;
+    }
+    if (usageTerminalEventSent) {
+      activeUsageRequestId = null;
+      activeUsageSessionToken = null;
+    }
+
+    debugEl.textContent = JSON.stringify({ totalImages: files.length, succeeded, failed, images: debugReports }, null, 2);
+    priceDebugEl.textContent = JSON.stringify(priceReports, null, 2);
+    priceSplitDebugEl.textContent = JSON.stringify(priceSplitReports, null, 2);
+    memoryDebugEl.textContent = JSON.stringify(memoryReports, null, 2);
+    setStatus("پردازش مجموعه تصاویر تمام شد.\nتعداد تصاویر: " + files.length +
+      "\nموفق: " + succeeded + "\nناموفق: " + failed +
+      "\nمتن و قیمت‌های پیشنهادی را پیش از استفاده بررسی کن.");
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+
+    // OCR failures must be shown immediately; telemetry is best-effort only.
+    setStatus("آماده‌سازی موتور OCR ناموفق بود:\n" + message);
+    outputEl.textContent = "OCR اجرا نشد.";
+
+    if (activeUsageSessionToken && !usageTerminalEventSent) {
+      usageEventQueue = usageEventQueue
+        .then(async () => {
+          const failedRecorded = await sendUsageEvent(usageRequestId, "failed", files.length, {
+            phase: "ocr_initialization_or_batch_failure",
+            engine: "PaddleOCR-browser"
+          }, "ocr_initialization_failed", activeUsageTerminalEventId);
+          if (failedRecorded) {
+            usageTerminalEventSent = true;
+          } else if (sendUnknownUsageBeacon(
+            usageRequestId,
+            "failed_event_delivery_failed",
+            activeUsageTerminalEventId
+          )) {
+            usageTerminalEventSent = true;
+          }
+          if (usageTerminalEventSent && activeUsageRequestId === usageRequestId) {
+            activeUsageRequestId = null;
+            activeUsageSessionToken = null;
+          }
+          return failedRecorded;
+        })
+        .catch(error => {
+          console.warn("B2T-OCR failure telemetry could not be queued:", error);
+          return false;
+        });
+    } else {
+      // No verified session exists yet, so skip telemetry without waiting for Turnstile.
+      if (activeUsageRequestId === usageRequestId) {
+        activeUsageRequestId = null;
+        activeUsageSessionToken = null;
+      }
+    }
+  } finally {
+    runBtn.disabled = selectedFiles.length === 0;
+  }
+});
+
+(async () => {
+  try {
+    await loadLocalBundle();
+    if (typeof PaddleOCR !== "function" && typeof window.PaddleOCR === "function") {
+      PaddleOCR = window.PaddleOCR;
+    }
+    if (typeof PaddleOCR !== "function") {
+      throw new Error("کتابخانه دریافت و اجرا شد، اما تابع PaddleOCR در دسترس قرار نگرفت.");
+    }
+    setStatus("کتابخانه آماده است. با انتخاب تصویر، دکمه آزمایش فعال می‌شود.");
+  } catch (error) {
+    const message = error && error.message ? error.message : String(error);
+    setStatus("بارگذاری کتابخانه PaddleOCR ناموفق بود: " + message);
+    console.error("B2T-OCR PaddleOCR bundle initialization failed:", error);
+  }
+})();
+</script>
+</body>
+</html>
