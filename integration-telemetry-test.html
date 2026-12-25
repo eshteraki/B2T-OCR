@@ -349,9 +349,7 @@ function setDownloadStatus(label, message) {
 
 setStatus("در حال دریافت فایل محلی کتابخانه PaddleOCR…");
 async function loadLocalBundle(timeoutMs = 120000) {
-  let response = null;
-  let lastFetchError = null;
-  let objectUrl = null;
+  const EXPECTED_BUNDLE_BYTES = 10908161;
   const bundleSources = [
     {
       label: "فایل محلی شاخه جاری (Preview)",
@@ -360,105 +358,170 @@ async function loadLocalBundle(timeoutMs = 120000) {
     },
     {
       label: "سرور مستقیم GitHub (مسیر جایگزین)",
-      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/main/vendor/paddleocr.bundle.js",
-      timeoutMs: 90000
+      url: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/fix/preview-paddleocr-download-retry/vendor/paddleocr.bundle.js",
+      timeoutMs: 180000
     }
   ];
-  try {
-    for (const source of bundleSources) {
-      setStatus("در حال اتصال به " + source.label + " برای دریافت کتابخانه…");
-      const controller = new AbortController();
-      const fetchTimer = setTimeout(() => controller.abort(), source.timeoutMs);
-      try {
-        const candidate = await fetch(source.url, {
-          signal: controller.signal,
-          cache: "no-store"
-        });
-        if (!candidate.ok) {
-          throw new Error(source.label + " پاسخ HTTP " + candidate.status + " برگرداند.");
-        }
-        response = candidate;
-        setStatus("اتصال به " + source.label + " برقرار شد؛ دریافت فایل آغاز می‌شود…");
-        break;
-      } catch (sourceError) {
-        lastFetchError = sourceError && sourceError.name === "AbortError"
-          ? new Error("مهلت دریافت از " + source.label + " تمام شد.")
-          : sourceError;
-      } finally {
-        clearTimeout(fetchTimer);
-      }
-    }
-    if (!response) {
-      throw new Error("دریافت از هر دو مسیر ناموفق بود. آخرین خطا: " +
-        (lastFetchError && lastFetchError.message ? lastFetchError.message : String(lastFetchError || "نامشخص")));
-    }
-    const total = Number(response.headers.get("content-length")) || 0;
+
+  let bundleBlob = null;
+  let lastDownloadError = null;
+
+  for (const source of bundleSources) {
+    setStatus("در حال اتصال به " + source.label + " برای دریافت کتابخانه…");
+
+    const controller = new AbortController();
+    const fetchTimer = window.setTimeout(() => controller.abort(), source.timeoutMs);
+    let reader = null;
     const chunks = [];
     let received = 0;
-    if (response.body && response.body.getReader) {
-      const reader = response.body.getReader();
-      while (true) {
-        const part = await reader.read();
-        if (part.done) break;
-        chunks.push(part.value);
-        received += part.value.byteLength;
-        const progress = total
-          ? "دریافت فایل کتابخانه: " + (received / 1048576).toFixed(1) + " از " + (total / 1048576).toFixed(1) + " مگابایت"
-          : "دریافت فایل کتابخانه: " + (received / 1048576).toFixed(1) + " مگابایت";
-        setStatus(progress);
+
+    try {
+      const response = await fetch(source.url, {
+        signal: controller.signal,
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        throw new Error(source.label + " پاسخ HTTP " + response.status + " برگرداند.");
       }
-    } else {
-      const bytes = await response.arrayBuffer();
-      chunks.push(bytes);
-      received = bytes.byteLength;
-      setStatus("دریافت فایل کتابخانه کامل شد (" + (received / 1048576).toFixed(1) + " مگابایت).");
+
+      setStatus("اتصال به " + source.label + " برقرار شد؛ دریافت کامل فایل آغاز می‌شود…");
+
+      if (response.body && response.body.getReader) {
+        reader = response.body.getReader();
+
+        while (true) {
+          const part = await reader.read();
+          if (part.done) break;
+
+          chunks.push(part.value);
+          received += part.value.byteLength;
+
+          if (received > EXPECTED_BUNDLE_BYTES) {
+            throw new Error("حجم داده دریافتی از اندازه معتبر کتابخانه بیشتر شد؛ دریافت متوقف شد.");
+          }
+
+          // Fetch exposes the decompressed response body. Content-Length may
+          // describe the compressed Brotli transfer, so it is not a valid
+          // denominator for this progress counter.
+          setStatus(
+            "دریافت فایل کتابخانه: " +
+            (received / 1048576).toFixed(1) +
+            " از " +
+            (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(1) +
+            " مگابایت"
+          );
+        }
+      } else {
+        const bytes = await response.arrayBuffer();
+        chunks.push(bytes);
+        received = bytes.byteLength;
+        setStatus(
+          "دریافت فایل کتابخانه: " +
+          (received / 1048576).toFixed(1) +
+          " از " +
+          (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(1) +
+          " مگابایت"
+        );
+      }
+
+      if (received !== EXPECTED_BUNDLE_BYTES) {
+        throw new Error(
+          "دریافت فایل کامل نشد؛ " +
+          (received / 1048576).toFixed(2) +
+          " مگابایت از " +
+          (EXPECTED_BUNDLE_BYTES / 1048576).toFixed(2) +
+          " مگابایت دریافت شد."
+        );
+      }
+
+      bundleBlob = new Blob(chunks, { type: "text/javascript" });
+      chunks.length = 0;
+      setStatus(
+        "دریافت کامل شد (" +
+        (received / 1048576).toFixed(1) +
+        " مگابایت). اکنون مرورگر در حال اجرای کد کتابخانه است…"
+      );
+      lastDownloadError = null;
+      break;
+    } catch (sourceError) {
+      if (reader) {
+        try { await reader.cancel(); } catch (_) {}
+      }
+
+      lastDownloadError = sourceError && sourceError.name === "AbortError"
+        ? new Error("مهلت دریافت کامل فایل از " + source.label + " تمام شد.")
+        : sourceError;
+
+      setStatus(
+        "دریافت کامل از " + source.label + " ناموفق بود: " +
+        (lastDownloadError && lastDownloadError.message
+          ? lastDownloadError.message
+          : String(lastDownloadError)) +
+        "\nدر حال امتحان مسیر جایگزین…"
+      );
+    } finally {
+      window.clearTimeout(fetchTimer);
+      if (!bundleBlob) chunks.length = 0;
     }
-    if (!received) throw new Error("پاسخ سرور خالی بود؛ هیچ بایتی از فایل کتابخانه دریافت نشد.");
-    setStatus("دریافت کامل شد (" + (received / 1048576).toFixed(1) + " مگابایت). اکنون مرورگر در حال اجرای کد کتابخانه است…");
-    const bundleBlob = new Blob(chunks, { type: "text/javascript" });
-    objectUrl = URL.createObjectURL(bundleBlob);
+  }
+
+  if (!bundleBlob) {
+    throw new Error(
+      "دریافت کامل کتابخانه از هر دو مسیر ناموفق بود. آخرین خطا: " +
+      (lastDownloadError && lastDownloadError.message
+        ? lastDownloadError.message
+        : String(lastDownloadError || "نامشخص"))
+    );
+  }
+
+  const objectUrl = URL.createObjectURL(bundleBlob);
+  try {
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      const executionTimer = setTimeout(() => {
+      let settled = false;
+
+      const cleanup = () => {
+        window.clearTimeout(executionTimer);
+        window.removeEventListener("error", runtimeErrorHandler);
+        script.onload = null;
+        script.onerror = null;
+      };
+
+      const finish = (callback, value) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
         script.remove();
-        reject(new Error("فایل با موفقیت دریافت شد (" + (received / 1048576).toFixed(1) + " مگابایت)، اما اجرای کد آن در مرورگر بیش از ۱۲۰ ثانیه طول کشید."));
+        callback(value);
+      };
+
+      const executionTimer = window.setTimeout(() => {
+        finish(
+          reject,
+          new Error("فایل کامل دریافت شد، اما اجرای کد کتابخانه در مهلت مجاز تمام نشد.")
+        );
       }, timeoutMs);
-      script.src = objectUrl;
-      script.onload = () => {
-        clearTimeout(executionTimer);
-        resolve();
-      };
-      script.onerror = () => {
-        clearTimeout(executionTimer);
-        reject(new Error("فایل دریافت شد، اما مرورگر هنگام اجرای JavaScript کتابخانه خطا داد."));
-      };
-      window.addEventListener("error", function bundleRuntimeError(event) {
-        if (script.src === objectUrl && event.message) {
-          clearTimeout(executionTimer);
-          window.removeEventListener("error", bundleRuntimeError);
-          reject(new Error("خطای زمان اجرای bundle: " + event.message));
+
+      const runtimeErrorHandler = event => {
+        if (event.filename === objectUrl && event.message) {
+          finish(reject, new Error("خطای زمان اجرای bundle: " + event.message));
         }
-      }, { once: true });
+      };
+
+      window.addEventListener("error", runtimeErrorHandler);
+      script.src = objectUrl;
+      script.onload = () => finish(resolve);
+      script.onerror = () => finish(
+        reject,
+        new Error("فایل کامل دریافت شد، اما مرورگر هنگام اجرای JavaScript کتابخانه خطا داد.")
+      );
       document.head.appendChild(script);
     });
-  } catch (error) {
-    throw error;
   } finally {
-    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    URL.revokeObjectURL(objectUrl);
   }
 }
-try {
-  await loadLocalBundle();
-  PaddleOCR = window.PaddleOCRBundle && window.PaddleOCRBundle.PaddleOCR;
-  if (typeof PaddleOCR !== "function") {
-    throw new Error("فایل دریافت و اجرا شد، اما تابع PaddleOCR در window.PaddleOCRBundle پیدا نشد؛ ساختار خروجی bundle باید بررسی شود.");
-  }
-  setStatus("کتابخانه PaddleOCR دریافت و با موفقیت اجرا شد.");
-} catch (error) {
-  const detail = error && error.message ? error.message : String(error);
-  setStatus("خطا در بارگذاری کتابخانه محلی PaddleOCR:\n" + detail);
-}
-
 function writeString(view, offset, length, value) {
   const bytes = new TextEncoder().encode(value);
   view.set(bytes.subarray(0, length), offset);
@@ -522,12 +585,13 @@ async function initializeOcr() {
   if (initializationPromise) return initializationPromise;
   initializationPromise = (async () => {
     setStatus("سه فایل موردنیاز به‌صورت هم‌زمان دریافت می‌شوند؛ وضعیت هرکدام جداگانه نمایش داده می‌شود.");
-    const [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
+    let [detModelBytes, recModelBytes, dictBytes] = await Promise.all([
       fetchBytes(DET_MODEL_URL, "مدل تشخیص محل نوشته‌ها"),
       fetchBytes(REC_MODEL_URL, "مدل خواندن متن فارسی"),
       fetchBytes(DICT_URL, "فرهنگ حروف فارسی")
     ]);
     const dictText = new TextDecoder("utf-8").decode(dictBytes).replace(/\r/g, "");
+    dictBytes = null;
     const chars = dictText.split("\n");
     if (chars[chars.length - 1] === "") chars.pop();
     if (chars.length !== 747) throw new Error("تعداد حروف فرهنگ مدل با مقدار مورد انتظار (۷۴۷) برابر نیست: " + chars.length);
@@ -542,24 +606,36 @@ async function initializeOcr() {
       "    - DetResizeForTest:\n        resize_long: 960\n        limit_type: max\n        max_side_limit: 4000\n" +
       "    - NormalizeImage:\n        mean: [0.485, 0.456, 0.406]\n        std: [0.229, 0.224, 0.225]\n        scale: 1./255.\n" +
       "PostProcess:\n  name: DBPostProcess\n  thresh: 0.3\n  box_thresh: 0.6\n  max_candidates: 1000\n  unclip_ratio: 1.5\n";
-    const detTarBlob = makeTar([
+    let detTarBlob = makeTar([
       { name: "inference.onnx", bytes: detModelBytes },
       { name: "inference.yml", bytes: new TextEncoder().encode(detConfigText) }
     ]);
-    const recTarBlob = makeTar([
+    let recTarBlob = makeTar([
       { name: "inference.onnx", bytes: recModelBytes },
       { name: "inference.yml", bytes: new TextEncoder().encode(configText) }
     ]);
+    detModelBytes = null;
+    recModelBytes = null;
     const detTarUrl = URL.createObjectURL(detTarBlob);
     const recTarUrl = URL.createObjectURL(recTarBlob);
+    detTarBlob = null;
+    recTarBlob = null;
     try {
-      setStatus("مدل‌ها دریافت شدند. در حال ساخت موتور OCR و آماده‌سازی پردازشگر تصویر…");
+      setStatus("مدل‌ها دریافت شدند. در حال بارگذاری موتور WebAssembly و آماده‌سازی پردازشگر تصویر…");
       ocrEngine = await PaddleOCR.create({
         textDetectionModelName: DET_MODEL_NAME,
         textDetectionModelAsset: { url: detTarUrl },
         textRecognitionModelName: REC_MODEL_NAME,
         textRecognitionModelAsset: { url: recTarUrl },
-        ortOptions: { backend: "wasm", wasmPaths: { mjs: "https://cdn.jsdelivr.net/gh/eshteraki/B2T-OCR@feature/paddleocr-main-migration/vendor/ort-wasm-simd-threaded.jsep.mjs", wasm: "https://raw.githubusercontent.com/eshteraki/B2T-OCR/feature/paddleocr-main-migration/vendor/ort-wasm-simd-threaded.jsep.wasm" }, numThreads: 1, simd: true },
+        ortOptions: {
+          backend: "wasm",
+          wasmPaths: {
+            mjs: new URL("./vendor/ort-wasm-simd-threaded.jsep.mjs", window.location.href).href,
+            wasm: new URL("./vendor/ort-wasm-simd-threaded.jsep.wasm", window.location.href).href
+          },
+          numThreads: 1,
+          simd: true
+        },
         textDetectionBatchSize: 1,
         textRecognitionBatchSize: 2
       });
