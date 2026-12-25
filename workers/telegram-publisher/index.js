@@ -87,8 +87,15 @@ function imageMime(buffer) {
   return null;
 }
 async function telegram(env, method, body, timeout = 25000) {
+  let requestBody = body;
+  if (body && !(body instanceof FormData) && !(body instanceof URLSearchParams)) {
+    requestBody = new URLSearchParams();
+    for (const [key, value] of Object.entries(body)) {
+      requestBody.set(key, typeof value === "string" ? value : String(value));
+    }
+  }
   const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/" + method, {
-    method: "POST", body, signal: AbortSignal.timeout(timeout)
+    method: "POST", body: requestBody, signal: AbortSignal.timeout(timeout)
   });
   const data = await response.json();
   if (!response.ok || !data.ok) {
@@ -235,11 +242,11 @@ async function handle(request, env) {
     const s=await getSession(request,env); if(!s) return json({success:false,error:"unauthorized"},401,corsHeaders(env.ALLOWED_ORIGIN));
     const id=url.pathname.slice("/api/publish-status/".length);
     if(!/^[0-9a-f-]{36}$/i.test(id)) return json({success:false,error:"invalid_id"},400,corsHeaders(env.ALLOWED_ORIGIN));
-    const row=await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
+    const row=await env.PUBLISH_DB.prepare("SELECT status,message_id,created_at,reviewed_at,sent_at FROM publish_jobs WHERE idempotency_key=?").bind(id).first();
     if(!row) return json({success:false,status:"not_found"},404,corsHeaders(env.ALLOWED_ORIGIN));
     let status=row.status;
-    if(status==="publishing" && Number(row.reviewed_at||row.created_at)<=Math.floor(Date.now()/1000)-90) {
-      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status='publishing'").bind(id).run();
+    if(["preview_sending","publishing"].includes(status) && Number(row.reviewed_at||row.created_at)<=Math.floor(Date.now()/1000)-90) {
+      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status='unknown' WHERE idempotency_key=? AND status=?").bind(id,status).run();
       status="unknown";
     }
     return json({success:true,status,message_id:row.message_id||null,url:row.message_id?"https://t.me/forward2groups/"+row.message_id:null,created_at:row.created_at,sent_at:row.sent_at||null,manual_reconciliation_required:status==="unknown"},200,corsHeaders(env.ALLOWED_ORIGIN));
@@ -285,7 +292,7 @@ async function handle(request, env) {
       return json({success:true,status:"pending_approval",idempotencyKey:id,message:"پیش‌نمایش برای مدیر ارسال شد؛ انتشار فقط پس از تأیید مدیر انجام می‌شود."},202,corsHeaders(env.ALLOWED_ORIGIN));
     } catch (error) {
       const status=error.message==="telegram_rejected"?"failed":"unknown";
-      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status=? WHERE idempotency_key=? AND status='preview_sending'").bind(status,id).run();
+      await env.PUBLISH_DB.prepare("UPDATE publish_jobs SET status=? WHERE idempotency_key=? AND status IN ('preview_sending','pending_approval')").bind(status,id).run();
       return json({success:false,status,error:status==="failed"?"preview_rejected":"preview_delivery_unknown",idempotencyKey:id},status==="failed"?502:202,corsHeaders(env.ALLOWED_ORIGIN));
     }
   }
