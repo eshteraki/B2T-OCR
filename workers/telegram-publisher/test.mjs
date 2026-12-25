@@ -319,7 +319,7 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
     expiresAt: Date.now() - 1, authVersion: "1"
   }));
   const response = await worker.fetch(new Request("https://publisher.test/api/session", {
-    method: "GET", headers: { Origin: ORIGIN, Cookie: "__Host-b2t_pub_session=" + token }
+    method: "GET", headers: { Origin: "https://publisher.test", Cookie: "__Host-b2t_pub_session=" + token }
   }), makeEnv(db));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).authenticated, false, "expired sessions must not authenticate");
