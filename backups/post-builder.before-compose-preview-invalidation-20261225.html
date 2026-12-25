@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172b52"><title>ساخت پیش‌نویس آگهی | B2T-OCR</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:16px;background:#f2f5fa;color:#172033;font:14px/2 Tahoma,Arial,sans-serif}main{max-width:850px;margin:auto}.hero{background:#172b52;color:#fff;padding:22px;border-radius:16px;margin-bottom:14px}.hero h1{margin:0 0 6px;font-size:23px}.hero p{margin:0;color:#d9e5fb}.panel{background:#fff;border:1px solid #dfe6f0;border-radius:15px;padding:18px;margin:14px 0}.muted{color:#66758b;font-size:12px}.field{display:block;font-weight:bold;margin:12px 0 6px}input,textarea,select,button{font:inherit}input[type=text],input[type=password],textarea,select{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px;background:#fff;color:#172033}textarea{min-height:180px;line-height:2;resize:vertical}input[type=file]{width:100%;padding:10px;border:1px dashed #9aaac2;border-radius:10px;background:#f8faff}button{border:0;border-radius:10px;padding:11px 16px;cursor:pointer;font-weight:bold}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:#2457d6;color:white}.soft{background:#eaf0fb;color:#24447d}.warn{background:#fff7e6;color:#80520b;padding:12px;border-radius:10px}.ok{background:#ecfdf3;color:#17663a;padding:12px;border-radius:10px}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.status{min-height:24px;color:#475569;font-size:12px;margin-top:8px}.preview{border:1px solid #dbe3ee;border-radius:13px;overflow:hidden;background:#f8fafc}.preview img{display:block;max-width:100%;max-height:420px;object-fit:contain;margin:auto}.preview pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;margin:0;font:13px/2 Tahoma}.crop-wrap{position:relative;display:inline-block;max-width:100%;touch-action:none}.crop-wrap img{display:block;max-width:100%;max-height:520px;object-fit:contain;user-select:none}.crop-rect{position:absolute;border:2px solid #e11d48;background:#e11d4820;pointer-events:none;display:none}.thumb{max-width:100%;max-height:180px;border:1px solid #dbe3ee;border-radius:8px;margin-top:8px}.check{display:flex;gap:8px;align-items:center;margin-top:12px} .copy-btn{background:#eaf0fb;color:#24447d}.hidden{display:none!important}@media(max-width:540px){body{padding:10px}.panel{padding:14px}.row{display:grid;grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header class="hero"><h1>ساخت پیش‌نویس آگهی</h1><p>متن OCR را بازبینی کنید، عکس اصلی و قیمت را جداگانه مشخص کنید و پیش‌نمایش نهایی را بسازید.</p></header>
+<section class="panel">
+<h2>۱. متن استخراج‌شده</h2><p class="muted">متن از مرحله OCR منتقل شده است. خروجی را بررسی و در صورت نیاز اصلاح کنید. ردیف‌های قیمت از متن حذف می‌شوند؛ قیمت فقط دستی ثبت می‌شود.</p>
+<textarea id="adText" placeholder="متن استخراج‌شده اینجا قرار می‌گیرد..."></textarea>
+</section>
+<section class="panel">
+<h2>۲. قیمت و تصویر مرجع قیمت</h2>
+<label class="field" for="price">قیمت (تومان) — ورود دستی</label><input id="price" type="text" placeholder="مثلاً ۵۵٬۰۰۰٬۰۰۰"><div class="row"><button id="copyPrice" class="soft copy-btn" type="button">کپی قیمت</button></div>
+<p class="muted">برای نمایش تصویر قیمت، تصویر مرجع را انتخاب کنید و محدوده مبلغ را با کشیدن ماوس یا انگشت مشخص کنید. این برش از تصویر اصلی و بدون فیلتر تصویری ساخته می‌شود.</p>
+<label class="field" for="priceSource">تصویر مرجع قیمت</label><input id="priceSource" type="file" accept="image/*"><div class="row"><button id="copyAdText" class="soft copy-btn" type="button">کپی متن استخراج‌شده</button></div>
+<div id="cropWrap" class="crop-wrap hidden"><img id="cropImage" alt="تصویر مرجع برای انتخاب برش قیمت"><div id="cropRect" class="crop-rect"></div></div>
+<div class="row"><button id="clearCrop" class="soft" type="button">پاک‌کردن برش</button><button id="useWholeRow" class="soft" type="button">نمایش کل تصویر</button></div>
+<div id="cropStatus" class="status">هنوز تصویر مرجع انتخاب نشده است.</div><canvas id="priceCrop" class="thumb hidden"></canvas>
+</section>
+<section class="panel">
+<h2>۳. عکس اصلی پست</h2><p class="muted">عکس اصلی جدا از تصویر مرجع قیمت انتخاب می‌شود. فقط همین عکس به‌عنوان تصویر پست در پیش‌نمایش استفاده خواهد شد.</p>
+<label class="field" for="mainImage">انتخاب عکس اصلی</label><input id="mainImage" type="file" accept="image/*">
+<img id="mainPreview" class="thumb hidden" alt="پیش‌نمایش عکس اصلی">
+</section>
+<section class="panel">
+<h2>۴. دسته‌بندی آگهی</h2><p class="muted">پیشنهاد اولیه بر اساس متن است؛ گروه و زیرگروه را بررسی کنید و حتماً تأیید کنید.</p>
+<label class="field" for="group">گروه اصلی</label><select id="group"></select><div class="row"><button id="copyGroup" class="soft copy-btn" type="button">کپی گروه</button></div>
+<label class="field" for="subgroup">زیرگروه</label><select id="subgroup"></select><div class="row"><button id="copySubgroup" class="soft copy-btn" type="button">کپی زیرگروه</button></div>
+<label class="check"><input id="categoryConfirmed" type="checkbox"> دسته‌بندی را بررسی و تأیید می‌کنم.</label>
+<div id="categoryStatus" class="status"></div>
+</section>
+<section class="panel">
+<h2>۵. کپشن نهایی</h2><textarea id="caption" placeholder="کپشن نهایی..."></textarea><div class="row"><button id="copyCaption" class="soft copy-btn" type="button">کپی کپشن</button><button id="copyAll" class="soft copy-btn" type="button">کپی همه گزینه‌ها</button></div>
+<div class="row"><button id="compose" class="primary" type="button">ساخت / به‌روزرسانی کپشن</button><button id="previewBtn" class="soft" type="button">نمایش پیش‌نمایش</button></div>
+<div id="preview" class="preview hidden"><img id="previewImage" alt="عکس اصلی پست"><pre id="previewCaption"></pre><div style="padding:10px 14px"><canvas id="previewCrop" class="thumb hidden"></canvas></div></div>
+<div class="warn" style="margin-top:12px">این صفحه مستقیماً در گروه منتشر نمی‌کند. ابتدا پیش‌نمایش خصوصی برای مدیر ارسال می‌شود و فقط پس از تأیید مدیر، پست به گروه آزمایشی @forward2groups می‌رود.</div>
+<div id="finalStatus" class="status"></div>
+<hr style="border:0;border-top:1px solid #e3e8f0;margin:20px 0">
+<h2>۶. ارسال پیش‌نمایش برای تأیید مدیر</h2>
+<p class="muted">برای فعال‌کردن ارسال، با رمز مدیر وارد شوید. رمز فقط به سرویس امن ناشر فرستاده می‌شود و در صفحه ذخیره نمی‌شود.</p>
+<label class="field" for="publisherPassword">رمز عبور مدیر</label>
+<input id="publisherPassword" type="password" autocomplete="current-password" placeholder="رمز مدیر">
+<div class="row"><button id="publisherLogin" class="soft" type="button">ورود مدیر</button><button id="publisherLogout" class="soft" type="button" disabled>خروج</button></div>
+<div id="publisherAuthStatus" class="status">سرویس ناشر هنوز به این پیش‌نمایش متصل نشده است.</div>
+<div class="row">
+<button id="sendForApproval" class="primary" type="button" disabled>ارسال پیش‌نمایش برای تأیید مدیر</button>
+<button id="checkPublishStatus" class="soft" type="button" disabled>بررسی وضعیت</button>
+</div>
+<button id="newPublishDraft" class="soft hidden" type="button">شروع ارسال آگهی جدید</button>
+<div id="publishStatus" class="status" aria-live="polite"></div>
+</section>
+</main>
+<script>
+(()=>{const $=id=>document.getElementById(id);let mainUrl=null,priceBitmap=null,priceSourceUrl=null,crop=null,drag=null;
+const PUBLISHER_API_BASE = "";
+let publisherCsrfToken = "";
+let publisherAuthenticated = false;
+let currentPublishId = sessionStorage.getItem("b2t_publish_id") || "";
+let previewReady = false;
+const groups=[
+["وسایل نقلیه",["خودرو سواری","وانت و خودروهای باری سبک","موتورسیکلت","دوچرخه، اسکیت و اسکوتر","خودروهای سنگین و تجاری","ماشین‌آلات کشاورزی و راه‌سازی","قطعات یدکی و لوازم جانبی خودرو","قطعات و لوازم موتورسیکلت","لوازم و تجهیزات دوچرخه‌سواری","خدمات خودرو و موتورسیکلت"]],
+["املاک و مستغلات",["آپارتمان مسکونی","خانه و ویلا","زمین و کلنگی","مغازه و واحد تجاری","دفتر کار و فضای اداری","انبار و سوله","باغ و زمین کشاورزی","اجاره کوتاه‌مدت و اقامتگاه","مشارکت در ساخت و سرمایه‌گذاری ملکی"]],
+["کالای دیجیتال",["موبایل و تلفن همراه","تبلت و کتاب‌خوان","لپ‌تاپ و مک‌بوک","کامپیوتر و تجهیزات دسکتاپ","مانیتور و تجهیزات نمایش","قطعات کامپیوتر","لوازم جانبی دیجیتال","کنسول بازی و تجهیزات گیمینگ","دوربین عکاسی و فیلم‌برداری","تجهیزات صوتی و تصویری دیجیتال","ساعت هوشمند و گجت‌ها","تجهیزات شبکه و ارتباطات"]],
+["خانه و آشپزخانه",["مبلمان و سرویس چوب","میز، صندلی و دکوراسیون","لوازم برقی آشپزخانه","لوازم برقی نظافت و شست‌وشو","لوازم سرمایشی و گرمایشی","ظروف و لوازم آشپزخانه","فرش، قالی و کف‌پوش","کالای خواب و منسوجات خانه","لوازم دکوری و تزئینی","روشنایی و تجهیزات برق ساختمان","ابزار و لوازم خانه","لوازم بهداشتی و سرویس حمام","خوردنی و آشامیدنی"]],
+["پوشاک و مد",["پوشاک زنانه","پوشاک مردانه","پوشاک بچگانه","کفش زنانه","کفش مردانه","کفش بچگانه","کیف و کوله‌پشتی","ساعت و زیورآلات","عینک و اکسسوری","پارچه و ملزومات خیاطی","لوازم آرایشی و بهداشتی","محصولات مراقبت پوست و مو"]],
+["ورزش و سرگرمی",["تجهیزات بدنسازی و تناسب اندام","لوازم ورزش‌های توپی","لوازم ورزش‌های آبی","لوازم کوهنوردی و کمپینگ","لوازم ورزش‌های رزمی","اسباب‌بازی و بازی فکری","آلات موسیقی و تجهیزات صوتی","کتاب، مجله و محصولات فرهنگی","لوازم هنری و سرگرمی","لوازم سفر و طبیعت‌گردی"]],
+["صنعت و تجهیزات",["ماشین‌آلات صنعتی","تجهیزات کارگاهی و ابزارآلات","تجهیزات بسته‌بندی و تولید","تجهیزات انبارداری و جابه‌جایی","تجهیزات برق و الکترونیک صنعتی","تجهیزات تأسیسات و تهویه","تجهیزات ساختمانی و عمرانی","تجهیزات کشاورزی و دامداری","مواد اولیه و محصولات خام","تجهیزات پزشکی و آزمایشگاهی","تجهیزات فروشگاهی و اداری","قطعات و لوازم صنعتی"]],
+["خدمات",["خدمات فنی و تعمیرات","خدمات ساختمانی و تأسیساتی","خدمات نظافت و نگهداری","خدمات حمل‌ونقل و باربری","خدمات آموزشی و تدریس","خدمات کامپیوتر و فناوری اطلاعات","خدمات طراحی، تبلیغات و تولید محتوا","خدمات مشاوره کسب‌وکار و مدیریت","خدمات مالی، حسابداری و بیمه","خدمات حقوقی","خدمات زیبایی و آرایش","خدمات مراسم و پذیرایی","خدمات چاپ و بسته‌بندی","خدمات اداری و پشتیبانی"]],
+["اخبار طلا، ارز، خودرو",["اخبار و نرخ طلا و سکه","اخبار و نرخ ارز","اخبار و قیمت خودرو","تحلیل و پیش‌بینی بازار طلا","تحلیل و پیش‌بینی بازار ارز","تحلیل و پیش‌بینی بازار خودرو","اطلاعیه‌ها و بخشنامه‌های بازار","گزارش و مقایسه تغییرات قیمت"]],
+["عمده‌فروشی",["پوشاک، کیف و کفش","لوازم خانه و آشپزخانه","کالای دیجیتال و الکترونیکی","ابزار، تجهیزات و ملزومات صنعتی","آرایشی، بهداشتی و شوینده","لوازم‌التحریر و ملزومات اداری","مصالح و تجهیزات ساختمانی","محصولات و ملزومات کشاورزی","بسته‌بندی و ملزومات مصرفی","سایر کالاها و محصولات"]],
+["سایر کالاها و خدمات",["لوازم‌التحریر و نوشت‌افزار","لوازم کودک و نوزاد","محصولات و ملزومات حیوانات خانگی","لوازم پزشکی و کمک‌درمانی شخصی","محصولات مصرفی و بهداشتی","کالاهای متفرقه","خدمات متفرقه"]]
+];
+function fillGroups(){groups.forEach((g,i)=>{const o=new Option(g[0],String(i));$('group').add(o)});$('group').value="2";fillSubs();$('group').onchange=()=>{fillSubs();$('categoryConfirmed').checked=false;};$('subgroup').onchange=()=>$('categoryConfirmed').checked=false;}
+function fillSubs(){const g=groups[Number($('group').value)];$('subgroup').replaceChildren();g[1].forEach(s=>$('subgroup').add(new Option(s,s)));if(g[0]==="کالای دیجیتال")$('subgroup').value="لپ‌تاپ و مک‌بوک";}
+function cleanText(s){return String(s||"").split(/\r?\n/).filter((line,i)=>{const t=line.trim();if(!t)return true;if(i<2&&t.startsWith(">"))return false;if(/^قیمت\s*[:：]?$/u.test(t))return false;if(/^[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*\s*(تومان)?$/u.test(t))return false;return true;}).join("\n").trim();}
+$('adText').value=cleanText(sessionStorage.getItem("b2t_ocr_draft_text")||"");
+if(!$('adText').value)$('adText').placeholder="متن OCR در این صفحه منتقل نشد؛ آن را از صفحه OCR کپی و اینجا وارد کنید.";
+fillGroups();
+$('priceSource').addEventListener('change',()=>{const f=$('priceSource').files[0];if(!f)return;if(priceSourceUrl)URL.revokeObjectURL(priceSourceUrl);priceSourceUrl=URL.createObjectURL(f);$('cropImage').src=priceSourceUrl;$('cropWrap').classList.remove('hidden');$('cropStatus').textContent="محدوده مبلغ را روی تصویر بکشید.";crop=null;$('priceCrop').classList.add('hidden');});
+function point(e){const r=$('cropImage').getBoundingClientRect();return {x:Math.max(0,Math.min(r.width,e.clientX-r.left)),y:Math.max(0,Math.min(r.height,e.clientY-r.top)),r};}
+$('cropImage').addEventListener('pointerdown',e=>{const p=point(e);drag={x:p.x,y:p.y};$('cropRect').style.display='block';$('cropImage').setPointerCapture(e.pointerId);});
+$('cropImage').addEventListener('pointermove',e=>{if(!drag)return;const p=point(e),x=Math.min(drag.x,p.x),y=Math.min(drag.y,p.y),w=Math.abs(p.x-drag.x),h=Math.abs(p.y-drag.y);Object.assign($('cropRect').style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});});
+$('cropImage').addEventListener('pointerup',e=>{if(!drag)return;const p=point(e),r=p.r,x=Math.min(drag.x,p.x),y=Math.min(drag.y,p.y),w=Math.abs(p.x-drag.x),h=Math.abs(p.y-drag.y);drag=null;if(w<8||h<8){$('cropStatus').textContent="محدوده انتخاب‌شده خیلی کوچک است.";return;}const img=$('cropImage'),sx=img.naturalWidth/r.width,sy=img.naturalHeight/r.height;crop={x:Math.round(x*sx),y:Math.round(y*sy),w:Math.round(w*sx),h:Math.round(h*sy)};renderCrop();});
+function renderCrop(){if(!crop)return;const img=$('cropImage'),c=$('priceCrop');c.width=crop.w;c.height=crop.h;c.getContext('2d').drawImage(img,crop.x,crop.y,crop.w,crop.h,0,0,crop.w,crop.h);c.classList.remove('hidden');$('cropStatus').textContent="برش قیمت آماده شد ("+crop.w+"×"+crop.h+" پیکسل، بدون فیلتر).";}
+$('clearCrop').onclick=()=>{crop=null;$('cropRect').style.display='none';$('priceCrop').classList.add('hidden');$('cropStatus').textContent="برش پاک شد.";};
+$('useWholeRow').onclick=()=>{const img=$('cropImage');if(!img.naturalWidth)return;crop={x:0,y:0,w:img.naturalWidth,h:img.naturalHeight};$('cropRect').style.display='none';renderCrop();};
+$('mainImage').addEventListener('change',()=>{previewReady=false;const f=$('mainImage').files[0];if(!f)return;if(mainUrl)URL.revokeObjectURL(mainUrl);mainUrl=URL.createObjectURL(f);$('mainPreview').src=mainUrl;$('mainPreview').classList.remove('hidden');});
+$('caption').addEventListener('input',()=>previewReady=false);
+$('price').addEventListener('input',()=>previewReady=false);
+$('priceSource').addEventListener('change',()=>previewReady=false);
+$('clearCrop').addEventListener('click',()=>previewReady=false);
+$('useWholeRow').addEventListener('click',()=>previewReady=false);
+$('group').addEventListener('change',()=>previewReady=false);
+$('subgroup').addEventListener('change',()=>previewReady=false);
+function compose(){const text=cleanText($('adText').value),price=$('price').value.trim(),g=groups[Number($('group').value)][0],sub=$('subgroup').value;const lines=['گروه: '+g,'زیرگروه: '+sub];if(text){const t=text.split(/\r?\n/).filter(Boolean);if(t.length)t[0]='عنوان: '+t[0];lines.push('',...t);}if(price)lines.splice(Math.min(lines.length,2),0,'قیمت (تومان): '+price);$('caption').value=lines.join("\n");$('categoryStatus').textContent="دسته‌بندی انتخاب‌شده: "+g+" ← "+sub+"؛ برای ادامه تأیید را فعال کنید.";}
+async function copyText(value,label){const text=String(value||"").trim();if(!text){$('finalStatus').textContent="محتوایی برای کپی وجود ندارد: "+label;return;}try{await navigator.clipboard.writeText(text);$('finalStatus').textContent=label+" کپی شد.";}catch(e){const t=document.createElement("textarea");t.value=text;document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();$('finalStatus').textContent=ok?label+" کپی شد.":"کپی خودکار ممکن نشد؛ متن را دستی انتخاب کنید.";}}
+$('copyAdText').onclick=()=>copyText($('adText').value,"متن استخراج‌شده");
+$('copyPrice').onclick=()=>copyText($('price').value,"قیمت");
+$('copyGroup').onclick=()=>copyText(groups[Number($('group').value)][0],"گروه");
+$('copySubgroup').onclick=()=>copyText($('subgroup').value,"زیرگروه");
+$('copyCaption').onclick=()=>copyText($('caption').value,"کپشن");
+$('copyAll').onclick=()=>copyText(["گروه: "+groups[Number($('group').value)][0],"زیرگروه: "+$('subgroup').value,$('price').value.trim()?"قیمت (تومان): "+$('price').value.trim():"",cleanText($('adText').value)].filter(Boolean).join("\n"),"همه گزینه‌ها");
+$('compose').onclick=compose;
+$('previewBtn').onclick=()=>{if(!$('mainImage').files[0]){$('finalStatus').textContent="ابتدا عکس اصلی پست را انتخاب کنید.";return;}if(!$('categoryConfirmed').checked){$('finalStatus').textContent="ابتدا دسته‌بندی را تأیید کنید.";return;}if(!$('caption').value.trim())compose();$('previewImage').src=mainUrl;$('previewCaption').textContent=$('caption').value;$('preview').classList.remove('hidden');if(crop){const c=$('previewCrop');c.width=$('priceCrop').width;c.height=$('priceCrop').height;c.getContext('2d').drawImage($('priceCrop'),0,0);c.classList.remove('hidden');}else $('previewCrop').classList.add('hidden');previewReady=true;$('finalStatus').textContent="پیش‌نمایش آماده است. هنوز چیزی به تلگرام ارسال نشده است.";};
+
+async function publisherFetch(path, options={}) {
+  if(!PUBLISHER_API_BASE) throw new Error("نشانی سرویس ناشر هنوز تنظیم نشده است.");
+  return fetch(PUBLISHER_API_BASE+path,{...options,credentials:"include"});
+}
+function publisherAuthMessage(message){$('publisherAuthStatus').textContent=message;}
+function publisherStatusMessage(message){$('publishStatus').textContent=message;}
+function setPublisherAuth(yes,csrf=""){
+  publisherAuthenticated=yes;publisherCsrfToken=csrf;
+  $('sendForApproval').disabled=!yes||!PUBLISHER_API_BASE||!!currentPublishId;
+  $('publisherLogout').disabled=!yes;
+  $('publisherLogin').disabled=yes;
+  $('publisherPassword').disabled=yes;
+  publisherAuthMessage(yes?"ورود مدیر موفق بود؛ ارسال فقط پس از پیش‌نمایش و تأیید تلگرامی انجام می‌شود.":"برای ارسال، ابتدا وارد شوید.");
+}
+async function restorePublisherSession(){
+  if(!PUBLISHER_API_BASE){$('publisherLogin').disabled=true;publisherAuthMessage("نشانی سرویس ناشر هنوز تنظیم نشده است؛ تا تعیین آدرس Worker هیچ درخواستی به تلگرام فرستاده نمی‌شود.");return;}
+  try{
+    const r=await publisherFetch("/api/session");
+    const d=await r.json();
+    if(r.ok&&d.authenticated&&d.csrfToken)setPublisherAuth(true,d.csrfToken);
+    else setPublisherAuth(false);
+  }catch(e){publisherAuthMessage("ارتباط با سرویس ناشر برقرار نشد.");}
+  if(currentPublishId){$('checkPublishStatus').disabled=false;$('sendForApproval').disabled=true;publisherStatusMessage("یک درخواست قبلی ثبت شده است؛ ابتدا وضعیت همان درخواست را بررسی کنید.");}
+}
+$('publisherLogin').onclick=async()=>{
+  const password=$('publisherPassword').value;
+  if(!password){publisherAuthMessage("رمز مدیر را وارد کنید.");return;}
+  $('publisherLogin').disabled=true;
+  try{
+    const r=await publisherFetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
+    const d=await r.json();$('publisherPassword').value="";
+    if(!r.ok||!d.success)throw new Error(d.error||"ورود ناموفق بود.");
+    setPublisherAuth(true,d.csrfToken);
+  }catch(e){publisherAuthMessage("ورود انجام نشد: "+e.message);$('publisherLogin').disabled=false;}
+};
+$('publisherLogout').onclick=async()=>{
+  try{await publisherFetch("/api/logout",{method:"POST",headers:{"X-CSRF-Token":publisherCsrfToken}});}catch(e){}
+  setPublisherAuth(false);publisherAuthMessage("از حساب مدیر خارج شدید.");
+};
+function canvasBlob(canvas){return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("ساخت تصویر برش قیمت ناموفق بود.")),"image/png"));}
+$('sendForApproval').onclick=async()=>{
+  if(!publisherAuthenticated||!publisherCsrfToken){publisherStatusMessage("ابتدا وارد حساب مدیر شوید.");return;}
+  if(!previewReady||$('preview').classList.contains('hidden')){publisherStatusMessage("ابتدا پیش‌نمایش کامل را دوباره بسازید.");return;}
+  if(!$('categoryConfirmed').checked){publisherStatusMessage("دسته‌بندی هنوز تأیید نشده است.");return;}
+  const photo=$('mainImage').files[0],caption=$('caption').value.trim();
+  if(!photo||!caption){publisherStatusMessage("عکس اصلی و کپشن نهایی الزامی هستند.");return;}
+  if(caption.length>1024){publisherStatusMessage("کپشن بیش از محدودیت ۱۰۲۴ نویسه تلگرام است.");return;}
+  if(!currentPublishId){currentPublishId=crypto.randomUUID();sessionStorage.setItem("b2t_publish_id",currentPublishId);}
+  const form=new FormData();form.append("photo",photo,photo.name||"post-image");form.append("caption",caption);form.append("idempotencyKey",currentPublishId);
+  try{
+    if(! $('priceCrop').classList.contains('hidden') && $('priceCrop').width>0){
+      const blob=await canvasBlob($('priceCrop'));form.append("pricePhoto",blob,"price-crop.png");
+    }
+    $('sendForApproval').disabled=true;publisherStatusMessage("در حال ارسال امن پیش‌نمایش برای مدیر…");
+    const r=await publisherFetch("/api/publish-preview",{method:"POST",headers:{"X-CSRF-Token":publisherCsrfToken},body:form});
+    const d=await r.json();
+    if(r.status===202&&d.status==="pending_approval"){
+      publisherStatusMessage("پیش‌نمایش برای مدیر ارسال شد. هنوز در گروه منتشر نشده؛ منتظر تأیید مدیر بمانید.");
+      $('checkPublishStatus').disabled=false;
+    }else if(d.status==="unknown"){
+      publisherStatusMessage("وضعیت ارسال پیش‌نمایش نامشخص است. درخواست را دوباره نفرستید؛ فقط وضعیت را بررسی کنید.");
+      $('checkPublishStatus').disabled=false;
+    }else{
+      throw new Error(d.error||"ارسال پیش‌نمایش ناموفق بود.");
+    }
+  }catch(e){
+    publisherStatusMessage("نتیجه ارسال قطعی نیست یا خطایی رخ داد: "+e.message+"؛ برای جلوگیری از ارسال تکراری، وضعیت همین شناسه را بررسی کنید.");
+    $('checkPublishStatus').disabled=false;
+  }
+};
+$('checkPublishStatus').onclick=async()=>{
+  if(!currentPublishId){publisherStatusMessage("درخواستی برای بررسی وجود ندارد.");return;}
+  if(!publisherAuthenticated){publisherStatusMessage("ابتدا وارد حساب مدیر شوید.");return;}
+  try{
+    const r=await publisherFetch("/api/publish-status/"+encodeURIComponent(currentPublishId));
+    const d=await r.json();
+    if(r.status===404){publisherStatusMessage("این شناسه هنوز در سرور ثبت نشده است؛ می‌توانید همان درخواست را با همان شناسه دوباره ارسال کنید.");$('sendForApproval').disabled=false;return;}
+    if(!r.ok)throw new Error(d.error||"بررسی وضعیت ناموفق بود.");
+    const labels={preview_sending:"پیش‌نمایش در حال ارسال است.",pending_approval:"پیش‌نمایش به مدیر رسیده و منتظر تأیید است.",publishing:"مدیر تأیید کرده؛ ارسال به گروه در حال انجام است.",sent:"پست با موفقیت در گروه آزمایشی منتشر شد.",rejected:"مدیر این آگهی را رد کرده است.",failed:"تلگرام درخواست را نپذیرفت؛ می‌توانید پس از بررسی، ارسال جدید بسازید.",unknown:"نتیجه ارسال نامشخص است؛ ارسال مجدد خودکار ممنوع است."};
+    publisherStatusMessage(labels[d.status]||("وضعیت: "+d.status)+(d.url?" — "+d.url:""));
+    if(d.status==="sent"&&d.url)publisherStatusMessage("انتشار تأیید شد: "+d.url);
+    if(["sent","rejected","failed"].includes(d.status))$('newPublishDraft').classList.remove('hidden');
+    if(d.status==="unknown")$('sendForApproval').disabled=true;
+  }catch(e){publisherStatusMessage("بررسی وضعیت انجام نشد: "+e.message);}
+};
+$('newPublishDraft').onclick=()=>{
+  if(!currentPublishId)return;
+  currentPublishId="";sessionStorage.removeItem("b2t_publish_id");
+  $('newPublishDraft').classList.add('hidden');$('checkPublishStatus').disabled=true;
+  $('sendForApproval').disabled=!publisherAuthenticated;
+  publisherStatusMessage("شناسه درخواست قبلی پاک شد. پس از ویرایش و ساخت پیش‌نمایش جدید می‌توانید درخواست تازه بفرستید.");
+};
+if(currentPublishId){$('checkPublishStatus').disabled=false;$('sendForApproval').disabled=true;}
+restorePublisherSession();
+
+})();
+</script></main></body></html>

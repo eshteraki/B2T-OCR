@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import worker from "./index.js";
+
+const ORIGIN = "https://example.test";
+let telegramCalls = [];
+globalThis.fetch = async (url, init = {}) => {
+  const method = String(url).split("/").pop();
+  let params = {};
+  if (init.body instanceof URLSearchParams) params = Object.fromEntries(init.body.entries());
+  if (init.body instanceof FormData) params = { formData: true };
+  telegramCalls.push({ method, params });
+  let result = true;
+  if (method === "sendPhoto") result = [{ message_id: 501, photo: [] }];
+  return new Response(JSON.stringify({
+    ok: true,
+    result: method === "sendPhoto" ? { message_id: 501 } : true
+  }), { status: 200, headers: { "content-type": "application/json" } });
+};
+
+function makeDb(initialRow = null) {
+  const state = { row: initialRow ? { ...initialRow } : null, updates: [] };
+  return {
+    state,
+    prepare(sql) {
+      return {
+        bind(...values) {
+          return {
+            async first() {
+              if (sql.includes("SELECT status,media_file_ids,caption")) return state.row ? { ...state.row } : null;
+              if (sql.includes("SELECT status,message_id,created_at,reviewed_at,sent_at")) return state.row ? { ...state.row } : null;
+              if (sql.includes("auth_rate_limits")) return { hit_count: 1 };
+              return null;
+            },
+            async run() {
+              state.updates.push({ sql, values });
+              if (sql.includes("SET status='publishing'")) {
+                if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
+                state.row.status = "publishing";
+                state.row.reviewed_at = Math.floor(Date.now() / 1000);
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status='rejected'")) {
+                if (state.row?.status !== "pending_approval") return { meta: { changes: 0 } };
+                state.row.status = "rejected";
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status='sent'")) {
+                state.row.status = "sent";
+                state.row.message_id = values[0];
+                state.row.sent_at = Math.floor(Date.now() / 1000);
+                return { meta: { changes: 1 } };
+              }
+              if (sql.includes("SET status=?")) {
+                state.row.status = values[0];
+                return { meta: { changes: 1 } };
+              }
+              return { meta: { changes: 1 } };
+            }
+          };
+        }
+      };
+    }
+  };
+}
+const makeEnv = db => ({
+  ALLOWED_ORIGIN: ORIGIN,
+  AUTH_KV: { async get(){ return null; }, async put(){}, async delete(){} },
+  PUBLISH_DB: db,
+  TELEGRAM_BOT_TOKEN: "test-token",
+  TELEGRAM_WEBHOOK_SECRET: "test-webhook-secret",
+  ADMIN_PASSWORD_HASH: "configured",
+  ADMIN_ID: "7417918029"
+});
+const req = (path, body, headers = {}) => new Request("https://publisher.test" + path, {
+  method: "POST",
+  headers: { "content-type": "application/json", ...headers },
+  body: JSON.stringify(body)
+});
+const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret" };
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish", {
+    method: "POST", headers: { Origin: ORIGIN }
+  }), makeEnv(db));
+  assert.equal(response.status, 410, "direct publishing must stay disabled");
+  assert.equal(telegramCalls.length, 0, "direct publishing must not call Telegram");
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: { id: "cb1", from: { id: 999 }, message: { chat: { id: 999 }, message_id: 1 }, data: "approve:11111111-1111-4111-8111-111111111111" }
+  }), makeEnv(db));
+  assert.equal(response.status, 403, "webhook without secret must be rejected");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "11111111-1111-4111-8111-111111111111",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-1"]',
+    caption: "آگهی آزمایشی"
+  });
+  const before = telegramCalls.filter(x => x.method === "sendPhoto").length;
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: { id: "cb-unauthorized", from: { id: 999 }, message: { chat: { id: 999 }, message_id: 20 }, data: "approve:11111111-1111-4111-8111-111111111111" }
+  }, webhookHeaders), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "pending_approval");
+  assert.equal(telegramCalls.filter(x => x.method === "sendPhoto").length, before, "non-admin must never publish");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "22222222-2222-4222-8222-222222222222",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-2"]',
+    caption: "متن نهایی آگهی"
+  });
+  const env = makeEnv(db);
+  const update = {
+    callback_query: {
+      id: "cb-approved",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 31 },
+      data: "approve:22222222-2222-4222-8222-222222222222"
+    }
+  };
+  const before = telegramCalls.filter(x => x.method === "sendPhoto").length;
+  const response = await worker.fetch(req("/telegram/webhook", update, webhookHeaders), env);
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "sent");
+  assert.equal(db.state.row.message_id, 501);
+  const sends = telegramCalls.filter(x => x.method === "sendPhoto").slice(before);
+  assert.equal(sends.length, 1, "approved item should be sent once");
+  assert.equal(sends[0].params.chat_id, "@forward2groups");
+  assert.equal(sends[0].params.photo, "telegram-file-2");
+
+  await worker.fetch(req("/telegram/webhook", update, webhookHeaders), env);
+  assert.equal(telegramCalls.filter(x => x.method === "sendPhoto").length, before + 1, "duplicate callback must not resend");
+}
+
+{
+  const db = makeDb({
+    idempotency_key: "33333333-3333-4333-8333-333333333333",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-3"]',
+    caption: "رد شده"
+  });
+  const response = await worker.fetch(req("/telegram/webhook", {
+    callback_query: {
+      id: "cb-rejected",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 32 },
+      data: "reject:33333333-3333-4333-8333-333333333333"
+    }
+  }, webhookHeaders), makeEnv(db));
+  assert.equal(response.status, 200);
+  assert.equal(db.state.row.status, "rejected");
+}
+
+console.log("Telegram publisher approval-flow safety tests passed.");

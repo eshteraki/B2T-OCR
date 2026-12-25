@@ -1,0 +1,61 @@
+name: Validate Telegram Publisher
+
+on:
+  push:
+    branches: ['feature/telegram-publisher', 'feature/telegram-publisher-post-builder']
+    paths:
+      - "workers/telegram-publisher/**"
+      - "docs/TELEGRAM_PUBLISHER_DESIGN.md"
+      - "post-builder.html"
+      - ".github/workflows/validate-telegram-publisher.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publisher-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check publisher JavaScript syntax
+        run: |
+          node --check workers/telegram-publisher/index.js
+          node --check workers/telegram-publisher/generate-admin-credentials.mjs
+      - name: Run publisher approval safety tests
+        run: node workers/telegram-publisher/test.mjs
+      - name: Check deployed static builder JavaScript and alias consistency
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          site = Path("workers/telegram-publisher/site")
+          index_html = (site / "index.html").read_text(encoding="utf-8")
+          builder_html = (site / "post-builder.html").read_text(encoding="utf-8")
+          if index_html != builder_html:
+              raise SystemExit("site/index.html and site/post-builder.html must stay identical")
+          marker = "<script>"
+          if builder_html.count(marker) != 1:
+              raise SystemExit("Expected exactly one script in workers/telegram-publisher/site/post-builder.html")
+          script = builder_html.split(marker, 1)[1].split("</script>", 1)[0]
+          if "function compose(){previewReady=false;" not in script:
+              raise SystemExit("Regenerating the caption must invalidate the previous preview state")
+          Path("/tmp/site-post-builder.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/site-post-builder.js
+      - name: Validate publisher D1 schema
+        run: |
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(":memory:")
+          db.executescript(Path("workers/telegram-publisher/schema.sql").read_text(encoding="utf-8"))
+          columns = {row[1] for row in db.execute("PRAGMA table_info(publish_jobs)")}
+          required = {"idempotency_key", "status", "caption", "media_file_ids", "message_id", "reviewed_at", "sent_at"}
+          assert required <= columns, f"Missing columns: {required - columns}"
+          print("Publisher D1 schema is valid.")
+          PY
