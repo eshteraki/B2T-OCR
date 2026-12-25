@@ -204,6 +204,32 @@ async function sha256ForTest(value) {
 
 {
   const db = makeDb({
+    idempotency_key: "14141414-1414-4141-8141-141414141414",
+    status: "pending_approval",
+    media_file_ids: '["telegram-file-concurrent"]',
+    caption: "تأیید هم‌زمان",
+    admin_control_message_id: 36
+  });
+  const update = {
+    callback_query: {
+      id: "cb-concurrent-approval",
+      from: { id: 7417918029 },
+      message: { chat: { id: 7417918029 }, message_id: 36 },
+      data: "approve:14141414-1414-4141-8141-141414141414"
+    }
+  };
+  const before = telegramCalls.filter(x => x.method === "sendPhoto").length;
+  await Promise.all([
+    worker.fetch(req("/telegram/webhook", update, webhookHeaders), makeEnv(db)),
+    worker.fetch(req("/telegram/webhook", update, webhookHeaders), makeEnv(db))
+  ]);
+  assert.equal(db.state.row.status, "sent");
+  assert.equal(telegramCalls.filter(x => x.method === "sendPhoto").length - before, 1,
+    "concurrent duplicate callbacks must result in only one media send");
+}
+
+{
+  const db = makeDb({
     idempotency_key: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
     status: "pending_approval",
     media_file_ids: '["telegram-file-private-chat-check"]',
