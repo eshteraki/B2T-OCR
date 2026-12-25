@@ -224,7 +224,7 @@ async function handle(request, env) {
     const token=b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/g,"");
     const csrf=b64(crypto.getRandomValues(new Uint8Array(32))).replace(/=+$/g,"");
     const key="session:"+await sha256(token);
-    await env.AUTH_KV.put(key,JSON.stringify({csrfHash:await sha256(csrf),expiresAt:Date.now()+SESSION_TTL*1000,authVersion:env.AUTH_VERSION||"1"}),{expirationTtl:SESSION_TTL});
+    await env.AUTH_KV.put(key,JSON.stringify({csrfHash:await sha256(csrf),csrfToken:csrf,expiresAt:Date.now()+SESSION_TTL*1000,authVersion:env.AUTH_VERSION||"1"}),{expirationTtl:SESSION_TTL});
     return json({success:true,csrfToken:csrf,expiresIn:SESSION_TTL},200,{...corsHeaders(env.ALLOWED_ORIGIN),"set-cookie":cookie(token,SESSION_TTL)});
   }
   if (url.pathname === "/api/logout" && request.method === "POST") {
@@ -235,7 +235,7 @@ async function handle(request, env) {
   if (url.pathname === "/api/session" && request.method === "GET") {
     if (!allowedOrigin(request,env)) return json({success:false,error:"forbidden"},403);
     const s=await getSession(request,env);
-    return json({authenticated:!!s,expiresAt:s?.expiresAt||null},200,corsHeaders(env.ALLOWED_ORIGIN));
+    return json({authenticated:!!s,expiresAt:s?.expiresAt||null,csrfToken:s?.csrfToken||null},200,corsHeaders(env.ALLOWED_ORIGIN));
   }
   if (url.pathname.startsWith("/api/publish-status/") && request.method === "GET") {
     if (!allowedOrigin(request,env)) return json({success:false,error:"forbidden"},403,corsHeaders(env.ALLOWED_ORIGIN));
