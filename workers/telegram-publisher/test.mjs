@@ -64,7 +64,13 @@ function makeDb(initialRow = null) {
     }
   };
 }
+const assetRequests = [];
 const makeEnv = db => ({
+  ASSETS: { async fetch(request) {
+    const path = new URL(request.url).pathname;
+    assetRequests.push(path);
+    return new Response("static:" + path, { status: 200, headers: { "content-type": "text/plain" } });
+  } },
   ALLOWED_ORIGIN: ORIGIN,
   AUTH_KV: { async get(){ return null; }, async put(){}, async delete(){} },
   PUBLISH_DB: db,
@@ -162,4 +168,37 @@ const webhookHeaders = { "X-Telegram-Bot-Api-Secret-Token": "test-webhook-secret
   assert.equal(db.state.row.status, "rejected");
 }
 
-console.log("Telegram publisher approval-flow safety tests passed.");
+
+{
+  const db = makeDb();
+  const env = makeEnv(db);
+  const before = assetRequests.length;
+  const root = await worker.fetch(new Request("https://publisher.test/"), env);
+  assert.equal(root.status, 200, "root page should be served from static assets");
+  assert.equal(await root.text(), "static:/");
+  const builder = await worker.fetch(new Request("https://publisher.test/post-builder.html"), env);
+  assert.equal(builder.status, 200, "post-builder page should be served from static assets");
+  assert.equal(await builder.text(), "static:/post-builder.html");
+  assert.deepEqual(assetRequests.slice(before), ["/", "/post-builder.html"]);
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(new Request("https://publisher.test/api/session", {
+    method: "GET", headers: { Origin: "https://evil.test" }
+  }), makeEnv(db));
+  assert.equal(response.status, 403, "cross-origin session reads must be rejected");
+}
+
+{
+  const db = makeDb();
+  const response = await worker.fetch(new Request("https://publisher.test/api/publish-preview", {
+    method: "POST",
+    headers: { Origin: "https://evil.test", "content-type": "application/json" },
+    body: JSON.stringify({ caption: "must not pass" })
+  }), makeEnv(db));
+  assert.equal(response.status, 403, "cross-origin preview submissions must be rejected");
+  assert.equal(telegramCalls.length, 0, "cross-origin requests must never call Telegram");
+}
+
+console.log("Telegram publisher approval-flow and same-origin routing tests passed.");
