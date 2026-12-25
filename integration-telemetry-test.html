@@ -1530,12 +1530,12 @@ runBtn.addEventListener("click", async () => {
 
         const lines = items.map(item => restoreArabicReadingOrder(item.text));
         const draftLines = lines.filter((value, lineIndex) => {
-          const line = String(value || "").replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g, "").trim();
+          const line = String(value || "").replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "").trim();
           if (!line) return false;
           if (lineIndex < 2 && line.startsWith(">")) return false;
-          if (/^قیمت(?:\\s*\\([^)]*\\))?\\s*[:：]/u.test(line) || /^قیمت\\s*$/u.test(line)) return false;
-          if (/^[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\\s]*(?:تومان)?$/u.test(line)) return false;
-          if (/زنگ\\s*خطرهای?\\s*قبل\\s*از\\s*معامله/u.test(line)) return false;
+          if (/^قیمت(?:\s*\([^)]*\))?\s*[:：]/u.test(line) || /^قیمت\s*$/u.test(line)) return false;
+          if (/^[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/u.test(line)) return false;
+          if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله/u.test(line)) return false;
           return true;
         });
         if (draftLines.length) draftTextReports.push(draftLines.join("\\n"));
