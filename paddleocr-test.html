@@ -193,17 +193,17 @@ groupSelect.selectedIndex = 0;
 fillSubgroups("لپ‌تاپ و مک‌بوک");
 function composeCaption() {
   const raw = outputEl.textContent || "";
-  const lines = raw.split(/\\r?\\n/).map(x => x.trim()).filter(Boolean)
-    .filter(x => !x.replace(/[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]/g,"").trimStart().startsWith("<"))
-    .filter(x => !/^قیمت(?:\\s*[:：(]|$)/.test(x));
+  const lines = raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+    .filter(x => !x.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"").trimStart().startsWith("<"))
+    .filter(x => !/^قیمت(?:\s*[:：(]|$)/.test(x));
   const title = lines.shift() || "";
-  const body = lines.filter(x => !/^(?:برند|وضعیت|سیستم عامل|توضیحات)\\s*[:：]?\\s*$/.test(x));
+  const body = lines.filter(x => !/^(?:برند|وضعیت|سیستم عامل|توضیحات)\s*[:：]?\s*$/.test(x));
   const caption = [
     "گروه: " + groupSelect.value,
     "زیرگروه: " + subgroupSelect.value,
     title ? "عنوان: " + title : "",
     ...body
-  ].filter(Boolean).join("\\n");
+  ].filter(Boolean).join("\n");
   captionOutput.textContent = caption;
 }
 groupSelect.addEventListener("change", () => { fillSubgroups(); composeCaption(); });
