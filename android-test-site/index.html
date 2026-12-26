@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.26.04 | Android Tesseract full builder -->
+<!-- APP_VERSION: 2026.12.26.05 | Android Tesseract full builder -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.26.04 | سازنده پست B2T-OCR اندروید</title>
+  <title>نسخه 2026.12.26.05 | سازنده پست B2T-OCR اندروید</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -135,6 +135,9 @@
     </div>
     <label class="field-label" for="caption">کپشن نهایی (قابل ویرایش)</label>
     <textarea id="caption" placeholder="متن نهایی پست..."></textarea>
+    <div class="actions copy-actions">
+      <button id="copyAllSections" class="copy-button" type="button">کپی همه بخش‌ها</button>
+    </div>
     <div class="actions">
       <button id="backToEdit" class="soft" type="button">بازگشت به ویرایش متن</button>
       <button id="makePreview" class="primary" type="button">به‌روزرسانی پیش‌نمایش</button>
@@ -168,7 +171,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '2026.12.26.04'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.26.05'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
@@ -318,8 +321,12 @@
       // Remove only standalone price labels/amounts. Do not discard description
       // sentences that merely contain words such as "قیمت" or "تومان".
       const isPriceLabel = /^قیمت\s*[:：]?\s*$/.test(line) ||
-        /^قیمت\s*(?:\(\s*تومان\s*\)|تومان)?\s*[:：]\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line);
+        /^قیمت\s*(?:\(\s*تومان\s*\)|تومان)?\s*[:：]?\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line) ||
+        /^(?:قیمت|مبلغ)\s*(?:به\s*تومان)?\s*[:：]/.test(line);
       const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line);
+      const isCurrencyPriceRow = /[۰-۹0-9٠-٩]/.test(line) &&
+        /تومان|میلیون|میلیارد|ریال/.test(line) &&
+        !/^(?:سال|مدل|نسخه|ظرفیت|کارکرد|متراژ|طبقه|تعداد|شماره|کد)\s*[:：]/.test(line);
       // Remove OCR-corrupted standalone price rows such as
       // "o 8 000,000,000,) تومان". After stripping separators, the row
       // must contain only a few Latin OCR artifacts, digits, and تومان;
@@ -334,7 +341,7 @@
         /^[a-z]{0,3}[۰-۹0-9٠-٩]+تومان$/i.test(compactPriceRow) ||
         (line.includes('تومان') && latinArtifacts <= 3 &&
           /[۰-۹0-9٠-٩]/.test(line) && priceRemainder === '');
-      if (isPriceLabel || isStandaloneAmount || isNoisyStandalonePrice) continue;
+      if (isPriceLabel || isStandaloneAmount || isCurrencyPriceRow || isNoisyStandalonePrice) continue;
 
       // Restore the separate item-category row when OCR reverses its columns.
       if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line) && !/روزمره/.test(line)) {
@@ -707,6 +714,49 @@
     } catch (error) {
       console.error(error);
       setStatus('ocrStatus','کپی خودکار انجام نشد. متن را انتخاب و دستی کپی کنید.');
+    }
+  });
+
+  $('copyAllSections').addEventListener('click', async () => {
+    const group = $('adGroup').selectedOptions[0]?.textContent?.trim() || '';
+    const subgroup = $('adSubgroup').selectedOptions[0]?.textContent?.trim() || '';
+    const manualPrice = $('price').value.trim();
+    const extracted = editedText.value.trim();
+    const finalCaption = caption.value.trim();
+    const sections = [
+      ['گروه اصلی', group],
+      ['زیرگروه', subgroup],
+      ['قیمت (ورود دستی)', manualPrice],
+      ['متن استخراج‌شده (بدون قیمت)', extracted],
+      ['کپشن نهایی', finalCaption]
+    ];
+    const combined = sections
+      .filter(([, value]) => value)
+      .map(([label, value]) => label + ':\\n' + value)
+      .join('\\n\\n------------------------------\\n\\n');
+    if (!combined) {
+      setStatus('publishStatus','هنوز اطلاعاتی برای کپی وجود ندارد.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(combined);
+      } else {
+        const temporary = document.createElement('textarea');
+        temporary.value = combined;
+        temporary.setAttribute('readonly', '');
+        temporary.style.position = 'fixed';
+        temporary.style.opacity = '0';
+        document.body.append(temporary);
+        temporary.select();
+        const copied = document.execCommand('copy');
+        temporary.remove();
+        if (!copied) throw new Error('Clipboard copy was not available');
+      }
+      setStatus('publishStatus','تمام بخش‌های متنی شامل گروه، زیرگروه، قیمت دستی، متن استخراج‌شده و کپشن نهایی کپی شد.');
+    } catch (error) {
+      console.error(error);
+      setStatus('publishStatus','کپی خودکار انجام نشد. لطفاً از کادر کپشن متن را دستی کپی کنید.');
     }
   });
 
