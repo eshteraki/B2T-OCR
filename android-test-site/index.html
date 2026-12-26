@@ -732,8 +732,8 @@
     ];
     const combined = sections
       .filter(([, value]) => value)
-      .map(([label, value]) => label + ':\\n' + value)
-      .join('\\n\\n------------------------------\\n\\n');
+      .map(([label, value]) => label + ':\n' + value)
+      .join('\n\n------------------------------\n\n');
     if (!combined) {
       setStatus('publishStatus','هنوز اطلاعاتی برای کپی وجود ندارد.');
       return;
