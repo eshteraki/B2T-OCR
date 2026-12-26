@@ -615,7 +615,7 @@
       lines.forEach((line, index) => {
         if (index) previewNode.append(document.createElement('br'));
         const trimmedLine = line.trim();
-        const labelMatch = /^(عنوان|قیمت\s*\(تومان\))(\s*[:：])/.exec(trimmedLine);
+        const labelMatch = /^(عنوان|سیستم\s*عامل|قیمت\s*\(تومان\))(\s*[:：])/.exec(trimmedLine);
         if (labelMatch) {
           const label = document.createElement('strong');
           label.className = 'caption-label';
