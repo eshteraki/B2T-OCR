@@ -21,3 +21,5 @@ jobs:
       - run: node --check worker/telegram-publisher/src/index.js
       - run: node worker/telegram-publisher/test.mjs
 # Test-only workflow; never deploys or publishes.
+
+# CI-only checks; deployment remains intentionally disabled.
