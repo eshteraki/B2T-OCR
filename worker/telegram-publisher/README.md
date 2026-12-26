@@ -33,5 +33,7 @@ The browser must submit only the final main image and final caption. OCR referen
 - Configure Telegram webhook only after separate approval.
 - The bot must be started by the admin in private chat and have posting permission in \`@forward2groups\`.
 - Telegram Bot API photo captions are limited to 1024 characters after entity parsing; this implementation rejects longer captions.
-- This is a first isolated implementation and requires automated tests, security review, CORS/browser integration, rate-limit hardening, and deployment configuration before activation.
+- Sessions use `Secure; HttpOnly; SameSite=None` because the current GitHub Pages and `workers.dev` origins are cross-site. Some browsers may block third-party cookies; a same-site custom domain is preferred for reliable browser sessions.
+
+This is a first isolated implementation. Automated route tests exist, but a full security review, browser/device verification, Telegram bot permission check, dedicated Cloudflare resources, and configuration are still required before activation.
 - No live Telegram publishing is enabled by this repository change.
