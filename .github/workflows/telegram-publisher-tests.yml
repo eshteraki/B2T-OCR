@@ -1,0 +1,22 @@
+name: Telegram publisher tests
+on:
+  push:
+    branches:
+      - feature/telegram-publisher-implementation
+    paths:
+      - "worker/telegram-publisher/**"
+      - ".github/workflows/telegram-publisher-tests.yml"
+  pull_request:
+    paths:
+      - "worker/telegram-publisher/**"
+      - ".github/workflows/telegram-publisher-tests.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check worker/telegram-publisher/src/index.js
+      - run: node worker/telegram-publisher/test.mjs
