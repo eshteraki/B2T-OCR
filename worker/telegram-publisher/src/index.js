@@ -1,0 +1,206 @@
+const ADMIN_ID = "7417918029";
+const DESTINATION = "@forward2groups";
+const SESSION_TTL = 8 * 60 * 60;
+const MAX_IMAGE_BYTES = 9_500_000;
+const encoder = new TextEncoder();
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), { status, headers: {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    ...headers
+  }});
+}
+function b64(bytes) {
+  let s = ""; for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+function randomToken(bytes = 32) {
+  const a = new Uint8Array(bytes); crypto.getRandomValues(a); return b64(a);
+}
+async function sha256(value) {
+  return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
+}
+function safeEqual(a,b) {
+  if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) return false;
+  let v = 0; for (let i=0;i<a.length;i++) v |= a.charCodeAt(i) ^ b.charCodeAt(i); return v === 0;
+}
+function cookieValue(request, name) {
+  const raw = request.headers.get("cookie") || "";
+  const part = raw.split(";").map(x=>x.trim()).find(x=>x.startsWith(name+"="));
+  return part ? part.slice(name.length+1) : "";
+}
+function cookieHeader(value, maxAge) {
+  return "b2t_pub_session="+value+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=Strict";
+}
+async function passwordMatches(password, env) {
+  if (!env.OPERATOR_PASSWORD_SALT || !env.OPERATOR_PASSWORD_HASH) return false;
+  const salt = Uint8Array.from(atob(env.OPERATOR_PASSWORD_SALT), c=>c.charCodeAt(0));
+  const expected = Uint8Array.from(atob(env.OPERATOR_PASSWORD_HASH), c=>c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},key,256));
+  if (bits.length !== expected.length) return false;
+  let diff=0; for(let i=0;i<bits.length;i++) diff |= bits[i]^expected[i]; return diff===0;
+}
+async function createSession(env) {
+  const id = randomToken(32), csrf = randomToken(24);
+  await env.SESSIONS.put("s:"+id, JSON.stringify({csrf, created:Date.now()}), {expirationTtl:SESSION_TTL});
+  return {id,csrf};
+}
+async function getSession(request, env) {
+  const id = cookieValue(request,"b2t_pub_session");
+  if (!id || id.length > 128) return null;
+  const raw = await env.SESSIONS.get("s:"+id);
+  if (!raw) return null;
+  try { return {id,...JSON.parse(raw)}; } catch { return null; }
+}
+async function requireSession(request, env, checkCsrf = false) {
+  const session = await getSession(request,env);
+  if (!session) return null;
+  if (checkCsrf && !safeEqual(request.headers.get("x-csrf-token") || "", session.csrf)) return null;
+  return session;
+}
+async function telegram(env, method, body) {
+  if (!env.TELEGRAM_BOT_TOKEN) throw new Error("telegram_not_configured");
+  const response = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/"+method, body);
+  const data = await response.json().catch(()=>null);
+  if (!response.ok || !data || !data.ok) {
+    const e = new Error("telegram_api_rejected"); e.telegram = data; throw e;
+  }
+  return data.result;
+}
+async function telegramJson(env, method, payload) {
+  return telegram(env,method,new Request("https://telegram.invalid",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)}));
+}
+function uuid(value) {
+  return typeof value==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+async function login(request, env) {
+  if (!env.OPERATOR_PASSWORD_HASH || !env.OPERATOR_PASSWORD_SALT || !env.SESSIONS || !env.DB) return json({error:"publisher_not_configured"},503);
+  const body = await request.json().catch(()=>null);
+  if (!body || typeof body.password!=="string" || body.password.length<1 || body.password.length>256) return json({error:"invalid_credentials"},400);
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const key = "login:"+await sha256(ip);
+  const recent = Number(await env.SESSIONS.get(key) || "0");
+  if (recent >= 10) return json({error:"rate_limited"},429);
+  const ok = await passwordMatches(body.password,env);
+  if (!ok) {
+    await env.SESSIONS.put(key,String(recent+1),{expirationTtl:900});
+    return json({error:"invalid_credentials"},401);
+  }
+  await env.SESSIONS.delete(key);
+  const session = await createSession(env);
+  return json({ok:true,csrf:session.csrf},{headers:{"set-cookie":cookieHeader(session.id,SESSION_TTL)}});
+}
+async function sendPreview(request, env) {
+  const session = await requireSession(request,env,true);
+  if (!session) return json({error:"unauthorized_or_csrf"},401);
+  const form = await request.formData().catch(()=>null);
+  if (!form) return json({error:"invalid_form"},400);
+  const caption = String(form.get("caption") || "").trim();
+  const idempotencyKey = String(form.get("idempotency_key") || "");
+  const image = form.get("image");
+  if (!uuid(idempotencyKey) || !caption || caption.length>1024 || !(image instanceof File)) return json({error:"invalid_payload"},400);
+  if (!/^image\/(jpeg|png|webp)$/.test(image.type) || image.size<1 || image.size>MAX_IMAGE_BYTES) return json({error:"invalid_image"},413);
+  const exists = await env.DB.prepare("SELECT id,status FROM publish_jobs WHERE idempotency_key=?").bind(idempotencyKey).first();
+  if (exists) return json({error:"duplicate_request",status:exists.status},409);
+  const id = crypto.randomUUID();
+  const approvalToken = randomToken(12);
+  const bytes = await image.arrayBuffer();
+  const photoForm = new FormData();
+  photoForm.set("chat_id",ADMIN_ID);
+  photoForm.set("caption",caption);
+  photoForm.set("photo",new File([bytes],image.name || "listing.jpg",{type:image.type}));
+  let preview;
+  try { preview = await telegram(env,"sendPhoto",new Request("https://telegram.invalid",{method:"POST",body:photoForm})); }
+  catch { return json({error:"admin_preview_delivery_failed"},502); }
+  const fileId = preview.photo?.[preview.photo.length-1]?.file_id;
+  if (!fileId) return json({error:"telegram_preview_missing_file_id"},502);
+  await env.DB.prepare("INSERT INTO publish_jobs (id,idempotency_key,caption,telegram_file_id,approval_token,status,created_at) VALUES (?,?,?,?,?,'pending_approval',?)")
+    .bind(id,idempotencyKey,caption,fileId,approvalToken,new Date().toISOString()).run();
+  const keyboard = {inline_keyboard:[[
+    {text:"تأیید و انتشار در @forward2groups",callback_data:"a:"+id+":"+approvalToken},
+    {text:"رد آگهی",callback_data:"r:"+id+":"+approvalToken}
+  ]]};
+  try {
+    await telegramJson(env,"sendMessage",{chat_id:ADMIN_ID,text:"پیش‌نمایش آگهی آماده است. برای انتشار در @forward2groups تأیید یا رد را انتخاب کنید.",reply_markup:keyboard});
+  } catch {
+    await env.DB.prepare("UPDATE publish_jobs SET status='failed' WHERE id=? AND status='pending_approval'").bind(id).run();
+    return json({error:"approval_controls_delivery_failed"},502);
+  }
+  return json({ok:true,status:"pending_approval",job_id:id});
+}
+async function handleCallback(update, env) {
+  const q = update.callback_query;
+  if (!q) return;
+  const sender = String(q.from?.id || "");
+  const chat = String(q.message?.chat?.id || "");
+  const parts = String(q.data || "").split(":");
+  if (sender!==ADMIN_ID || chat!==ADMIN_ID || parts.length!==3 || !["a","r"].includes(parts[0])) {
+    await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:"اجازه انجام این عملیات را ندارید.",show_alert:true});
+    return;
+  }
+  const [action,id,token] = parts;
+  const job = await env.DB.prepare("SELECT * FROM publish_jobs WHERE id=?").bind(id).first();
+  if (!job || !safeEqual(job.approval_token || "",token) || job.status!=="pending_approval") {
+    await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:"این درخواست منقضی شده یا قبلاً بررسی شده است.",show_alert:true});
+    return;
+  }
+  if (action==="r") {
+    const result = await env.DB.prepare("UPDATE publish_jobs SET status='rejected',finished_at=? WHERE id=? AND status='pending_approval'")
+      .bind(new Date().toISOString(),id).run();
+    await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:result.meta?.changes ? "آگهی رد شد." : "درخواست قبلاً بررسی شده است."});
+    return;
+  }
+  const claimed = await env.DB.prepare("UPDATE publish_jobs SET status='publishing',started_at=? WHERE id=? AND status='pending_approval'")
+    .bind(new Date().toISOString(),id).run();
+  if (!claimed.meta?.changes) {
+    await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:"درخواست قبلاً بررسی شده است.",show_alert:true}); return;
+  }
+  await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:"در حال انتشار…"});
+  try {
+    await telegramJson(env,"sendPhoto",{chat_id:DESTINATION,photo:job.telegram_file_id,caption:job.caption});
+    await env.DB.prepare("UPDATE publish_jobs SET status='published',finished_at=? WHERE id=? AND status='publishing'")
+      .bind(new Date().toISOString(),id).run();
+    await telegramJson(env,"sendMessage",{chat_id:ADMIN_ID,text:"✅ آگهی با موفقیت در @forward2groups منتشر شد."});
+  } catch {
+    await env.DB.prepare("UPDATE publish_jobs SET status='unknown',finished_at=? WHERE id=? AND status='publishing'")
+      .bind(new Date().toISOString(),id).run();
+    await telegramJson(env,"sendMessage",{chat_id:ADMIN_ID,text:"⚠️ نتیجه انتشار نامشخص است. برای جلوگیری از ارسال تکراری، این آگهی خودکار دوباره ارسال نمی‌شود. ابتدا کانال را بررسی کنید."}).catch(()=>{});
+  }
+}
+async function webhook(request, env) {
+  const supplied = request.headers.get("x-telegram-bot-api-secret-token") || "";
+  if (!env.TELEGRAM_WEBHOOK_SECRET || !safeEqual(supplied,env.TELEGRAM_WEBHOOK_SECRET)) return json({error:"forbidden"},403);
+  const update = await request.json().catch(()=>null);
+  if (!update) return json({error:"invalid_update"},400);
+  if (update.callback_query) await handleCallback(update,env);
+  return json({ok:true});
+}
+export default {
+  async fetch(request,env) {
+    const url = new URL(request.url);
+    if (request.method==="OPTIONS") return new Response(null,{status:204,headers:{
+      "Access-Control-Allow-Origin":env.ALLOWED_ORIGIN || "https://eshteraki.github.io",
+      "Access-Control-Allow-Methods":"GET,POST,OPTIONS",
+      "Access-Control-Allow-Headers":"Content-Type,X-CSRF-Token",
+      "Access-Control-Allow-Credentials":"true","Vary":"Origin"
+    }});
+    const origin = request.headers.get("origin");
+    if (origin && origin!==(env.ALLOWED_ORIGIN || "https://eshteraki.github.io")) return json({error:"origin_not_allowed"},403);
+    if (request.method==="POST" && url.pathname==="/api/auth/login") return login(request,env);
+    if (request.method==="POST" && url.pathname==="/api/auth/logout") {
+      const session=await getSession(request,env); if(session) await env.SESSIONS.delete("s:"+session.id);
+      return json({ok:true},{headers:{"set-cookie":cookieHeader("",0)}});
+    }
+    if (request.method==="GET" && url.pathname==="/api/auth/session") {
+      const session=await getSession(request,env);
+      return session ? json({authenticated:true,csrf:session.csrf}) : json({authenticated:false},401);
+    }
+    if (request.method==="POST" && url.pathname==="/api/publish-preview") return sendPreview(request,env);
+    if (request.method==="POST" && url.pathname==="/api/telegram/webhook") return webhook(request,env);
+    if (url.pathname==="/api/publish") return json({error:"direct_publish_disabled"},410);
+    if (url.pathname==="/health") return json({ok:true,service:"b2t-telegram-publisher",destination:DESTINATION});
+    return json({error:"not_found"},404);
+  }
+};
