@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14264a">
+<meta name="description" content="آزمایش مستقل Tesseract.js فارسی و انگلیسی روی مرورگر اندروید">
+<title>آزمایش OCR اندروید | B2T-OCR</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f2f5fa}
+body{margin:0;padding:14px 12px 30px}
+main{max-width:680px;margin:auto}
+header{background:#14264a;color:#fff;padding:20px;border-radius:16px;margin-bottom:14px}
+.brand{font-size:11px;letter-spacing:1px;color:#a9c5ff;font-weight:bold}
+h1{font-size:21px;margin:9px 0}
+header p{font-size:13px;line-height:2;margin:0;color:#dbe7ff}
+section{background:#fff;border:1px solid #dfe6f0;border-radius:16px;padding:16px;margin:12px 0}
+h2{font-size:16px;margin:0 0 10px}
+p,.hint{font-size:12px;line-height:2;color:#64748b}
+input,button,textarea{font:inherit}
+input[type=file]{width:100%;padding:12px;border:1px dashed #9aaac2;border-radius:12px;background:#f8faff}
+button{border:0;border-radius:11px;padding:13px 16px;min-height:48px;font-weight:bold}
+#run{background:#2457d6;color:white;width:100%;margin-top:12px}
+#run:disabled{opacity:.5}
+#status{background:#eef4ff;border-radius:10px;padding:11px;margin-top:12px;font-size:12px;line-height:2;min-height:42px;overflow-wrap:anywhere}
+#preview{display:none;max-width:100%;max-height:300px;object-fit:contain;margin:12px auto;border-radius:10px;background:#edf1f7}
+textarea{width:100%;min-height:230px;padding:12px;border:1px solid #cbd5e1;border-radius:11px;line-height:2;direction:rtl}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.metric{background:#f4f7fb;padding:10px;border-radius:10px;font-size:12px}
+.metric b{display:block;font-size:16px;margin-top:4px}
+.small{font-size:11px;color:#7b8798}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="brand">B2T · ANDROID OCR TEST</div>
+ <h1>آزمایش موتور OCR روی اندروید</h1>
+ <p>این صفحه برای سنجش استخراج متن فارسی و انگلیسی روی گوشی ساخته شده است. پردازش تصویر در مرورگر انجام می‌شود و تصویر آگهی به سرور برنامه ارسال نمی‌شود. بارگیری اولیه کتابخانه و مدل زبان به اینترنت نیاز دارد.</p>
+</header>
+<section>
+ <h2>۱. انتخاب تصویر آزمایشی</h2>
+ <p>برای مقایسه منصفانه، همان تصویر مک‌بوک آزمایش قبلی را از حافظه گوشی انتخاب کن.</p>
+ <input id="file" type="file" accept="image/*">
+ <img id="preview" alt="پیش‌نمایش تصویر انتخاب‌شده">
+ <button id="run">شروع OCR فارسی + انگلیسی</button>
+ <div id="status" role="status" aria-live="polite">ابتدا یک تصویر انتخاب کن.</div>
+ <div class="metrics">
+  <div class="metric">زمان پردازش<b id="elapsed">—</b></div>
+  <div class="metric">حجم تصویر<b id="size">—</b></div>
+ </div>
+</section>
+<section>
+ <h2>۲. متن خام استخراج‌شده</h2>
+ <p>در این مرحله خروجی خام نمایش داده می‌شود؛ اصلاح کپشن، تشخیص قیمت و ارسال تلگرامی هنوز فعال نیستند.</p>
+ <textarea id="result" placeholder="نتیجه OCR اینجا نمایش داده می‌شود..."></textarea>
+ <p class="small">نسخه مستقل آزمایشی · Tesseract.js 5.0.5 · fas+eng · بدون انتشار تلگرامی</p>
+</section>
+</main>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let selectedFile=null, busy=false;
+ let previewUrl=null;
+ const setStatus=s=>{$('status').textContent=s;};
+
+ $('file').addEventListener('change',()=>{
+  selectedFile=$('file').files && $('file').files[0] || null;
+  $('result').value='';
+  $('elapsed').textContent='—';
+  if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null;}
+  if(!selectedFile){
+   $('preview').style.display='none';
+   $('size').textContent='—';
+   setStatus('ابتدا یک تصویر انتخاب کن.');
+   return;
+  }
+  previewUrl=URL.createObjectURL(selectedFile);
+  $('preview').src=previewUrl;
+  $('preview').style.display='block';
+  $('size').textContent=(selectedFile.size/1024).toFixed(1)+' KB';
+  setStatus('تصویر انتخاب شد؛ آماده شروع OCR.');
+ });
+
+ function loadTesseract(){
+  if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  if(window.__b2tTesseractPromise)return window.__b2tTesseractPromise;
+  window.__b2tTesseractPromise=new Promise((resolve,reject)=>{
+   const urls=[
+    'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js',
+    'https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js'
+   ];
+   let i=0;
+   const tryNext=()=>{
+    if(i>=urls.length){reject(new Error('بارگیری کتابخانه OCR ناموفق بود. اتصال اینترنت را بررسی کن.'));return;}
+    const script=document.createElement('script');
+    script.src=urls[i++];
+    script.onload=()=>window.Tesseract?resolve(window.Tesseract):tryNext();
+    script.onerror=tryNext;
+    document.head.appendChild(script);
+   };
+   tryNext();
+  });
+  return window.__b2tTesseractPromise;
+ }
+
+ $('run').addEventListener('click',async()=>{
+  if(!selectedFile){setStatus('ابتدا یک تصویر انتخاب کن.');return;}
+  if(busy)return;
+  busy=true;$('run').disabled=true;$('result').value='';
+  $('elapsed').textContent='در حال اجرا…';
+  const started=performance.now();
+  let worker=null;
+  try{
+   setStatus('در حال بارگیری موتور OCR و مدل زبان؛ اجرای اول ممکن است زمان‌بر باشد…');
+   const Tesseract=await loadTesseract();
+   worker=await Tesseract.createWorker('fas+eng',1,{
+    workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/worker.min.js',
+    corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
+    langPath:'https://tessdata.projectnaptha.com/4.0.0',
+    logger:progress=>{
+     if(progress && progress.status){
+      const pct=Number.isFinite(progress.progress)?' ('+Math.round(progress.progress*100)+'٪)':'';
+      setStatus('وضعیت: '+progress.status+pct);
+     }
+    }
+   });
+   setStatus('در حال خواندن تصویر…');
+   const result=await worker.recognize(selectedFile);
+   $('result').value=(result.data && result.data.text || '').trim();
+   $('elapsed').textContent=((performance.now()-started)/1000).toFixed(1)+' ثانیه';
+   setStatus('استخراج تمام شد. متن خام و زمان پردازش را بررسی کن.');
+  }catch(error){
+   console.error(error);
+   $('elapsed').textContent='ناموفق';
+   setStatus('خطا: '+(error && error.message?error.message:String(error))+' — اینترنت و دسترسی مرورگر به CDN را بررسی کن.');
+  }finally{
+   if(worker){try{await worker.terminate();}catch(e){}}
+   busy=false;$('run').disabled=false;
+  }
+ });
+})();
+</script>
+</body>
+</html>
