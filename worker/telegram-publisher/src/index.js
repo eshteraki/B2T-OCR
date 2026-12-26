@@ -82,16 +82,19 @@ async function login(request, env) {
   if (!env.OPERATOR_PASSWORD_HASH || !env.OPERATOR_PASSWORD_SALT || !env.SESSIONS || !env.DB) return json({error:"publisher_not_configured"},503);
   const body = await request.json().catch(()=>null);
   if (!body || typeof body.password!=="string" || body.password.length<1 || body.password.length>256) return json({error:"invalid_credentials"},400);
+  const contentLength=request.headers.get("content-length");
+  if(contentLength!==null && (!/^\\d+$/.test(contentLength) || Number(contentLength)>4096)) return json({error:"request_too_large"},413);
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = "login:"+await sha256(ip);
-  const recent = Number(await env.SESSIONS.get(key) || "0");
-  if (recent >= 10) return json({error:"rate_limited"},429);
+  const ipHash = await sha256(ip);
+  const now = new Date();
+  const windowStart = new Date(now.getTime()-15*60*1000).toISOString();
+  await env.DB.prepare("INSERT INTO login_attempts (ip_hash,window_started_at,attempts) VALUES (?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET attempts=CASE WHEN window_started_at < ? THEN 1 ELSE attempts+1 END, window_started_at=CASE WHEN window_started_at < ? THEN excluded.window_started_at ELSE window_started_at END")
+    .bind(ipHash,now.toISOString(),windowStart,windowStart).run();
+  const attempt = await env.DB.prepare("SELECT attempts FROM login_attempts WHERE ip_hash=?").bind(ipHash).first();
+  if (Number(attempt?.attempts || 0)>10) return json({error:"rate_limited"},429);
   const ok = await passwordMatches(body.password,env);
-  if (!ok) {
-    await env.SESSIONS.put(key,String(recent+1),{expirationTtl:900});
-    return json({error:"invalid_credentials"},401);
-  }
-  await env.SESSIONS.delete(key);
+  if (!ok) return json({error:"invalid_credentials"},401);
+  await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
   const session = await createSession(env);
   return json({ok:true,csrf:session.csrf},200,{"set-cookie":cookieHeader(session.id,SESSION_TTL)});
 }
