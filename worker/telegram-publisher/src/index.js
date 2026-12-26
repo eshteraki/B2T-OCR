@@ -34,7 +34,7 @@ function cookieValue(request, name) {
   return part ? part.slice(name.length+1) : "";
 }
 function cookieHeader(value, maxAge) {
-  return "b2t_pub_session="+value+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=Strict";
+  return "b2t_pub_session="+value+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=None";
 }
 async function passwordMatches(password, env) {
   if (!env.OPERATOR_PASSWORD_SALT || !env.OPERATOR_PASSWORD_HASH) return false;
