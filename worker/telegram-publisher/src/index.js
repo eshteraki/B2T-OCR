@@ -8,6 +8,9 @@ function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: {
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
+    "access-control-allow-origin": "https://eshteraki.github.io",
+    "access-control-allow-credentials": "true",
+    "vary": "Origin",
     ...headers
   }});
 }
@@ -62,7 +65,7 @@ async function requireSession(request, env, checkCsrf = false) {
 }
 async function telegram(env, method, body) {
   if (!env.TELEGRAM_BOT_TOKEN) throw new Error("telegram_not_configured");
-  const response = await fetch("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/"+method, body);
+  const response = await fetch(new Request("https://api.telegram.org/bot"+env.TELEGRAM_BOT_TOKEN+"/"+method, body));
   const data = await response.json().catch(()=>null);
   if (!response.ok || !data || !data.ok) {
     const e = new Error("telegram_api_rejected"); e.telegram = data; throw e;
@@ -90,11 +93,13 @@ async function login(request, env) {
   }
   await env.SESSIONS.delete(key);
   const session = await createSession(env);
-  return json({ok:true,csrf:session.csrf},{headers:{"set-cookie":cookieHeader(session.id,SESSION_TTL)}});
+  return json({ok:true,csrf:session.csrf},200,{"set-cookie":cookieHeader(session.id,SESSION_TTL)});
 }
 async function sendPreview(request, env) {
   const session = await requireSession(request,env,true);
   if (!session) return json({error:"unauthorized_or_csrf"},401);
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > MAX_IMAGE_BYTES + 32768)) return json({error:"request_too_large"},413);
   const form = await request.formData().catch(()=>null);
   if (!form) return json({error:"invalid_form"},400);
   const caption = String(form.get("caption") || "").trim();
@@ -191,7 +196,7 @@ export default {
     if (request.method==="POST" && url.pathname==="/api/auth/login") return login(request,env);
     if (request.method==="POST" && url.pathname==="/api/auth/logout") {
       const session=await getSession(request,env); if(session) await env.SESSIONS.delete("s:"+session.id);
-      return json({ok:true},{headers:{"set-cookie":cookieHeader("",0)}});
+      return json({ok:true},200,{"set-cookie":cookieHeader("",0)});
     }
     if (request.method==="GET" && url.pathname==="/api/auth/session") {
       const session=await getSession(request,env);
