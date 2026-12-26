@@ -1,15 +1,15 @@
-name = "b2t-telegram-publisher-test"
+name = "b2t-ocr"
 main = "src/index.js"
 compatibility_date = "2026-12-26"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "b2t-telegram-publisher-test"
-database_id = "SET_AFTER_CREATING_DEDICATED_D1"
+database_name = "b2t-ocr-publisher"
+database_id = "66ddee9d-f46e-45ee-8838-84743e8b6001"
 
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "SET_AFTER_CREATING_DEDICATED_KV"
+id = "833d75a3d6df4cfc82dd61940753058c"
 
 [vars]
 ALLOWED_ORIGIN = "https://eshteraki.github.io"
