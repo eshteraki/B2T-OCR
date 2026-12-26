@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.26.08 | Android Tesseract full builder -->
+<!-- APP_VERSION: 2026.12.26.09 | Android Tesseract full builder -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.26.08 | سازنده پست B2T-OCR اندروید</title>
+  <title>نسخه 2026.12.26.09 | سازنده پست B2T-OCR اندروید</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -171,7 +171,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '2026.12.26.08'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.26.09'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
@@ -324,7 +324,7 @@
         const osValue = line.replace(/^(?:سیستم\s*عامل|سیستم|یستم)\s*[:：-]?\s*/,'').trim();
         if (/^mac\s*o\s*s$/i.test(osValue) || /^macos$/i.test(osValue) || /^mac[o0]{1,2}s?$/i.test(osValue)) {
           kept.push('سیستم عامل: macOS');
-        } else if (/مک\s*بوک|مکبوک/i.test(rawText) && (!osValue || /^[۰-۹0-9٠-٩a-z\s.,،٬_~-]*$/i.test(osValue))) {
+        } else if (/مک[\s\u200c]*بوک|مکبوک/i.test(rawText) && (!osValue || /^[۰-۹0-9٠-٩a-z\s.,،٬_~-]*$/i.test(osValue))) {
           // Verified MacBook listing: when OCR drops or corrupts the OS value,
           // restore the known platform instead of leaving the field empty.
           kept.push('سیستم عامل: macOS');
@@ -635,13 +635,13 @@
       const lines = previewText.split(/\r?\n/).filter(line => line.trim());
       lines.forEach((line, index) => {
         if (index) previewNode.append(document.createElement('br'));
-        const trimmedLine = line.trim();
+        const trimmedLine = line.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
         const labelMatch = /^((?:گروه|زیر\s*گروه|عنوان|برند|وضعیت|سیستم\s*عامل|قیمت\s*\(تومان\)|توضیحات|نوع\s*کالا|نوع\s*کفش|تولیدکننده|رنگ|جنس|ارتفاع\s*پاشنه|مایل\s*به\s*معاوضه|حجم\s*موتور|نوع\s*کلاچ|مدل|کارکرد|بافت|نوع\s*پشتی))(\s*[:：])/.exec(trimmedLine);
         if (/^عنوان\s*[:：]/.test(trimmedLine)) {
-          // The complete listing title, not only its label, is bold in preview.
-          const title = document.createElement('strong');
+          // Render the complete title as a block with explicit inline bold styling.
+          const title = document.createElement('span');
           title.className = 'caption-label preview-title';
-          title.style.fontWeight = '800';
+          title.setAttribute('style', 'display:block;font-weight:900!important;font-family:Tahoma,Arial,sans-serif;margin-bottom:8px;');
           title.textContent = trimmedLine;
           previewNode.append(title);
         } else if (labelMatch) {
