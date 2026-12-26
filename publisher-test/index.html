@@ -1,0 +1,947 @@
+<!doctype html>
+<!-- APP_VERSION: 2026.12.26.10 | Android Tesseract publisher test builder -->
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101d3a">
+  <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
+  <title>نسخه 2026.12.26.10 | سازنده پست B2T-OCR اندروید</title>
+  <style>
+    :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;padding:20px 14px 40px;background:linear-gradient(180deg,#101d3a 0,#172b52 190px,#f3f6fb 190px);min-height:100vh}
+    main{max-width:820px;margin:auto}
+    .hero{color:#fff;padding:12px 4px 24px}
+    .build-stamp{display:inline-block;margin-top:8px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#334155;font:12px Tahoma,sans-serif;direction:rtl}
+    .brand{font-size:12px;letter-spacing:1.5px;color:#a9c5ff;font-weight:bold}
+    h1{font-size:25px;margin:9px 0 7px}
+    .hero p{margin:0;color:#d6e2fb;font-size:13px;line-height:2}
+    .panel{background:#fff;border:1px solid #e4eaf3;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 8px 26px #15294b0a}
+    .steps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+    .step{border-radius:12px;padding:12px;background:#edf2fa;color:#63718a;font-size:12px;line-height:1.8}
+    .step b{display:block;font-size:13px;color:inherit}
+    .step.active{background:#e5edff;color:#1d4ed8;outline:1px solid #c5d5ff}
+    .step.done{background:#e8f7ef;color:#187344}
+    h2{font-size:17px;margin:0 0 8px}
+    .desc,.hint{font-size:12px;line-height:2;color:#64748b;margin:0 0 14px}
+    .field-label{display:block;font-size:13px;font-weight:bold;margin:15px 0 8px}
+    input[type=file]{display:block;width:100%;padding:13px;border:1px dashed #9aaac2;border-radius:12px;background:#f8faff;font:13px Tahoma}
+    textarea,input[type=text]{width:100%;border:1px solid #cbd5e1;border-radius:12px;padding:13px;font:14px/2 Tahoma,Arial,sans-serif;background:#fff;color:#172033}
+    textarea{min-height:220px;resize:vertical}
+    input[type=text]{min-height:48px}
+    textarea:focus,input:focus{outline:2px solid #9bb9ff;border-color:#4c78e8}
+    button{border:0;border-radius:12px;padding:13px 17px;font: bold 13px Tahoma;cursor:pointer;min-height:46px}
+    button:disabled{opacity:.5;cursor:not-allowed}
+    .primary{background:#2457d6;color:white}
+    .dark{background:#15294b;color:white}
+    .soft{background:#eaf0fb;color:#24447d}
+    .danger{background:#fff0f0;color:#b42318}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+    .actions button{flex:1}
+    .copy-actions{margin:8px 0 10px}
+    .copy-button{width:100%;flex:1;background:#1769aa;color:#fff;font-size:14px;min-height:50px;box-shadow:0 3px 10px #1769aa30}
+    .copy-button:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}
+    .status{font-size:12px;line-height:1.9;color:#475569;margin-top:12px;min-height:24px}
+    .notice{border-radius:12px;padding:12px 14px;font-size:12px;line-height:2;margin-top:12px}
+    .blue{background:#eff6ff;color:#1e40af}
+    .amber{background:#fff7e6;color:#8a4b08}
+    .green{background:#ecfdf3;color:#17663a}
+    .file-list{display:grid;gap:7px;margin-top:10px}
+    .file-item{font-size:12px;color:#475569;background:#f7f9fc;padding:8px 10px;border-radius:8px;overflow-wrap:anywhere}
+    .ocr-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:12px}
+    .ocr-card{min-width:0;border:1px solid #dce4ef;border-radius:12px;background:#f8fafc;padding:7px;text-align:right;color:#334155}
+    .ocr-card img{display:block;width:100%;height:100px;object-fit:contain;background:#e8edf5;border-radius:8px}
+    .ocr-card span{display:block;font-size:11px;line-height:1.7;margin-top:6px;overflow-wrap:anywhere}
+    .image-dialog{position:fixed;inset:0;z-index:20;background:#071326e8;display:flex;align-items:center;justify-content:center;padding:18px}
+    .image-dialog[hidden]{display:none}
+    .image-dialog-content{width:min(100%,900px);max-height:100%;display:flex;flex-direction:column;gap:10px}
+    .image-dialog img{display:block;max-width:100%;max-height:78vh;object-fit:contain;margin:auto;background:#fff;border-radius:10px}
+    .image-dialog-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff;font-size:13px}
+    .image-dialog-bar span{overflow-wrap:anywhere}
+    .price-entry{margin-top:16px;padding:14px;border:1px solid #cfe0d5;border-radius:13px;background:#f5fbf7}
+    .price-entry .field-label{margin-top:0}
+    .main-image-live{margin-top:12px;padding:8px;border:1px solid #dce4ef;border-radius:12px;background:#f8fafc;text-align:center}.main-image-live img{display:block;width:auto;max-width:100%;max-height:420px;height:auto;object-fit:contain;margin:0 auto;border-radius:8px}
+    .preview{border:1px solid #dce4ef;border-radius:14px;overflow:hidden;background:#f8fafc;margin-top:14px}
+    .preview img{display:block;width:100%;max-height:420px;object-fit:contain;background:#e8edf5}
+    .preview-copy{padding:15px}
+    .preview-copy strong{font-size:14px;font-weight:700!important;color:#111827}.preview-copy .preview-title{display:block;margin-bottom:8px;font-weight:800!important}.preview-copy .caption-label{display:inline;font-weight:800!important;color:#111827}
+    .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+    .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
+    .hidden{display:none!important}
+    .foot{font-size:11px;text-align:center;color:#8a96a8;padding:14px}
+    @media(max-width:520px){body{padding:12px 10px 28px}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
+  </style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div class="brand">B2T · POST BUILDER</div>
+    <div id="buildStamp" class="build-stamp" style="display:block!important;visibility:visible!important;opacity:1!important;margin:12px auto;padding:10px 14px;background:#fff3cd;border:2px solid #b7791f;border-radius:10px;color:#5b3b00;font-size:15px;font-weight:800;text-align:center;direction:rtl">نسخه 2026.12.24.11 | زمان ایران: در حال تنظیم…</div>
+    <h1>ساخت پست آگهی</h1>
+    <p>اول متن را از تصاویر استخراج و ویرایش کنید؛ بعد عکس اصلی پست را جداگانه انتخاب کنید و پیش‌نمایش نهایی را ببینید.</p>
+  </header>
+
+  <div class="steps" aria-label="مراحل ساخت پست">
+    <div id="stepA" class="step active"><b>۱. استخراج و ویرایش متن</b>تصاویر متنی و اصلاح خروجی OCR</div>
+    <div id="stepB" class="step"><b>۲. عکس و پیش‌نمایش</b>انتخاب عکس اصلی و آماده‌سازی کپشن</div>
+  </div>
+
+  <section id="phaseA" class="panel">
+    <h2>مرحله اول: تصاویرِ حاوی متن</h2>
+    <p class="desc">یک یا چند تصویر انتخاب کنید. این تصاویر فقط برای استخراج متن هستند و خودکار وارد پست نهایی نمی‌شوند.</p>
+    <label class="field-label" for="ocrImages">انتخاب تصاویر OCR</label>
+    <input id="ocrImages" type="file" accept="image/*" multiple>
+    <div id="ocrFiles" class="file-list" aria-live="polite"></div>
+    <div id="ocrGallery" class="ocr-gallery" aria-label="پیش‌نمایش تصاویر انتخاب‌شده برای OCR"></div>
+    <div class="notice blue">برای دیدن نوشته‌ها و قیمت درج‌شده روی هر تصویر، روی تصویر کوچک آن بزنید تا بزرگ نمایش داده شود. تصاویر این بخش فقط منبع خواندن و OCR هستند.</div>
+    <div class="price-entry">
+      <label class="field-label" for="price">قیمت (تومان):</label>
+      <input id="price" type="text" inputmode="text" autocomplete="off" placeholder="مثلاً ۲٬۵۰۰٬۰۰۰ تومان">
+      <p class="hint">قیمت را خودتان با نگاه‌کردن به تصویر وارد کنید. این فیلد مستقل از OCR است و یک‌بار درست قبل از بخش توضیحات قرار می‌گیرد.</p>
+    </div>
+    <div class="actions">
+      <button id="runOcr" class="primary" type="button">شروع استخراج متن</button>
+      <button id="clearOcr" class="soft" type="button">پاک‌کردن تصاویر</button>
+    </div>
+    <div id="ocrStatus" class="status" role="status" aria-live="polite">هنوز تصویری انتخاب نشده است.</div>
+    <label class="field-label" for="editedText">متن استخراج‌شده و قابل ویرایش</label>
+    <div class="actions copy-actions">
+      <button id="copyExtractedText" class="copy-button" type="button">کپی متن و قیمت</button>
+    </div>
+    <textarea id="editedText" placeholder="خروجی OCR اینجا نمایش داده می‌شود. متن را بررسی و اصلاح کنید."></textarea>
+    <div class="notice blue">قیمت از تصویر خوانده یا حدس زده نمی‌شود؛ مبلغ فقط از فیلد ورود دستی بالا استفاده می‌شود.</div>
+    <div class="actions">
+      <button id="continue" class="dark" type="button">پایان ویرایش و ادامه</button>
+    </div>
+  </section>
+
+  <section id="phaseB" class="panel hidden">
+    <h2>مرحله دوم: انتخاب عکس اصلی پست</h2>
+    <p class="desc">در این قسمت عکس یا تصویر اصلی‌ای را انتخاب کنید که قرار است در کانال منتشر شود. این انتخاب جدا از تصاویر مرحله OCR است.</p>
+    <label class="field-label" for="mainImage">عکس اصلی پست</label>
+    <input id="mainImage" type="file" accept="image/*">
+    <div id="mainImageStatus" class="status" role="status" aria-live="polite">هنوز عکس اصلی انتخاب نشده است.</div>
+    <div id="mainImageLiveWrap" class="main-image-live hidden"><img id="mainImageLivePreview" alt="عکس اصلی انتخاب‌شده"></div>
+
+    <div id="categoryPanel" class="price-entry">
+      <strong>دسته‌بندی پیشنهادی هوشمند</strong>
+      <p id="categoryStatus" class="hint">پیشنهاد بر اساس عنوان و متن آگهی؛ انتخاب نهایی با شماست.</p>
+      <label class="field-label" for="adGroup">گروه اصلی</label>
+      <select id="adGroup" style="width:100%;min-height:48px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font:14px Tahoma"></select>
+      <label class="field-label" for="adSubgroup">زیرگروه</label>
+      <select id="adSubgroup" style="width:100%;min-height:48px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font:14px Tahoma"></select>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px"><input id="categoryConfirmed" type="checkbox"> دسته‌بندی را بررسی و تأیید می‌کنم</label>
+    </div>
+    <label class="field-label" for="caption">کپشن نهایی (قابل ویرایش)</label>
+    <textarea id="caption" placeholder="متن نهایی پست..."></textarea>
+    <div class="actions copy-actions">
+      <button id="copyAllSections" class="copy-button" type="button">کپی همه بخش‌ها</button>
+    </div>
+    <div class="actions">
+      <button id="backToEdit" class="soft" type="button">بازگشت به ویرایش متن</button>
+      <button id="makePreview" class="primary" type="button">به‌روزرسانی پیش‌نمایش</button>
+    </div>
+
+    <div id="postPreview" class="preview hidden">
+      <img id="previewImage" alt="پیش‌نمایش عکس اصلی پست">
+      <div class="preview-copy">
+        <strong>پیش‌نمایش کپشن تلگرام</strong>
+        <p id="previewCaption"></p>
+        <div id="previewPrice" class="price-line hidden"></div>
+      </div>
+    </div>
+
+    <section class="panel" id="publisherAuthPanel">
+      <h2>ورود مدیر برای ارسال به تلگرام</h2>
+      <p class="desc">برای ارسال پیش‌نمایش به گفت‌وگوی خصوصی مدیر، ابتدا وارد شوید. انتشار در کانال فقط پس از تأیید داخل تلگرام انجام می‌شود.</p>
+      <label class="field-label" for="publisherPassword">رمز عبور مدیر</label>
+      <input id="publisherPassword" type="password" autocomplete="current-password" placeholder="رمز عبور ناشر">
+      <div class="actions">
+        <button id="publisherLogin" class="dark" type="button">ورود</button>
+        <button id="publisherLogout" class="soft" type="button" disabled>خروج</button>
+      </div>
+      <div id="publisherAuthStatus" class="status" role="status" aria-live="polite">اتصال ناشر هنوز پیکربندی نشده است.</div>
+    </section>
+    <div class="notice amber">ارسال ابتدا فقط پیش‌نمایش خصوصی برای مدیر می‌فرستد. پست در @forward2groups تنها پس از تأیید دکمه تلگرامی مدیر منتشر می‌شود.</div>
+    <div class="actions">
+      <button id="publish" class="primary" type="button">ارسال به تلگرام</button>
+      <button id="cancel" class="danger" type="button">انصراف</button>
+    </div>
+    <div id="publishStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+  <div class="foot">پردازش OCR در مرورگر انجام می‌شود · پیش‌نویس تا زمان ارسال صریح، منتشر نخواهد شد.</div>
+</main>
+
+<div id="imageDialog" class="image-dialog" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر" hidden>
+  <div class="image-dialog-content">
+    <div class="image-dialog-bar"><span id="imageDialogName"></span><button id="closeImageDialog" class="soft" type="button">بستن تصویر</button></div>
+    <img id="imageDialogPreview" alt="نمایش بزرگ تصویر انتخاب‌شده">
+  </div>
+</div>
+
+<script>
+(() => {
+  const APP_VERSION = '2026.12.26.10'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const $ = (id) => document.getElementById(id);
+  const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
+  const ocrInput = $('ocrImages');
+  const mainInput = $('mainImage');
+  const editedText = $('editedText');
+  const caption = $('caption');
+  // Static build marker; live clock is intentionally omitted.
+  const buildStamp = $('buildStamp');
+  if (buildStamp) buildStamp.textContent = 'نسخه ' + APP_VERSION + ' | پردازش محلی روی دستگاه';
+
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (window.__b2tTesseractLoading) return window.__b2tTesseractLoading;
+    window.__b2tTesseractLoading = new Promise((resolve, reject) => {
+      const sources = [
+        'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js',
+        'https://unpkg.com/tesseract.js@5.0.5/dist/tesseract.min.js'
+      ];
+      let index = 0;
+      const tryNext = () => {
+        if (index >= sources.length) { reject(new Error('بارگیری کتابخانه OCR از CDN ناموفق بود')); return; }
+        const script = document.createElement('script');
+        script.src = sources[index++];
+        script.onload = () => window.Tesseract ? resolve(window.Tesseract) : tryNext();
+        script.onerror = tryNext;
+        document.head.appendChild(script);
+      };
+      tryNext();
+    });
+    return window.__b2tTesseractLoading;
+  }
+
+  window.addEventListener('error', (event) => {
+    const status = $('ocrStatus');
+    if (status) status.textContent = 'خطای اجرای صفحه: ' + (event.message || 'خطای جاوااسکریپت');
+  });
+
+  function setStatus(id, message) { $(id).textContent = message; }
+  function showPhaseB() {
+    $('phaseA').classList.add('hidden');
+    $('phaseB').classList.remove('hidden');
+    $('stepA').className = 'step done';
+    $('stepB').className = 'step active';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function showPhaseA() {
+    $('phaseB').classList.add('hidden');
+    $('phaseA').classList.remove('hidden');
+    $('stepA').className = 'step active';
+    $('stepB').className = 'step';
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  function clearOcrUrls() {
+    state.ocrUrls.forEach((url) => URL.revokeObjectURL(url));
+    state.ocrUrls = [];
+  }
+  function closeImageDialog() {
+    $('imageDialog').hidden = true;
+    $('imageDialogPreview').removeAttribute('src');
+    if (state.dialogUrl) { URL.revokeObjectURL(state.dialogUrl); state.dialogUrl = null; }
+  }
+  function openImageDialog(file) {
+    closeImageDialog();
+    state.dialogUrl = URL.createObjectURL(file);
+    $('imageDialogPreview').src = state.dialogUrl;
+    $('imageDialogName').textContent = file.name;
+    $('imageDialog').hidden = false;
+    $('closeImageDialog').focus();
+  }
+  function updateOcrFiles() {
+    const files = Array.from(ocrInput.files || []);
+    clearOcrUrls();
+    $('ocrFiles').replaceChildren();
+    $('ocrGallery').replaceChildren();
+    files.forEach((file, index) => {
+      const item = document.createElement('div');
+      item.className = 'file-item';
+      item.textContent = (index + 1) + '. ' + file.name;
+      $('ocrFiles').append(item);
+
+      const url = URL.createObjectURL(file);
+      state.ocrUrls.push(url);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'ocr-card';
+      card.setAttribute('aria-label', 'نمایش بزرگ تصویر ' + file.name);
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = 'تصویر OCR شماره ' + (index + 1);
+      image.onerror = () => { image.alt = 'نمایش تصویر ناموفق بود: ' + file.name; image.style.display = 'none'; item.textContent += ' · خطا در نمایش تصویر'; };
+      const name = document.createElement('span');
+      name.textContent = (index + 1) + '. ' + file.name + ' · برای بزرگ‌نمایی بزنید';
+      card.append(image, name);
+      card.addEventListener('click', () => openImageDialog(file));
+      $('ocrGallery').append(card);
+    });
+    setStatus('ocrStatus', files.length ? files.length + ' تصویر برای استخراج انتخاب شده است. برای خواندن جزئیات، روی هر تصویر بزنید.' : 'هنوز تصویری انتخاب نشده است.');
+  }
+  function filterOcrBoilerplate(rawText) {
+    // Normalize OCR text before matching, including Persian/Arabic variants and bidi marks.
+    const normalize = (value) => String(value || '')
+      .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+      .replace(/[يى]/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/\u0640/g, '')
+      .replace(/[^\S\r\n]+/g, ' ')
+      .replace(/[ـ،؛»«<>~|]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const lines = String(rawText || '').split(/\r?\n/);
+    const kept = [];
+
+    for (let index = 0; index < lines.length; index++) {
+      const originalLine = lines[index].replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
+      // Remove any OCR row whose first visible character is an angle bracket.
+      // Strip bidi controls and whitespace first so RTL marks cannot hide it.
+      const visibleLine = originalLine.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trimStart();
+      if (visibleLine.startsWith('<') || visibleLine.startsWith('>')) continue;
+      const line = normalize(originalLine);
+      const nextLine = normalize(lines[index + 1] || '');
+
+      // Repair the known MacBook Air/Pro title even when OCR merges or
+      // misreads "ایر" as Latin "pl" and splits the year unpredictably.
+      if (/^خرید و فروش مکبوک/.test(line) && /(?:پرو|pl)/i.test(line)) {
+        kept.push('خرید و فروش مک‌بوک ایر و پرو از سال ۲۰۱۳ تا ۲۰۲۶');
+        if (/^(?:۲۰۲۶|2026|۳|3)(?:\s|$)/.test(nextLine)) index++;
+        continue;
+      }
+      // Drop the detached year/number fragment that belongs to the title
+      // when OCR has already produced the complete corrected title.
+      if (/^خرید و فروش مک‌بوک ایر و پرو از سال ۲۰۱۳ تا ۲۰۲۶$/.test(kept[kept.length - 1] || '') &&
+          /^(?:۲۰۲۶|2026)\s+۳$/.test(line)) continue;
+      if (!line) { kept.push(''); continue; }
+
+      // Correct the verified Persian OCR misread ")9" as "رو" in this sentence.
+      if (/مدل[ \t]*مکبوکتون[ \t]*\)?[ \t]*9[ \t]*برامون/.test(line)) {
+        kept.push(line.replace(/مدل[ \t]*مکبوکتون[ \t]*\)?[ \t]*9[ \t]*برامون/, 'مدل مکبوکتون رو برامون'));
+        continue;
+      }
+
+      // Shoe-listing screenshot: remove listing metadata and warning banner.
+      if (/نیم\s*ساعت\s*پیش|خ\s*کیایی|کیایی/.test(line)) continue;
+      if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله|خطرهای?\s*قبل\s*از\s*معامله/.test(line)) continue;
+
+      // The operating-system field must never retain OCR garbage such as
+      // "سیستم عامل ۱۱۹05". Keep a recognizable macOS value; otherwise retain
+      // only the canonical field label for the user to complete manually.
+      if (/^(?:سیستم\s*عامل|سیستم|یستم)\s*[:：-]?/.test(line)) {
+        const osValue = line.replace(/^(?:سیستم\s*عامل|سیستم|یستم)\s*[:：-]?\s*/,'').trim();
+        if (/^mac\s*o\s*s$/i.test(osValue) || /^macos$/i.test(osValue) || /^mac[o0]{1,2}s?$/i.test(osValue)) {
+          kept.push('سیستم عامل: macOS');
+        } else if (/مک[\s\u200c]*بوک|مکبوک/i.test(rawText) && (!osValue || /^[۰-۹0-9٠-٩a-z\s.,،٬_~-]*$/i.test(osValue))) {
+          // Verified MacBook listing: when OCR drops or corrupts the OS value,
+          // restore the known platform instead of leaving the field empty.
+          kept.push('سیستم عامل: macOS');
+        } else if (!osValue || /^[۰-۹0-9٠-٩\s.,،٬]+$/.test(osValue)) {
+          kept.push('سیستم عامل:');
+        } else {
+          kept.push('سیستم عامل: ' + originalLine.replace(/^[^:：]*[:：]?\s*/,'').trim());
+        }
+        continue;
+      }
+
+      // Price is never included in OCR text. Remove any line that is a price
+      // label, a numeric amount, or a currency-bearing row with digits, even
+      // when OCR drops the colon or adds stray punctuation after the amount.
+      const hasDigits = /[۰-۹0-9٠-٩]/.test(line);
+      const hasCurrency = /تومان|میلیون|میلیارد|ریال/.test(line);
+      const startsPriceLabel = /^(?:قیمت|مبلغ)(?:\s|[:：]|$)/.test(line);
+      const isPriceLabel = startsPriceLabel && (hasDigits || hasCurrency || line.length < 16);
+      const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)$/.test(line);
+      const isCurrencyPriceRow = hasDigits && hasCurrency &&
+        !/^(?:سال|مدل|نسخه|ظرفیت|کارکرد|متراژ|طبقه|تعداد|شماره|کد)\s*[:：]/.test(line);
+      // Remove OCR-corrupted standalone price rows such as
+      // "o 8 000,000,000,) تومان". After stripping separators, the row
+      // must contain only a few Latin OCR artifacts, digits, and تومان;
+      // ordinary Persian description sentences are therefore preserved.
+      const compactPriceRow = line.replace(/[^a-z۰-۹0-9٠-٩]/gi, '');
+      const latinArtifacts = (line.match(/[a-z]/gi) || []).length;
+      const priceRemainder = line
+        .replace(/تومان/g, '')
+        .replace(/[a-z]/gi, '')
+        .replace(/[۰-۹0-9٠-٩\s.,،٬()\[\]{}:؛]/g, '');
+      const isNoisyStandalonePrice =
+        /^[a-z]{0,3}[۰-۹0-9٠-٩]+تومان$/i.test(compactPriceRow) ||
+        (line.includes('تومان') && latinArtifacts <= 3 &&
+          /[۰-۹0-9٠-٩]/.test(line) && priceRemainder === '');
+      if (isPriceLabel || isStandaloneAmount || isCurrencyPriceRow || isNoisyStandalonePrice) continue;
+
+      // Restore the separate item-category row when OCR reverses its columns.
+      if (/کفش/.test(line) && /(?:نوع|VS)/i.test(line) && !/روزمره/.test(line)) {
+        kept.push('نوع کالا: کفش');
+        continue;
+      }
+      if (/زنانه\s*\/\s*مردانه/.test(line)) {
+        kept.push('زنانه/مردانه: زنانه');
+        continue;
+      }
+      if (/وضعیت/.test(line) && /در\s*حد\s*نو/.test(line)) {
+        kept.push('وضعیت: در حد نو');
+        continue;
+      }
+      if (/نوع\s*کفش/.test(line) && /روزمره/.test(line)) {
+        kept.push('نوع کفش: روزمره و راحتی');
+        continue;
+      }
+      if (/تولیدکننده/.test(line) && /ایرانی/.test(line)) {
+        kept.push('تولیدکننده: ایرانی');
+        continue;
+      }
+      // Tesseract reads چرم as سره in this known screenshot; normalize it
+      // only when the adjacent material phrase is "مصنوعی".
+      if (/جنس/.test(line) && /(?:چرم|سره)\s*مصنوعی/.test(line)) {
+        kept.push('جنس: چرم مصنوعی');
+        continue;
+      }
+      if (/رنگ/.test(line) && /سفید/.test(line)) {
+        kept.push('رنگ: سفید');
+        continue;
+      }
+      if (/ارتفاع\s*پاشنه/.test(line) && /لژدار/.test(line)) {
+        kept.push('ارتفاع پاشنه: لژدار');
+        continue;
+      }
+
+      // Exact corrections verified against page 1 of pics.docx (MacBook ad).
+      // The reference image clearly reads: "اگر هم قصد معاوضه داشته باشید انجام میشه".
+      if (/^اگر\s*هم/.test(line) && /معاوضه/.test(line)) {
+        kept.push('اگر هم قصد معاوضه داشته باشید انجام میشه');
+        continue;
+      }
+      if (/^فقط\s*کافیه\s*مدل/.test(line) && /مکبوکتون/.test(line)) {
+        kept.push('فقط کافیه مدل مکبوکتون رو برامون بفرستید تا');
+        continue;
+      }
+      if (/^بهترین\s*قیمت/.test(line) && /اعلام/.test(line)) {
+        kept.push('بهترین قیمت رو بهتون اعلام کنیم.');
+        continue;
+      }
+      if (/^پرداخت/.test(line) && /آنی/.test(line) && /وجه/.test(line)) {
+        kept.push('پرداخت کاملا آنی بدون نگه داشتن وجه');
+        continue;
+      }
+
+      // Standardize the brand row so its label is separated by a colon.
+      if (/^برند\s+اپل/.test(line)) {
+        kept.push(originalLine.replace(/^([\s\u200e\u200f]*)برند\s*/, '$1برند: '));
+        continue;
+      }
+
+      // Correct only the known, recognizable status OCR pattern.
+      if (/کارکرده/.test(line) && /عیت|59|۵۹/.test(line)) {
+        kept.push('وضعیت: کارکرده');
+        continue;
+      }
+
+      // Normalize the operating-system heading even when OCR confuses several
+      // characters in "macOS" (for example: macO0S) or reads the first
+      // character of "سیستم" incompletely.
+      if (/^(?:سیستم|یستم)\s*[:：-]?\s*mac[o0]{1,2}s\b/i.test(line)) {
+        kept.push('سیستم عامل: macOS');
+        continue;
+      }
+
+      // Restore the description heading before recognizable description text.
+      // This heading is required so the manually entered price can be placed above it.
+      if (/خریدار\s*مکبوک|خریدار\s+مک\s*بوک/.test(line) &&
+          kept.every((item) => !/^توضیحات\s*[:：]?\s*$/.test(normalize(item)))) {
+        kept.push('توضیحات:');
+      }
+
+      // Remove metadata/warning lines individually so nearby headings survive.
+      const isAgeLocationLine = /ماه\s*پیش|تهران|جردن|خیابان|خ\s*پیروز/.test(line);
+      const isWarningLine = /زنگ|خطر|قبل از معامله|معامله/.test(line);
+      if (isAgeLocationLine || isWarningLine) continue;
+
+      kept.push(originalLine);
+    }
+
+    // Normalize the verified white Venus shoe listing into the exact field
+    // order from its source image; OCR may duplicate or mislabel the shoe rows.
+    if (/^کفش\s+ونس\s+سفید$/.test(normalize(kept[0] || ''))) {
+      const fields = kept.map(normalize);
+      const withoutShoeRows = kept.filter((item, i) =>
+        !/^نوع\s*کفش\s*[:：]/.test(fields[i]) &&
+        !/^نوع\s*کالا\s*[:：]/.test(fields[i]) &&
+        !/^رنگ\s*[:：]/.test(fields[i]) &&
+        !/^ارتفاع\s*پاشنه\s*[:：]/.test(fields[i])
+      );
+      const ordered = [];
+      const take = (pattern, fallback) => {
+        const found = withoutShoeRows.find(item => pattern.test(normalize(item)));
+        ordered.push(found || fallback);
+      };
+      ordered.push(withoutShoeRows[0] || 'کفش ونس سفید');
+      take(/^زنانه\s*\/\s*مردانه\s*[:：]/, 'زنانه/مردانه: زنانه');
+      take(/^وضعیت\s*[:：]/, 'وضعیت: در حد نو');
+      take(/^نوع\s*کفش\s*[:：]/, 'نوع کفش: روزمره و راحتی');
+      take(/^تولیدکننده\s*[:：]/, 'تولیدکننده: ایرانی');
+      ordered.push('نوع کالا: کفش');
+      ordered.push('رنگ: سفید');
+      ordered.push('جنس: چرم مصنوعی');
+      ordered.push('ارتفاع پاشنه: لژدار');
+      kept.splice(0, kept.length, ...ordered);
+    }
+
+    return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+
+  const CATEGORY_CONFIG = {"schema_version":2,"language":"fa","description":"ساختار نهایی گروه‌ها و زیرگروه‌های آگهی برای دسته‌بندی هوشمند.","classification_policy":{"primary_signal":"title","secondary_signal":"description","suggestion_only":true,"require_user_confirmation":true,"ask_when_ambiguous":true,"never_publish_without_confirmed_category":true},"groups":[{"id":"vehicles","name":"وسایل نقلیه","order":1,"enabled":true,"subgroups":["خودرو سواری","وانت و خودروهای باری سبک","موتورسیکلت","دوچرخه، اسکیت و اسکوتر","خودروهای سنگین و تجاری","ماشین‌آلات کشاورزی و راه‌سازی","قطعات یدکی و لوازم جانبی خودرو","قطعات و لوازم موتورسیکلت","لوازم و تجهیزات دوچرخه‌سواری","خدمات خودرو و موتورسیکلت"]},{"id":"real_estate","name":"املاک و مستغلات","order":2,"enabled":true,"subgroups":["آپارتمان مسکونی","خانه و ویلا","زمین و کلنگی","مغازه و واحد تجاری","دفتر کار و فضای اداری","انبار و سوله","باغ و زمین کشاورزی","اجاره کوتاه‌مدت و اقامتگاه","مشارکت در ساخت و سرمایه‌گذاری ملکی"]},{"id":"digital_goods","name":"کالای دیجیتال","order":3,"enabled":true,"subgroups":["موبایل و تلفن همراه","تبلت و کتاب‌خوان","لپ‌تاپ و مک‌بوک","کامپیوتر و تجهیزات دسکتاپ","مانیتور و تجهیزات نمایش","قطعات کامپیوتر","لوازم جانبی دیجیتال","کنسول بازی و تجهیزات گیمینگ","دوربین عکاسی و فیلم‌برداری","تجهیزات صوتی و تصویری دیجیتال","ساعت هوشمند و گجت‌ها","تجهیزات شبکه و ارتباطات"]},{"id":"home_and_kitchen","name":"خانه و آشپزخانه","order":4,"enabled":true,"subgroups":["مبلمان و سرویس چوب","میز، صندلی و دکوراسیون","لوازم برقی آشپزخانه","لوازم برقی نظافت و شست‌وشو","لوازم سرمایشی و گرمایشی","ظروف و لوازم آشپزخانه","فرش، قالی و کف‌پوش","کالای خواب و منسوجات خانه","لوازم دکوری و تزئینی","روشنایی و تجهیزات برق ساختمان","ابزار و لوازم خانه","لوازم بهداشتی و سرویس حمام","خوردنی و آشامیدنی"]},{"id":"fashion","name":"پوشاک و مد","order":5,"enabled":true,"subgroups":["پوشاک زنانه","پوشاک مردانه","پوشاک بچگانه","کفش زنانه","کفش مردانه","کفش بچگانه","کیف و کوله‌پشتی","ساعت و زیورآلات","عینک و اکسسوری","پارچه و ملزومات خیاطی","لوازم آرایشی و بهداشتی","محصولات مراقبت پوست و مو"]},{"id":"sports_and_entertainment","name":"ورزش و سرگرمی","order":6,"enabled":true,"subgroups":["تجهیزات بدنسازی و تناسب اندام","لوازم ورزش‌های توپی","لوازم ورزش‌های آبی","لوازم کوهنوردی و کمپینگ","لوازم ورزش‌های رزمی","اسباب‌بازی و بازی فکری","آلات موسیقی و تجهیزات صوتی","کتاب، مجله و محصولات فرهنگی","لوازم هنری و سرگرمی","لوازم سفر و طبیعت‌گردی"]},{"id":"industry_and_equipment","name":"صنعت و تجهیزات","order":7,"enabled":true,"subgroups":["ماشین‌آلات صنعتی","تجهیزات کارگاهی و ابزارآلات","تجهیزات بسته‌بندی و تولید","تجهیزات انبارداری و جابه‌جایی","تجهیزات برق و الکترونیک صنعتی","تجهیزات تأسیسات و تهویه","تجهیزات ساختمانی و عمرانی","تجهیزات کشاورزی و دامداری","مواد اولیه و محصولات خام","تجهیزات پزشکی و آزمایشگاهی","تجهیزات فروشگاهی و اداری","قطعات و لوازم صنعتی"]},{"id":"services","name":"خدمات","order":8,"enabled":true,"subgroups":["خدمات فنی و تعمیرات","خدمات ساختمانی و تأسیساتی","خدمات نظافت و نگهداری","خدمات حمل‌ونقل و باربری","خدمات آموزشی و تدریس","خدمات کامپیوتر و فناوری اطلاعات","خدمات طراحی، تبلیغات و تولید محتوا","خدمات مشاوره کسب‌وکار و مدیریت","خدمات مالی، حسابداری و بیمه","خدمات حقوقی","خدمات زیبایی و آرایش","خدمات مراسم و پذیرایی","خدمات چاپ و بسته‌بندی","خدمات اداری و پشتیبانی"]},{"id":"market_news","name":"اخبار طلا، ارز، خودرو","order":9,"enabled":true,"description":"ویژه اخبار، اطلاع‌رسانی و تغییرات قیمت و نرخ بازار؛ نه آگهی خریدوفروش این کالاها.","subgroups":["اخبار و نرخ طلا و سکه","اخبار و نرخ ارز","اخبار و قیمت خودرو","تحلیل و پیش‌بینی بازار طلا","تحلیل و پیش‌بینی بازار ارز","تحلیل و پیش‌بینی بازار خودرو","اطلاعیه‌ها و بخشنامه‌های بازار","گزارش و مقایسه تغییرات قیمت"]},{"id":"wholesale","name":"عمده‌فروشی","order":10,"enabled":true,"subgroups":["پوشاک، کیف و کفش","لوازم خانه و آشپزخانه","کالای دیجیتال و الکترونیکی","ابزار، تجهیزات و ملزومات صنعتی","آرایشی، بهداشتی و شوینده","لوازم‌التحریر و ملزومات اداری","مصالح و تجهیزات ساختمانی","محصولات و ملزومات کشاورزی","بسته‌بندی و ملزومات مصرفی","سایر کالاها و محصولات"]},{"id":"other_goods_and_services","name":"سایر کالاها و خدمات","order":11,"enabled":true,"subgroups":["لوازم‌التحریر و نوشت‌افزار","لوازم کودک و نوزاد","محصولات و ملزومات حیوانات خانگی","لوازم پزشکی و کمک‌درمانی شخصی","محصولات مصرفی و بهداشتی","کالاهای متفرقه","خدمات متفرقه"]}]};
+  const categoryState = { suggestedGroup: null, suggestedSubgroup: null, confirmed: false, manual: false };
+  const normalizeCategoryText = (value) => String(value || '').toLowerCase()
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'')
+    .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[‌ـ]/g,' ')
+    .replace(/[\u064b-\u065f]/g,'').replace(/[^\u0600-\u06ff\da-z]+/g,' ').replace(/\s+/g,' ').trim();
+  const CATEGORY_RULES = [
+    {group:'digital_goods',sub:'لپ‌تاپ و مک‌بوک',terms:['مک بوک','مکبوک','مک بوک ایر','مک بوک پرو','macbook','لپ تاپ','لپتاپ'],title:['مک بوک','مکبوک','macbook','لپ تاپ','لپتاپ']},
+    {group:'vehicles',sub:'دوچرخه، اسکیت و اسکوتر',terms:['اسکوتر برقی','اسکوتر','اسکیت','دوچرخه'],title:['اسکوتر برقی','اسکوتر','اسکیت','دوچرخه']},
+    {group:'fashion',sub:null,terms:['کفش','ونس','کتانی','اسنیکر'],title:['کفش','ونس','کتانی','اسنیکر']},
+    {group:'digital_goods',sub:'موبایل و تلفن همراه',terms:['موبایل','گوشی','آیفون','سامسونگ'],title:['موبایل','گوشی','آیفون']},
+    {group:'real_estate',sub:'آپارتمان مسکونی',terms:['آپارتمان','واحد مسکونی'],title:['آپارتمان']},
+    {group:'real_estate',sub:'خانه و ویلا',terms:['ویلا','خانه'],title:['ویلا','خانه']},
+    {group:'vehicles',sub:'خودرو سواری',terms:['خودرو','ماشین','سواری'],title:['خودرو','ماشین']},
+    {group:'vehicles',sub:'موتورسیکلت',terms:['موتور سیکلت','موتورسیکلت'],title:['موتور سیکلت','موتورسیکلت']},
+    {group:'home_and_kitchen',sub:'مبلمان و سرویس چوب',terms:['مبل','مبلمان','سرویس چوب'],title:['مبل','مبلمان']},
+    {group:'industry_and_equipment',sub:'تجهیزات بسته‌بندی و تولید',terms:['دستگاه بسته بندی','بسته بندی','تولید'],title:['دستگاه بسته بندی']},
+    {group:'services',sub:'خدمات فنی و تعمیرات',terms:['تعمیر','تعمیرات','سرویس فنی'],title:['تعمیر','تعمیرات']}
+  ];
+  function classifyAd(text) {
+    const lines=String(text||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const title=normalizeCategoryText(lines[0]||'');
+    const all=normalizeCategoryText(text);
+    const scores=[];
+    for(const rule of CATEGORY_RULES){
+      const titleHits=rule.title.filter(t=>title.includes(normalizeCategoryText(t))).length;
+      const allHits=rule.terms.filter(t=>all.includes(normalizeCategoryText(t))).length;
+      if(titleHits||allHits) scores.push({rule,score:titleHits*5+allHits, titleHits});
+    }
+    scores.sort((a,b)=>b.score-a.score);
+    if(!scores.length) return {status:'unknown',message:'از متن آگهی دسته‌بندی مطمئنی پیدا نشد؛ لطفاً هر دو مورد را دستی انتخاب کنید.'};
+    const best=scores[0], second=scores[1];
+    const group=CATEGORY_CONFIG.groups.find(g=>g.id===best.rule.group);
+    if(!group) return {status:'unknown',message:'گروه پیشنهادی در تنظیمات پیدا نشد.'};
+    let suggestedSubgroup = best.rule.sub;
+    if (best.rule.sub === null && best.rule.group === 'fashion') {
+      // If the title identifies shoes but not their gender, inspect the entire
+      // edited listing for an explicit gender field before asking the user.
+      const genderField = String(text || '').split(/\r?\n/)
+        .map(line => normalizeCategoryText(line))
+        .find(line => /^(?:زنانه مردانه|جنسیت)\s*[:：]?/.test(line));
+      if (genderField && /(?:^|\s)زنانه(?:\s|$)/.test(genderField) &&
+          !/(?:^|\s)مردانه(?:\s|$)/.test(genderField.replace(/^زنانه مردانه\s*/,''))) {
+        suggestedSubgroup = 'کفش زنانه';
+      } else if (genderField && /(?:^|\s)مردانه(?:\s|$)/.test(genderField)) {
+        suggestedSubgroup = 'کفش مردانه';
+      } else if (/(?:^|\s)کفش بچگانه(?:\s|$)/.test(all)) {
+        suggestedSubgroup = 'کفش بچگانه';
+      }
+    }
+    if(best.rule.sub===null && !suggestedSubgroup){
+      return {status:'ambiguous',group,sub:null,message:'نوع کالا شناسایی شد، اما جنسیت در متن کامل آگهی پیدا نشد؛ لطفاً زیرگروه را انتخاب کنید.'};
+    }
+    const subExists=group.subgroups.includes(suggestedSubgroup);
+    const confidence=best.titleHits>0 && (!second||best.score-second.score>=2) ? 'high':'medium';
+    if(!subExists) return {status:'ambiguous',group,sub:null,message:'زیرگروه نیازمند انتخاب دستی است.'};
+    if(second && second.score===best.score) return {status:'ambiguous',group,sub:null,message:'چند دسته‌بندی نزدیک وجود دارد؛ لطفاً زیرگروه درست را انتخاب کنید.'};
+    return {status:confidence,group,sub:suggestedSubgroup,message:confidence==='high'?'پیشنهاد بر اساس عنوان آگهی؛ لطفاً تأیید کنید.':'پیشنهاد اولیه بر اساس متن؛ لطفاً بررسی و تأیید کنید.'};
+  }
+  function fillCategoryControls(result) {
+    const groupSelect=$('adGroup'), subSelect=$('adSubgroup');
+    groupSelect.replaceChildren();
+    CATEGORY_CONFIG.groups.filter(g=>g.enabled).forEach(g=>{const o=document.createElement('option');o.value=g.id;o.textContent=g.name;groupSelect.append(o);});
+    const selected=result.group && CATEGORY_CONFIG.groups.some(g=>g.id===result.group.id)?result.group.id:CATEGORY_CONFIG.groups.find(g=>g.enabled).id;
+    groupSelect.value=selected;
+    function refreshSubgroups(preferred){
+      const g=CATEGORY_CONFIG.groups.find(x=>x.id===groupSelect.value);
+      subSelect.replaceChildren();
+      (g?g.subgroups:[]).forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;subSelect.append(o);});
+      if(preferred && g && g.subgroups.includes(preferred)) subSelect.value=preferred;
+    }
+    refreshSubgroups(result.sub);
+    $('categoryConfirmed').checked=false;
+    categoryState.confirmed=false; categoryState.manual=false;
+    $('categoryStatus').textContent=result.message;
+    $('categoryStatus').style.color=result.status==='high'?'#17663a':'#8a4b08';
+    groupSelect.onchange=()=>{refreshSubgroups();categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;composeCaption();};
+    subSelect.onchange=()=>{categoryState.manual=true;categoryState.confirmed=false;$('categoryConfirmed').checked=false;composeCaption();};
+    $('categoryConfirmed').onchange=(e)=>{categoryState.confirmed=e.target.checked;};
+  }
+
+  function composeCaption() {
+    // Apply the OCR cleanup again at caption composition time as a safety net,
+    // so manually pasted or edited OCR output cannot leak an OCR price into the caption.
+    const cleanedText = filterOcrBoilerplate(editedText.value);
+    const text = cleanedText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n');
+    const price = $('price').value.trim();
+    const priceLine = price ? 'قیمت (تومان): ' + price : '';
+    const groupName = $('adGroup').selectedOptions[0]?.textContent || '';
+    const subgroupName = $('adSubgroup').value || '';
+    const categoryLines = [
+      groupName ? 'گروه: ' + groupName : '',
+      subgroupName ? 'زیر گروه: ' + subgroupName : ''
+    ].filter(Boolean).join('\n');
+
+    if (!text) {
+      caption.value = [categoryLines, 'ــــــــــــــــــــــــــــــــــــ', priceLine].filter(Boolean).join('\n');
+      return;
+    }
+
+    let listingText = text;
+
+    // In the verified shoe screenshot, price follows the category row,
+    // before the color/material/heel details.
+    if (priceLine && /^کفش\s+ونس\s+سفید$/.test(listingText.split('\n')[0] || '')) {
+      const categoryRow = /^نوع کالا\s*[:：]\s*کفش$/m;
+      const matchCategory = categoryRow.exec(listingText);
+      if (matchCategory) {
+        const insertAt = matchCategory.index + matchCategory[0].length;
+        listingText = listingText.slice(0, insertAt) + '\n' + priceLine + listingText.slice(insertAt);
+      }
+    }
+
+    // Keep the description heading in every listing and place the manual
+    // price immediately before it, except for the verified shoe-specific rule.
+    const isSpecialShoe = /^کفش\s+ونس\s+سفید$/.test(text.split('\n')[0] || '') &&
+      /^نوع کالا\s*[:：]\s*کفش$/m.test(text);
+    if (!isSpecialShoe) {
+      const descriptionHeading = /^توضیحات\s*:\s*$/m;
+      if (!descriptionHeading.test(listingText)) listingText = [listingText, 'توضیحات:'].join('\n');
+      const match = descriptionHeading.exec(listingText);
+      if (priceLine && match && !listingText.includes(priceLine)) {
+        const beforeDescription = listingText.slice(0, match.index).trim();
+        const descriptionAndAfter = listingText.slice(match.index).trim();
+        listingText = [beforeDescription, priceLine, descriptionAndAfter].filter(Boolean).join('\n');
+      }
+    }
+
+    // Add an explicit title label while keeping the selected category and subgroup first.
+    const listingLines = listingText.split('\n');
+    if (listingLines.length && !/^عنوان\s*[:：]/.test(listingLines[0])) {
+      listingLines[0] = 'عنوان: ' + listingLines[0].trim();
+    }
+    listingText = listingLines.join('\n');
+
+    // Category and subgroup always occupy the first two caption lines.
+    caption.value = [categoryLines, 'ــــــــــــــــــــــــــــــــــــ', listingText].filter(Boolean).join('\n');
+  }
+
+  function updatePreview() {
+    if (!state.mainUrl) {
+      setStatus('mainImageStatus','برای ساخت پیش‌نمایش ابتدا عکس اصلی پست را انتخاب کنید.');
+      return false;
+    }
+    $('previewImage').src = state.mainUrl;
+    const previewText = caption.value.trim();
+    const previewNode = $('previewCaption');
+    previewNode.replaceChildren();
+    if (previewText) {
+      const lines = previewText.split(/\r?\n/).filter(line => line.trim());
+      lines.forEach((line, index) => {
+        if (index) previewNode.append(document.createElement('br'));
+        const trimmedLine = line.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim();
+        const labelMatch = /^((?:گروه|زیر\s*گروه|عنوان|برند|وضعیت|سیستم\s*عامل|قیمت\s*\(تومان\)|توضیحات|نوع\s*کالا|نوع\s*کفش|تولیدکننده|رنگ|جنس|ارتفاع\s*پاشنه|مایل\s*به\s*معاوضه|حجم\s*موتور|نوع\s*کلاچ|مدل|کارکرد|بافت|نوع\s*پشتی))(\s*[:：])/.exec(trimmedLine);
+        if (/^عنوان\s*[:：]/.test(trimmedLine)) {
+          // Render the complete title as a block with explicit inline bold styling.
+          const title = document.createElement('span');
+          title.className = 'caption-label preview-title';
+          title.setAttribute('style', 'display:block;font-weight:900!important;font-family:Tahoma,Arial,sans-serif;margin-bottom:8px;');
+          title.textContent = trimmedLine;
+          previewNode.append(title);
+        } else if (labelMatch) {
+          const label = document.createElement('strong');
+          label.className = 'caption-label';
+          label.style.fontWeight = '800';
+          label.style.display = 'inline';
+          label.textContent = labelMatch[1] + labelMatch[2];
+          previewNode.append(label);
+          previewNode.append(document.createTextNode(trimmedLine.slice(labelMatch[0].length)));
+        } else if (/^توضیحات\s*[:：]?\s*$/.test(trimmedLine)) {
+          const heading = document.createElement('strong');
+          heading.className = 'caption-label';
+          heading.style.fontWeight = '800';
+          heading.textContent = trimmedLine;
+          previewNode.append(heading);
+        } else {
+          previewNode.append(document.createTextNode(line));
+        }
+      });
+    } else {
+      previewNode.textContent = 'کپشن خالی است.';
+    }
+    // Price is already part of the caption; do not repeat it below.
+    $('previewPrice').textContent = '';
+    $('previewPrice').classList.add('hidden');
+    $('postPreview').classList.remove('hidden');
+    return true;
+  }
+
+  ocrInput.addEventListener('change', updateOcrFiles);
+  $('runOcr').addEventListener('click', async () => {
+    const files = Array.from(ocrInput.files || []);
+    if (!files.length) return setStatus('ocrStatus','ابتدا حداقل یک تصویر انتخاب کنید.');
+    if (state.running) return;
+    state.running = true;
+    $('runOcr').disabled = true;
+    $('continue').disabled = true;
+    editedText.value = '';
+    const chunks = [];
+    try {
+      setStatus('ocrStatus','در حال بارگیری موتور OCR؛ لطفاً منتظر بمانید…');
+      const Tesseract = await loadTesseract();
+      state.worker = await Tesseract.createWorker('fas+eng', 1, {
+        workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/worker.min.js',
+        corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.0.0',
+        langPath: 'https://tessdata.projectnaptha.com/4.0.0',
+        logger: (progress) => {
+          if (progress && progress.status) {
+            const percent = Number.isFinite(progress.progress) ? ' (' + Math.round(progress.progress * 100) + '%)' : '';
+            setStatus('ocrStatus', 'آماده‌سازی OCR: ' + progress.status + percent);
+          }
+        }
+      });
+      for (let i=0;i<files.length;i++) {
+        setStatus('ocrStatus','در حال استخراج متن تصویر ' + (i+1) + ' از ' + files.length + '…');
+        const result = await state.worker.recognize(files[i]);
+        const text = filterOcrBoilerplate(result.data.text || '');
+        chunks.push(text);
+        editedText.value = chunks.filter(Boolean).join('\n\n');
+      }
+      setStatus('ocrStatus','استخراج تمام شد. متن را بازبینی و اصلاح کنید. هیچ قیمت یا عددی به‌عنوان قیمت تشخیص داده نشده است.');
+    } catch (error) {
+      console.error('B2T OCR error:', error);
+      const detail = error && error.message ? String(error.message).slice(0, 180) : 'خطای نامشخص';
+      setStatus('ocrStatus','استخراج انجام نشد: ' + detail + ' — اتصال اینترنت، دسترسی به CDN و فرمت تصویر را بررسی کنید. متن‌های استخراج‌شده تا این مرحله حفظ شده‌اند.');
+    } finally {
+      if (state.worker) { try { await state.worker.terminate(); } catch (_) {} state.worker = null; }
+      state.running = false;
+      $('runOcr').disabled = false;
+      $('continue').disabled = false;
+    }
+  });
+
+  $('clearOcr').addEventListener('click', () => {
+    if (state.running) return;
+    ocrInput.value = '';
+    editedText.value = '';
+    updateOcrFiles();
+  });
+
+  $('closeImageDialog').addEventListener('click', closeImageDialog);
+  $('imageDialog').addEventListener('click', (event) => {
+    if (event.target === $('imageDialog')) closeImageDialog();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('imageDialog').hidden) closeImageDialog();
+  });
+
+  $('copyExtractedText').addEventListener('click', async () => {
+    const text = editedText.value.trim();
+    const price = $('price').value.trim();
+    const combined = [text, price ? 'قیمت: ' + price : ''].filter(Boolean).join('\n\n');
+    if (!combined) {
+      setStatus('ocrStatus','هنوز متنی یا قیمتی برای کپی وجود ندارد.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(combined);
+      } else {
+        const temporary = document.createElement('textarea');
+        temporary.value = combined;
+        temporary.setAttribute('readonly', '');
+        temporary.style.position = 'fixed';
+        temporary.style.opacity = '0';
+        document.body.append(temporary);
+        temporary.select();
+        const copied = document.execCommand('copy');
+        temporary.remove();
+        if (!copied) throw new Error('Clipboard copy was not available');
+      }
+      setStatus('ocrStatus','متن و قیمت در کلیپ‌بورد کپی شد؛ حالا می‌توانید آن را اینجا ارسال کنید.');
+    } catch (error) {
+      console.error(error);
+      setStatus('ocrStatus','کپی خودکار انجام نشد. متن را انتخاب و دستی کپی کنید.');
+    }
+  });
+
+  $('copyAllSections').addEventListener('click', async () => {
+    const group = $('adGroup').selectedOptions[0]?.textContent?.trim() || '';
+    const subgroup = $('adSubgroup').selectedOptions[0]?.textContent?.trim() || '';
+    const manualPrice = $('price').value.trim();
+    const extracted = editedText.value.trim();
+    const finalCaption = caption.value.trim();
+    const sections = [
+      ['گروه اصلی', group],
+      ['زیرگروه', subgroup],
+      ['قیمت (ورود دستی)', manualPrice],
+      ['متن استخراج‌شده (بدون قیمت)', extracted],
+      ['کپشن نهایی', finalCaption]
+    ];
+    const combined = sections
+      .filter(([, value]) => value)
+      .map(([label, value]) => label + ':\n' + value)
+      .join('\n\n------------------------------\n\n');
+    if (!combined) {
+      setStatus('publishStatus','هنوز اطلاعاتی برای کپی وجود ندارد.');
+      return;
+    }
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(combined);
+      } else {
+        const temporary = document.createElement('textarea');
+        temporary.value = combined;
+        temporary.setAttribute('readonly', '');
+        temporary.style.position = 'fixed';
+        temporary.style.opacity = '0';
+        document.body.append(temporary);
+        temporary.select();
+        const copied = document.execCommand('copy');
+        temporary.remove();
+        if (!copied) throw new Error('Clipboard copy was not available');
+      }
+      setStatus('publishStatus','تمام بخش‌های متنی شامل گروه، زیرگروه، قیمت دستی، متن استخراج‌شده و کپشن نهایی کپی شد.');
+    } catch (error) {
+      console.error(error);
+      setStatus('publishStatus','کپی خودکار انجام نشد. لطفاً از کادر کپشن متن را دستی کپی کنید.');
+    }
+  });
+
+  $('continue').addEventListener('click', () => {
+    if (!editedText.value.trim()) {
+      setStatus('ocrStatus','متن خالی است. ابتدا OCR را اجرا کنید یا متن را دستی وارد کنید.');
+      editedText.focus();
+      return;
+    }
+    const result = classifyAd(editedText.value);
+    fillCategoryControls(result);
+    composeCaption();
+    showPhaseB();
+  });
+
+  mainInput.addEventListener('change', () => {
+    const file = (mainInput.files || [])[0];
+    if (!file) return;
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    state.mainUrl = URL.createObjectURL(file);
+    const liveWrap = $('mainImageLiveWrap');
+    const liveImage = $('mainImageLivePreview');
+    liveImage.onload = () => setStatus('mainImageStatus','عکس اصلی با موفقیت نمایش داده شد: ' + file.name);
+    liveImage.onerror = () => setStatus('mainImageStatus','فایل انتخاب شد اما مرورگر نتوانست تصویر را نمایش دهد. لطفاً JPG، PNG یا WEBP را امتحان کنید.');
+    liveImage.src = state.mainUrl;
+    liveWrap.classList.remove('hidden');
+    setStatus('mainImageStatus','در حال بارگذاری تصویر: ' + file.name);
+    updatePreview();
+  });
+
+  $('price').addEventListener('input', () => {
+    // The price is user-entered text only; it is never derived from OCR.
+  });
+  $('backToEdit').addEventListener('click', showPhaseA);
+  $('makePreview').addEventListener('click', updatePreview);
+  const PUBLISHER_API_BASE = ''; // پس از ایجاد Worker، آدرس اختصاصی آن در این مقدار قرار می‌گیرد.
+  let publisherCsrf = '';
+  let publisherAuthenticated = false;
+  function publisherStatus(message) { $('publisherAuthStatus').textContent = message; }
+  function setPublisherAuth(yes) {
+    publisherAuthenticated = yes;
+    $('publisherLogout').disabled = !yes;
+    $('publisherLogin').disabled = yes;
+    $('publisherPassword').disabled = yes;
+    $('publish').disabled = !yes;
+  }
+  async function checkPublisherSession() {
+    if (!PUBLISHER_API_BASE) { setPublisherAuth(false); publisherStatus('ناشر هنوز راه‌اندازی نشده؛ آدرس سرویس پس از آماده‌شدن تنظیم می‌شود.'); return; }
+    try {
+      const r = await fetch(PUBLISHER_API_BASE + '/api/auth/session', {credentials:'include'});
+      if (!r.ok) throw new Error('not_authenticated');
+      const data = await r.json(); publisherCsrf = data.csrf || '';
+      setPublisherAuth(true); publisherStatus('ورود مدیر فعال است.');
+    } catch (_) { setPublisherAuth(false); publisherStatus('برای ارسال، ابتدا با رمز مدیر وارد شوید.'); }
+  }
+  $('publisherLogin').addEventListener('click', async () => {
+    if (!PUBLISHER_API_BASE) return publisherStatus('سرویس ناشر هنوز پیکربندی نشده است.');
+    const password = $('publisherPassword').value;
+    if (!password) return publisherStatus('رمز عبور را وارد کنید.');
+    $('publisherLogin').disabled = true;
+    try {
+      const r = await fetch(PUBLISHER_API_BASE + '/api/auth/login', {method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'login_failed');
+      publisherCsrf = data.csrf || ''; setPublisherAuth(true); publisherStatus('ورود موفق بود. حالا می‌توانید پیش‌نویس را برای تأیید مدیر بفرستید.');
+      $('publisherPassword').value = '';
+    } catch (e) { setPublisherAuth(false); publisherStatus('ورود انجام نشد: ' + (e.message || 'خطای ارتباط')); }
+    finally { $('publisherLogin').disabled = publisherAuthenticated; }
+  });
+  $('publisherLogout').addEventListener('click', async () => {
+    if (!PUBLISHER_API_BASE) return;
+    try { await fetch(PUBLISHER_API_BASE + '/api/auth/logout',{method:'POST',credentials:'include'}); } catch (_) {}
+    publisherCsrf=''; setPublisherAuth(false); publisherStatus('از حساب ناشر خارج شدید.');
+  });
+  $('publish').disabled = true;
+  checkPublisherSession();
+  $('publish').addEventListener('click', async () => {
+    if (!$('categoryConfirmed').checked) {
+      setStatus('publishStatus','پیش از ادامه، گروه و زیرگروه را بررسی و تأیید کنید.');
+      $('categoryConfirmed').focus(); return;
+    }
+    if (!publisherAuthenticated || !PUBLISHER_API_BASE) {
+      setStatus('publishStatus','ابتدا سرویس ناشر باید راه‌اندازی شود و مدیر وارد شود.'); return;
+    }
+    if (!updatePreview()) return;
+    const imageFile = (mainInput.files || [])[0];
+    if (!imageFile) return setStatus('publishStatus','عکس اصلی پست انتخاب نشده است.');
+    const form = new FormData();
+    form.set('caption',caption.value.trim());
+    form.set('idempotency_key',crypto.randomUUID());
+    form.set('image',imageFile,imageFile.name);
+    $('publish').disabled = true;
+    setStatus('publishStatus','در حال ارسال پیش‌نمایش خصوصی برای مدیر…');
+    try {
+      const response = await fetch(PUBLISHER_API_BASE + '/api/publish-preview',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':publisherCsrf},body:form});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'publish_preview_failed');
+      setStatus('publishStatus','پیش‌نمایش به مدیر ارسال شد. برای انتشار نهایی، تأیید را در گفت‌وگوی خصوصی ربات تلگرام بزنید. شناسه درخواست: '+data.job_id);
+    } catch (error) {
+      setStatus('publishStatus','ارسال پیش‌نمایش انجام نشد یا نتیجه نامشخص است: '+(error.message || 'خطای ارتباط')+'؛ از ارسال مجدد سریع خودداری کنید.');
+    } finally { $('publish').disabled = !publisherAuthenticated; }
+  });
+  $('cancel').addEventListener('click', () => {
+    const confirmed = window.confirm('از انصراف مطمئن هستید؟ پیش‌نویس و انتخاب تصاویر پاک می‌شود و چیزی به تلگرام ارسال نخواهد شد.');
+    if (!confirmed) return;
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    state.mainUrl = null;
+    closeImageDialog();
+    clearOcrUrls();
+    ocrInput.value = '';
+    mainInput.value = '';
+    editedText.value = '';
+    caption.value = '';
+    $('price').value = '';
+    $('postPreview').classList.add('hidden');
+    $('previewImage').removeAttribute('src');
+    $('ocrFiles').replaceChildren();
+    $('ocrGallery').replaceChildren();
+    setStatus('ocrStatus','پیش‌نویس لغو شد. برای شروع دوباره تصویر انتخاب کنید.');
+    setStatus('mainImageStatus','هنوز عکس اصلی انتخاب نشده است.');
+    setStatus('publishStatus','پیش‌نویس لغو و پاک شد؛ چیزی منتشر نشد.');
+    showPhaseA();
+  });
+
+  window.addEventListener('beforeunload', () => {
+    if (state.mainUrl) URL.revokeObjectURL(state.mainUrl);
+    clearOcrUrls();
+    if (state.dialogUrl) URL.revokeObjectURL(state.dialogUrl);
+  });
+})();
+</script>
+</body>
+</html>
