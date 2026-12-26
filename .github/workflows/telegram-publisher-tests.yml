@@ -20,3 +20,4 @@ jobs:
           node-version: 22
       - run: node --check worker/telegram-publisher/src/index.js
       - run: node worker/telegram-publisher/test.mjs
+# Test-only workflow; never deploys or publishes.
