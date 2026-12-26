@@ -164,10 +164,12 @@ async function handleCallback(update, env) {
   }
   await telegramJson(env,"answerCallbackQuery",{callback_query_id:q.id,text:"در حال انتشار…"});
   try {
-    await telegramJson(env,"sendPhoto",{chat_id:DESTINATION,photo:job.telegram_file_id,caption:job.caption});
-    await env.DB.prepare("UPDATE publish_jobs SET status='published',finished_at=? WHERE id=? AND status='publishing'")
-      .bind(new Date().toISOString(),id).run();
-    await telegramJson(env,"sendMessage",{chat_id:ADMIN_ID,text:"✅ آگهی با موفقیت در @forward2groups منتشر شد."});
+    const published = await telegramJson(env,"sendPhoto",{chat_id:DESTINATION,photo:job.telegram_file_id,caption:job.caption});
+    const messageId = published.message_id;
+    const postUrl = "https://t.me/forward2groups/"+messageId;
+    await env.DB.prepare("UPDATE publish_jobs SET status='published',published_message_id=?,published_url=?,finished_at=? WHERE id=? AND status='publishing'")
+      .bind(messageId,postUrl,new Date().toISOString(),id).run();
+    await telegramJson(env,"sendMessage",{chat_id:ADMIN_ID,text:"✅ آگهی با موفقیت در @forward2groups منتشر شد.\\n"+postUrl});
   } catch {
     await env.DB.prepare("UPDATE publish_jobs SET status='unknown',finished_at=? WHERE id=? AND status='publishing'")
       .bind(new Date().toISOString(),id).run();
@@ -203,6 +205,14 @@ export default {
       return session ? json({authenticated:true,csrf:session.csrf}) : json({authenticated:false},401);
     }
     if (request.method==="POST" && url.pathname==="/api/publish-preview") return sendPreview(request,env);
+    if (request.method==="GET" && url.pathname==="/api/publish-status") {
+      const session=await requireSession(request,env,false);
+      if (!session) return json({error:"unauthorized"},401);
+      const id=url.searchParams.get("id") || "";
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({error:"invalid_id"},400);
+      const job=await env.DB.prepare("SELECT id,status,published_url,created_at,finished_at FROM publish_jobs WHERE id=?").bind(id).first();
+      return job ? json({job}) : json({error:"not_found"},404);
+    }
     if (request.method==="POST" && url.pathname==="/api/telegram/webhook") return webhook(request,env);
     if (url.pathname==="/api/publish") return json({error:"direct_publish_disabled"},410);
     if (url.pathname==="/health") return json({ok:true,service:"b2t-telegram-publisher",destination:DESTINATION});
