@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.26.05 | Android Tesseract full builder -->
+<!-- APP_VERSION: 2026.12.26.06 | Android Tesseract full builder -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.26.05 | سازنده پست B2T-OCR اندروید</title>
+  <title>نسخه 2026.12.26.06 | سازنده پست B2T-OCR اندروید</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -171,7 +171,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '2026.12.26.05'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.26.06'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
@@ -317,15 +317,26 @@
       if (/نیم\s*ساعت\s*پیش|خ\s*کیایی|کیایی/.test(line)) continue;
       if (/زنگ\s*خطرهای?\s*قبل\s*از\s*معامله|خطرهای?\s*قبل\s*از\s*معامله/.test(line)) continue;
 
-      // Price is always entered manually in the dedicated field.
-      // Remove only standalone price labels/amounts. Do not discard description
-      // sentences that merely contain words such as "قیمت" or "تومان".
-      const isPriceLabel = /^قیمت\s*[:：]?\s*$/.test(line) ||
-        /^قیمت\s*(?:\(\s*تومان\s*\)|تومان)?\s*[:：]?\s*[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*(?:تومان)?$/.test(line) ||
-        /^(?:قیمت|مبلغ)\s*(?:به\s*تومان)?\s*[:：]/.test(line);
-      const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)(?:\s*تومان)?$/.test(line);
-      const isCurrencyPriceRow = /[۰-۹0-9٠-٩]/.test(line) &&
-        /تومان|میلیون|میلیارد|ریال/.test(line) &&
+      // The operating-system field must never retain OCR garbage such as
+      // "سیستم عامل ۱۱۹05". Keep a recognizable macOS value; otherwise retain
+      // only the canonical field label for the user to complete manually.
+      if (/^(?:سیستم\s*عامل|سیستم|یستم)\s*[:：-]?/.test(line)) {
+        const osValue = line.replace(/^(?:سیستم\s*عامل|سیستم|یستم)\s*[:：-]?\s*/,'').trim();
+        if (/^mac\s*o\s*s$/i.test(osValue) || /^macos$/i.test(osValue)) kept.push('سیستم عامل: macOS');
+        else if (!osValue || /^[۰-۹0-9٠-٩\s.,،٬]+$/.test(osValue)) kept.push('سیستم عامل:');
+        else kept.push('سیستم عامل: ' + originalLine.replace(/^[^:：]*[:：]?\s*/,'').trim());
+        continue;
+      }
+
+      // Price is never included in OCR text. Remove any line that is a price
+      // label, a numeric amount, or a currency-bearing row with digits, even
+      // when OCR drops the colon or adds stray punctuation after the amount.
+      const hasDigits = /[۰-۹0-9٠-٩]/.test(line);
+      const hasCurrency = /تومان|میلیون|میلیارد|ریال/.test(line);
+      const startsPriceLabel = /^(?:قیمت|مبلغ)(?:\s|[:：]|$)/.test(line);
+      const isPriceLabel = startsPriceLabel && (hasDigits || hasCurrency || line.length < 16);
+      const isStandaloneAmount = /^(?:[۰-۹0-9٠-٩][۰-۹0-9٠-٩.,،٬\s]*)$/.test(line);
+      const isCurrencyPriceRow = hasDigits && hasCurrency &&
         !/^(?:سال|مدل|نسخه|ظرفیت|کارکرد|متراژ|طبقه|تعداد|شماره|کد)\s*[:：]/.test(line);
       // Remove OCR-corrupted standalone price rows such as
       // "o 8 000,000,000,) تومان". After stripping separators, the row
