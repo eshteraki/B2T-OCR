@@ -390,9 +390,22 @@
         continue;
       }
 
-      // Restore the verified OCR substitution in the trade-in sentence.
-      if (/قصد\s*معاوضه/.test(line) && /abl/i.test(line)) {
-        kept.push(originalLine.replace(/abl/gi, 'باشید'));
+      // Exact corrections verified against page 1 of pics.docx (MacBook ad).
+      // The reference image clearly reads: "اگر هم قصد معاوضه داشته باشید انجام میشه".
+      if (/^اگر\s*هم/.test(line) && /معاوضه/.test(line)) {
+        kept.push('اگر هم قصد معاوضه داشته باشید انجام میشه');
+        continue;
+      }
+      if (/^فقط\s*کافیه\s*مدل/.test(line) && /مکبوکتون/.test(line)) {
+        kept.push('فقط کافیه مدل مکبوکتون رو برامون بفرستید تا');
+        continue;
+      }
+      if (/^بهترین\s*قیمت/.test(line) && /اعلام/.test(line)) {
+        kept.push('بهترین قیمت رو بهتون اعلام کنیم.');
+        continue;
+      }
+      if (/^پرداخت/.test(line) && /آنی/.test(line) && /وجه/.test(line)) {
+        kept.push('پرداخت کاملا آنی بدون نگه داشتن وجه');
         continue;
       }
 
@@ -615,7 +628,7 @@
       lines.forEach((line, index) => {
         if (index) previewNode.append(document.createElement('br'));
         const trimmedLine = line.trim();
-        const labelMatch = /^(عنوان|سیستم\s*عامل|قیمت\s*\(تومان\))(\s*[:：])/.exec(trimmedLine);
+        const labelMatch = /^((?:گروه|زیر\s*گروه|عنوان|برند|وضعیت|سیستم\s*عامل|قیمت\s*\(تومان\)|توضیحات|نوع\s*کالا|نوع\s*کفش|تولیدکننده|رنگ|جنس|ارتفاع\s*پاشنه|مایل\s*به\s*معاوضه|حجم\s*موتور|نوع\s*کلاچ|مدل|کارکرد|بافت|نوع\s*پشتی))(\s*[:：])/.exec(trimmedLine);
         if (labelMatch) {
           const label = document.createElement('strong');
           label.className = 'caption-label';
@@ -624,8 +637,13 @@
           label.textContent = labelMatch[1] + labelMatch[2];
           previewNode.append(label);
           previewNode.append(document.createTextNode(trimmedLine.slice(labelMatch[0].length)));
+        } else if (/^توضیحات\s*[:：]?\s*$/.test(trimmedLine)) {
+          const heading = document.createElement('strong');
+          heading.className = 'caption-label';
+          heading.style.fontWeight = '800';
+          heading.textContent = trimmedLine;
+          previewNode.append(heading);
         } else {
-          // All other caption text, including the title and price amount, stays regular weight.
           previewNode.append(document.createTextNode(line));
         }
       });
