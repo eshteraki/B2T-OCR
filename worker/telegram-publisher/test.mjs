@@ -1,31 +1,124 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { webcrypto } from "node:crypto";
+
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
+
 const source = await readFile(new URL("./src/index.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../../publisher-test/index.html", import.meta.url), "utf8");
-const inlineScript = html.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+const inlineScript = html.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+
 assert.ok(inlineScript, "publisher test page must contain its application script");
 assert.doesNotThrow(() => new Function(inlineScript), "publisher test page JavaScript must parse");
-assert.match(html, /2026\.12\.26\.10/);
+assert.match(html, /2026\\.12\\.26\\.10/);
 assert.match(html, /PUBLISHER_API_BASE/);
-const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+
+const { default: worker } = await import(
+  "data:text/javascript;base64," + Buffer.from(source).toString("base64")
+);
+
 const ORIGIN = "https://eshteraki.github.io";
-const env = { ALLOWED_ORIGIN: ORIGIN };
-const call = (path, init = {}) => worker.fetch(new Request("https://publisher.test"+path,{
-  ...init, headers:{Origin:ORIGIN,...(init.headers||{})}
-}),env);
-let r = await call("/health",{method:"GET"});
-assert.equal(r.status,200);
-assert.equal((await r.json()).destination,"@forward2groups");
-assert.equal(r.headers.get("access-control-allow-origin"),ORIGIN);
-r = await call("/api/publish",{method:"POST",headers:{"content-type":"application/json"},body:"{}"});
-assert.equal(r.status,410);
-assert.equal((await r.json()).error,"direct_publish_disabled");
-r = await call("/api/telegram/webhook",{method:"POST",headers:{"content-type":"application/json"},body:"{}"});
-assert.equal(r.status,403);
-r = await worker.fetch(new Request("https://publisher.test/health",{headers:{Origin:"https://attacker.example"}}),env);
-assert.equal(r.status,403);
-r = await call("/api/auth/login",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({password:"x"})});
-assert.equal(r.status,503);
-console.log("Telegram publisher route and fail-closed tests passed.");
+const baseEnv = { ALLOWED_ORIGIN: ORIGIN };
+
+const call = (path, init = {}, runtimeEnv = baseEnv) =>
+  worker.fetch(new Request("https://publisher.test" + path, {
+    ...init,
+    headers: { Origin: ORIGIN, ...(init.headers || {}) }
+  }), runtimeEnv);
+
+let r = await call("/health", { method: "GET" });
+assert.equal(r.status, 200);
+assert.equal((await r.json()).destination, "@forward2groups");
+assert.equal(r.headers.get("access-control-allow-origin"), ORIGIN);
+
+r = await call("/api/publish", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}"
+});
+assert.equal(r.status, 410);
+assert.equal((await r.json()).error, "direct_publish_disabled");
+
+r = await call("/api/telegram/webhook", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}"
+});
+assert.equal(r.status, 403);
+
+r = await worker.fetch(new Request("https://publisher.test/health", {
+  headers: { Origin: "https://attacker.example" }
+}), baseEnv);
+assert.equal(r.status, 403);
+
+r = await call("/api/auth/login", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ password: "x" })
+}, baseEnv);
+assert.equal(r.status, 503);
+
+// Use a deterministic test-only key. Production access keys are generated separately
+// with 32 cryptographically random bytes and are never committed to this repository.
+const testAccessKey = "test-only-access-key-not-for-real-use";
+const digest = new Uint8Array(await webcrypto.subtle.digest(
+  "SHA-256",
+  new TextEncoder().encode(testAccessKey)
+));
+const accessKeyHash = Buffer.from(digest).toString("base64url");
+const sessionStore = new Map();
+
+const authEnv = {
+  ALLOWED_ORIGIN: ORIGIN,
+  OPERATOR_ACCESS_KEY_HASH: accessKeyHash,
+  DB: {
+    prepare(sql) {
+      return {
+        bind(..._values) {
+          return {
+            run: async () => ({ meta: { changes: 1 } }),
+            first: async () => sql.includes("SELECT attempts") ? { attempts: 1 } : null
+          };
+        }
+      };
+    }
+  },
+  SESSIONS: {
+    put: async (key, value) => sessionStore.set(key, value),
+    get: async key => sessionStore.get(key) ?? null,
+    delete: async key => sessionStore.delete(key)
+  }
+};
+
+r = await call("/api/auth/login", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ password: "wrong-key" })
+}, authEnv);
+assert.equal(r.status, 401);
+assert.equal((await r.json()).error, "invalid_credentials");
+
+r = await call("/api/auth/login", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ password: testAccessKey })
+}, authEnv);
+assert.equal(r.status, 200);
+const loginData = await r.json();
+assert.equal(loginData.ok, true);
+assert.ok(loginData.csrf);
+
+const setCookie = r.headers.get("set-cookie");
+assert.ok(setCookie);
+const cookie = setCookie.split(";")[0];
+
+r = await call("/api/auth/session", {
+  method: "GET",
+  headers: { cookie }
+}, authEnv);
+assert.equal(r.status, 200);
+const sessionData = await r.json();
+assert.equal(sessionData.authenticated, true);
+assert.equal(sessionData.csrf, loginData.csrf);
+
+console.log("Telegram publisher route, access-key login, and session tests passed.");
