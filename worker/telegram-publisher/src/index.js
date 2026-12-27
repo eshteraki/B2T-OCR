@@ -36,14 +36,9 @@ function cookieValue(request, name) {
 function cookieHeader(value, maxAge) {
   return "b2t_pub_session="+value+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=None";
 }
-async function passwordMatches(password, env) {
-  if (!env.OPERATOR_PASSWORD_SALT || !env.OPERATOR_PASSWORD_HASH) return false;
-  const salt = Uint8Array.from(atob(env.OPERATOR_PASSWORD_SALT), c=>c.charCodeAt(0));
-  const expected = Uint8Array.from(atob(env.OPERATOR_PASSWORD_HASH), c=>c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("raw", encoder.encode(password), "PBKDF2", false, ["deriveBits"]);
-  const bits = new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:600000,hash:"SHA-256"},key,256));
-  if (bits.length !== expected.length) return false;
-  let diff=0; for(let i=0;i<bits.length;i++) diff |= bits[i]^expected[i]; return diff===0;
+async function accessKeyMatches(accessKey, env) {
+  if (!env.OPERATOR_ACCESS_KEY_HASH) return false;
+  return safeEqual(await sha256(accessKey), env.OPERATOR_ACCESS_KEY_HASH);
 }
 async function createSession(env) {
   const id = randomToken(32), csrf = randomToken(24);
@@ -79,7 +74,7 @@ function uuid(value) {
   return typeof value==="string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 async function login(request, env) {
-  if (!env.OPERATOR_PASSWORD_HASH || !env.OPERATOR_PASSWORD_SALT || !env.SESSIONS || !env.DB) return json({error:"publisher_not_configured"},503);
+  if (!env.OPERATOR_ACCESS_KEY_HASH || !env.SESSIONS || !env.DB) return json({error:"publisher_not_configured"},503);
   const body = await request.json().catch(()=>null);
   if (!body || typeof body.password!=="string" || body.password.length<1 || body.password.length>256) return json({error:"invalid_credentials"},400);
   const contentLength=request.headers.get("content-length");
@@ -92,7 +87,7 @@ async function login(request, env) {
     .bind(ipHash,now.toISOString(),windowStart,windowStart).run();
   const attempt = await env.DB.prepare("SELECT attempts FROM login_attempts WHERE ip_hash=?").bind(ipHash).first();
   if (Number(attempt?.attempts || 0)>10) return json({error:"rate_limited"},429);
-  const ok = await passwordMatches(body.password,env);
+  const ok = await accessKeyMatches(body.password,env);
   if (!ok) return json({error:"invalid_credentials"},401);
   await env.DB.prepare("DELETE FROM login_attempts WHERE ip_hash=?").bind(ipHash).run();
   const session = await createSession(env);
