@@ -83,7 +83,7 @@ async function login(request, env) {
   const body = await request.json().catch(()=>null);
   if (!body || typeof body.password!=="string" || body.password.length<1 || body.password.length>256) return json({error:"invalid_credentials"},400);
   const contentLength=request.headers.get("content-length");
-  if(contentLength!==null && (!/^\\d+$/.test(contentLength) || Number(contentLength)>4096)) return json({error:"request_too_large"},413);
+  if(contentLength!==null && (!/^\d+$/.test(contentLength) || Number(contentLength)>4096)) return json({error:"request_too_large"},413);
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const ipHash = await sha256(ip);
   const now = new Date();
@@ -102,7 +102,7 @@ async function sendPreview(request, env) {
   const session = await requireSession(request,env,true);
   if (!session) return json({error:"unauthorized_or_csrf"},401);
   const contentLength = request.headers.get("content-length");
-  if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > MAX_IMAGE_BYTES + 32768)) return json({error:"request_too_large"},413);
+  if (contentLength !== null && (!/^\d+$/.test(contentLength) || Number(contentLength) > MAX_IMAGE_BYTES + 32768)) return json({error:"request_too_large"},413);
   const form = await request.formData().catch(()=>null);
   if (!form) return json({error:"invalid_form"},400);
   const caption = String(form.get("caption") || "").trim();
