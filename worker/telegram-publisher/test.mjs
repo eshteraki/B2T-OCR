@@ -6,12 +6,16 @@ if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
 const source = await readFile(new URL("./src/index.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../../publisher-test/index.html", import.meta.url), "utf8");
-const inlineScript = html.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+const scriptOpen = "<script>";
+const scriptClose = "</script>";
+const scriptStart = html.indexOf(scriptOpen);
+const scriptEnd = html.indexOf(scriptClose, scriptStart + scriptOpen.length);
 
-assert.ok(inlineScript, "publisher test page must contain its application script");
+assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "publisher test page must contain its application script");
+const inlineScript = html.slice(scriptStart + scriptOpen.length, scriptEnd);
 assert.doesNotThrow(() => new Function(inlineScript), "publisher test page JavaScript must parse");
-assert.match(html, /2026\\.12\\.26\\.10/);
-assert.match(html, /PUBLISHER_API_BASE/);
+assert.ok(html.includes("2026.12.26.10"));
+assert.ok(html.includes("PUBLISHER_API_BASE"));
 
 const { default: worker } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
@@ -58,8 +62,7 @@ r = await call("/api/auth/login", {
 }, baseEnv);
 assert.equal(r.status, 503);
 
-// Use a deterministic test-only key. Production access keys are generated separately
-// with 32 cryptographically random bytes and are never committed to this repository.
+// Deterministic test-only key. A live key is generated locally and never committed.
 const testAccessKey = "test-only-access-key-not-for-real-use";
 const digest = new Uint8Array(await webcrypto.subtle.digest(
   "SHA-256",
