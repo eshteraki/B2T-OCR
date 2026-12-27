@@ -15,9 +15,9 @@ This is a separate Cloudflare Worker. It does not modify the OCR telemetry Worke
 - D1 binding \`DB\`, with \`schema.sql\` applied.
 - KV binding \`SESSIONS\`.
 - Variables: \`ALLOWED_ORIGIN=https://eshteraki.github.io\`.
-- Secrets: \`TELEGRAM_BOT_TOKEN\`, \`TELEGRAM_WEBHOOK_SECRET\`, \`OPERATOR_PASSWORD_SALT\`, \`OPERATOR_PASSWORD_HASH\`.
+- Secrets: \`TELEGRAM_BOT_TOKEN\`, \`TELEGRAM_WEBHOOK_SECRET\`, \`OPERATOR_ACCESS_KEY_HASH\`.
 
-Password verifier format: base64-encoded random salt (at least 16 bytes) and base64-encoded PBKDF2-HMAC-SHA-256 output (32 bytes), 600,000 iterations. Generate locally with `node generate-password-hash.mjs`; the prompt is visible while typing. Do not send the password to chat or commit either output value.
+Operator authentication uses a cryptographically random 256-bit access key rather than a human-chosen password. Generate it locally with `node generate-operator-access-key.mjs`. The script prints `OPERATOR_ACCESS_KEY` (43-character base64url) and its SHA-256 digest `OPERATOR_ACCESS_KEY_HASH` (43-character base64url). Store only the digest as the Worker secret `OPERATOR_ACCESS_KEY_HASH`; keep the access key private and enter it in the existing login form. Because the key has 256 bits of random entropy, the Worker verifies its SHA-256 digest directly without PBKDF2. Never send the key or digest to chat or commit either value.
 
 ## API
 - \`POST /api/auth/login\` JSON \`{"password":"..."}\`; returns CSRF token and secure HttpOnly cookie.
