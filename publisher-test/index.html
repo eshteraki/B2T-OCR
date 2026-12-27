@@ -155,8 +155,8 @@
     <section class="panel" id="publisherAuthPanel">
       <h2>ورود مدیر برای ارسال به تلگرام</h2>
       <p class="desc">برای ارسال پیش‌نمایش به گفت‌وگوی خصوصی مدیر، ابتدا وارد شوید. انتشار در کانال فقط پس از تأیید داخل تلگرام انجام می‌شود.</p>
-      <label class="field-label" for="publisherPassword">رمز عبور مدیر</label>
-      <input id="publisherPassword" type="password" autocomplete="current-password" placeholder="رمز عبور ناشر">
+      <label class="field-label" for="publisherPassword">کلید دسترسی مدیر</label>
+      <input id="publisherPassword" type="password" autocomplete="off" maxlength="43" autocapitalize="off" spellcheck="false" placeholder="کلید دسترسی ۴۳ کاراکتری">
       <div class="actions">
         <button id="publisherLogin" class="dark" type="button">ورود</button>
         <button id="publisherLogout" class="soft" type="button" disabled>خروج</button>
@@ -870,7 +870,7 @@
   $('publisherLogin').addEventListener('click', async () => {
     if (!PUBLISHER_API_BASE) return publisherStatus('سرویس ناشر هنوز پیکربندی نشده است.');
     const password = $('publisherPassword').value;
-    if (!password) return publisherStatus('رمز عبور را وارد کنید.');
+    if (!/^[A-Za-z0-9_-]{43}$/.test(password)) return publisherStatus('کلید دسترسی باید دقیقاً ۴۳ کاراکتر معتبر داشته باشد.');
     $('publisherLogin').disabled = true;
     try {
       const r = await fetch(PUBLISHER_API_BASE + '/api/auth/login', {method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
