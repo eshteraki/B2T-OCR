@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.26.09 | Android Tesseract full builder -->
+<!-- APP_VERSION: 2026.12.26.10 | Android Tesseract publisher test builder -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.26.09 | سازنده پست B2T-OCR اندروید</title>
+  <title>نسخه 2026.12.26.10 | سازنده پست B2T-OCR اندروید</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -152,7 +152,18 @@
       </div>
     </div>
 
-    <div class="notice amber">این نسخه، نمونه رابط و گردش کار است. اتصال امن به ربات تلگرام هنوز پیاده‌سازی نشده؛ بنابراین دکمه ارسال در این نمونه هیچ پیامی منتشر نمی‌کند.</div>
+    <section class="panel" id="publisherAuthPanel">
+      <h2>ورود مدیر برای ارسال به تلگرام</h2>
+      <p class="desc">برای ارسال پیش‌نمایش به گفت‌وگوی خصوصی مدیر، ابتدا وارد شوید. انتشار در کانال فقط پس از تأیید داخل تلگرام انجام می‌شود.</p>
+      <label class="field-label" for="publisherPassword">رمز عبور مدیر</label>
+      <input id="publisherPassword" type="password" autocomplete="current-password" placeholder="رمز عبور ناشر">
+      <div class="actions">
+        <button id="publisherLogin" class="dark" type="button">ورود</button>
+        <button id="publisherLogout" class="soft" type="button" disabled>خروج</button>
+      </div>
+      <div id="publisherAuthStatus" class="status" role="status" aria-live="polite">اتصال ناشر هنوز پیکربندی نشده است.</div>
+    </section>
+    <div class="notice amber">ارسال ابتدا فقط پیش‌نمایش خصوصی برای مدیر می‌فرستد. پست در @forward2groups تنها پس از تأیید دکمه تلگرامی مدیر منتشر می‌شود.</div>
     <div class="actions">
       <button id="publish" class="primary" type="button">ارسال به تلگرام</button>
       <button id="cancel" class="danger" type="button">انصراف</button>
@@ -171,7 +182,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '2026.12.26.09'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.26.10'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
@@ -836,14 +847,72 @@
   });
   $('backToEdit').addEventListener('click', showPhaseA);
   $('makePreview').addEventListener('click', updatePreview);
-  $('publish').addEventListener('click', () => {
+  const PUBLISHER_API_BASE = 'https://b2t-ocr.persia-m-e.workers.dev'; // Cloudflare Worker test endpoint.
+  let publisherCsrf = '';
+  let publisherAuthenticated = false;
+  function publisherStatus(message) { $('publisherAuthStatus').textContent = message; }
+  function setPublisherAuth(yes) {
+    publisherAuthenticated = yes;
+    $('publisherLogout').disabled = !yes;
+    $('publisherLogin').disabled = yes;
+    $('publisherPassword').disabled = yes;
+    $('publish').disabled = !yes;
+  }
+  async function checkPublisherSession() {
+    if (!PUBLISHER_API_BASE) { setPublisherAuth(false); publisherStatus('ناشر هنوز راه‌اندازی نشده؛ آدرس سرویس پس از آماده‌شدن تنظیم می‌شود.'); return; }
+    try {
+      const r = await fetch(PUBLISHER_API_BASE + '/api/auth/session', {credentials:'include'});
+      if (!r.ok) throw new Error('not_authenticated');
+      const data = await r.json(); publisherCsrf = data.csrf || '';
+      setPublisherAuth(true); publisherStatus('ورود مدیر فعال است.');
+    } catch (_) { setPublisherAuth(false); publisherStatus('برای ارسال، ابتدا با رمز مدیر وارد شوید.'); }
+  }
+  $('publisherLogin').addEventListener('click', async () => {
+    if (!PUBLISHER_API_BASE) return publisherStatus('سرویس ناشر هنوز پیکربندی نشده است.');
+    const password = $('publisherPassword').value;
+    if (!password) return publisherStatus('رمز عبور را وارد کنید.');
+    $('publisherLogin').disabled = true;
+    try {
+      const r = await fetch(PUBLISHER_API_BASE + '/api/auth/login', {method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'login_failed');
+      publisherCsrf = data.csrf || ''; setPublisherAuth(true); publisherStatus('ورود موفق بود. حالا می‌توانید پیش‌نویس را برای تأیید مدیر بفرستید.');
+      $('publisherPassword').value = '';
+    } catch (e) { setPublisherAuth(false); publisherStatus('ورود انجام نشد: ' + (e.message || 'خطای ارتباط')); }
+    finally { $('publisherLogin').disabled = publisherAuthenticated; }
+  });
+  $('publisherLogout').addEventListener('click', async () => {
+    if (!PUBLISHER_API_BASE) return;
+    try { await fetch(PUBLISHER_API_BASE + '/api/auth/logout',{method:'POST',credentials:'include'}); } catch (_) {}
+    publisherCsrf=''; setPublisherAuth(false); publisherStatus('از حساب ناشر خارج شدید.');
+  });
+  $('publish').disabled = true;
+  checkPublisherSession();
+  $('publish').addEventListener('click', async () => {
     if (!$('categoryConfirmed').checked) {
       setStatus('publishStatus','پیش از ادامه، گروه و زیرگروه را بررسی و تأیید کنید.');
-      $('categoryConfirmed').focus();
-      return;
+      $('categoryConfirmed').focus(); return;
+    }
+    if (!publisherAuthenticated || !PUBLISHER_API_BASE) {
+      setStatus('publishStatus','ابتدا سرویس ناشر باید راه‌اندازی شود و مدیر وارد شود.'); return;
     }
     if (!updatePreview()) return;
-    setStatus('publishStatus','ارسال واقعی هنوز فعال نیست. پیش‌نویس و تصاویر شما حفظ شده‌اند؛ هیچ درخواستی به تلگرام فرستاده نشد.');
+    const imageFile = (mainInput.files || [])[0];
+    if (!imageFile) return setStatus('publishStatus','عکس اصلی پست انتخاب نشده است.');
+    const form = new FormData();
+    form.set('caption',caption.value.trim());
+    form.set('idempotency_key',crypto.randomUUID());
+    form.set('image',imageFile,imageFile.name);
+    $('publish').disabled = true;
+    setStatus('publishStatus','در حال ارسال پیش‌نمایش خصوصی برای مدیر…');
+    try {
+      const response = await fetch(PUBLISHER_API_BASE + '/api/publish-preview',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':publisherCsrf},body:form});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'publish_preview_failed');
+      setStatus('publishStatus','پیش‌نمایش به مدیر ارسال شد. برای انتشار نهایی، تأیید را در گفت‌وگوی خصوصی ربات تلگرام بزنید. شناسه درخواست: '+data.job_id);
+    } catch (error) {
+      setStatus('publishStatus','ارسال پیش‌نمایش انجام نشد یا نتیجه نامشخص است: '+(error.message || 'خطای ارتباط')+'؛ از ارسال مجدد سریع خودداری کنید.');
+    } finally { $('publish').disabled = !publisherAuthenticated; }
   });
   $('cancel').addEventListener('click', () => {
     const confirmed = window.confirm('از انصراف مطمئن هستید؟ پیش‌نویس و انتخاب تصاویر پاک می‌شود و چیزی به تلگرام ارسال نخواهد شد.');
