@@ -37,7 +37,8 @@ function cookieHeader(value, maxAge) {
   return "b2t_pub_session="+value+"; Path=/; Max-Age="+maxAge+"; HttpOnly; Secure; SameSite=None";
 }
 async function accessKeyMatches(accessKey, env) {
-  if (!env.OPERATOR_ACCESS_KEY_HASH) return false;
+  if (typeof accessKey !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(accessKey)) return false;
+  if (typeof env.OPERATOR_ACCESS_KEY_HASH !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(env.OPERATOR_ACCESS_KEY_HASH)) return false;
   return safeEqual(await sha256(accessKey), env.OPERATOR_ACCESS_KEY_HASH);
 }
 async function createSession(env) {
