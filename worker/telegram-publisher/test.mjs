@@ -63,7 +63,7 @@ r = await call("/api/auth/login", {
 assert.equal(r.status, 503);
 
 // Deterministic test-only key. A live key is generated locally and never committed.
-const testAccessKey = "test-only-access-key-not-for-real-use";
+const testAccessKey = "A".repeat(43);
 const digest = new Uint8Array(await webcrypto.subtle.digest(
   "SHA-256",
   new TextEncoder().encode(testAccessKey)
