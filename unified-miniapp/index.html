@@ -1091,9 +1091,10 @@
     setStatus('publishStatus', 'در حال آماده‌سازی و تحویل تصویر اصلی و کپشن به ربات...');
     try {
       const imageBase64 = await fileToBase64(image);
+      const requestId = makeRequestId();
       const result = await bridgeRequest({
         event: 'submit_ad',
-        request_id: makeRequestId(),
+        request_id: requestId,
         image_base64: imageBase64,
         image_mime: image.type,
         image_name: image.name.slice(0, 120),
@@ -1102,11 +1103,11 @@
         subcategory: $('adSubgroup').value,
         price: $('price').value.trim()
       });
-      state.currentRequestId = result.request_id;
+      state.currentRequestId = result.request_id || requestId;
       $('managementPanel').classList.remove('hidden');
       $('refreshAdStatus').disabled = false;
-      setStatus('publishStatus', 'آگهی به ربات تحویل شد و در انتظار بررسی است. شناسه: ' + result.request_id);
-      setStatus('managementStatus', 'وضعیت ثبت‌شده در ربات: ' + statusLabel(result.status));
+      setStatus('publishStatus', 'آگهی به ربات تحویل شد و در انتظار بررسی است. شناسه پیگیری: ' + state.currentRequestId);
+      setStatus('managementStatus', 'وضعیت ثبت‌شده در ربات: ' + statusLabel(result.status || 'pending_review'));
       await refreshManagementList();
       $('managementPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
