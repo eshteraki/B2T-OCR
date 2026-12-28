@@ -288,7 +288,10 @@ export default {
         status: upstream.status,
         headers: responseHeaders
       });
-    } catch {
+    } catch (error) {
+      if (error && error.message === "request_body_too_large") {
+        return json({ ok: false, error: "request_body_too_large" }, 413, allowedOrigin);
+      }
       return json({ ok: false, error: "tbc_upstream_unavailable" }, 502, allowedOrigin);
     }
   }
