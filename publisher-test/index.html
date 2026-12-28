@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.26.10 | Android Tesseract publisher test builder -->
+<!-- APP_VERSION: 2026.12.28.01 | Android Tesseract publisher test builder -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101d3a">
   <meta name="description" content="ساخت پیش‌نویس آگهی از تصاویر، ویرایش متن و آماده‌سازی پست تلگرام">
-  <title>نسخه 2026.12.26.10 | سازنده پست B2T-OCR اندروید</title>
+  <title>نسخه 2026.12.28.01 | سازنده پست B2T-OCR اندروید</title>
   <style>
     :root{font-family:Tahoma,Arial,sans-serif;color:#172033;background:#f3f6fb;font-synthesis:none}
     *{box-sizing:border-box}
@@ -153,19 +153,19 @@
     </div>
 
     <section class="panel" id="publisherAuthPanel">
-      <h2>ورود مدیر برای ارسال به تلگرام</h2>
-      <p class="desc">برای ارسال پیش‌نمایش به گفت‌وگوی خصوصی مدیر، ابتدا وارد شوید. انتشار در کانال فقط پس از تأیید داخل تلگرام انجام می‌شود.</p>
+      <h2>ورود مدیر برای ارسال پیش‌نمایش آزمایشی</h2>
+      <p class="desc">با ورود مدیر، فقط یک عکس و کپشن به گفت‌وگوی خصوصی مدیر فرستاده می‌شود. در این آزمایش هیچ پستی در کانال منتشر نمی‌شود و دکمه تأیید یا رد ساخته نمی‌شود.</p>
       <label class="field-label" for="publisherPassword">کلید دسترسی مدیر</label>
       <input id="publisherPassword" type="password" autocomplete="off" maxlength="43" autocapitalize="off" spellcheck="false" placeholder="کلید دسترسی ۴۳ کاراکتری">
       <div class="actions">
         <button id="publisherLogin" class="dark" type="button">ورود</button>
         <button id="publisherLogout" class="soft" type="button" disabled>خروج</button>
       </div>
-      <div id="publisherAuthStatus" class="status" role="status" aria-live="polite">اتصال ناشر هنوز پیکربندی نشده است.</div>
+      <div id="publisherAuthStatus" class="status" role="status" aria-live="polite">برای ارسال پیش‌نمایش آزمایشی، ابتدا با کلید دسترسی مدیر وارد شوید.</div>
     </section>
-    <div class="notice amber">ارسال ابتدا فقط پیش‌نمایش خصوصی برای مدیر می‌فرستد. پست در @forward2groups تنها پس از تأیید دکمه تلگرامی مدیر منتشر می‌شود.</div>
+    <div class="notice amber">این نسخه فقط برای آزمایش خصوصی است. ارسال به کانال، تأیید یا رد آگهی و وب‌هوک غیرفعال‌اند.</div>
     <div class="actions">
-      <button id="publish" class="primary" type="button">ارسال به تلگرام</button>
+      <button id="publish" class="primary" type="button">ارسال پیش‌نمایش آزمایشی به مدیر</button>
       <button id="cancel" class="danger" type="button">انصراف</button>
     </div>
     <div id="publishStatus" class="status" role="status" aria-live="polite"></div>
@@ -182,7 +182,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = '2026.12.26.10'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.28.01'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
@@ -847,7 +847,7 @@
   });
   $('backToEdit').addEventListener('click', showPhaseA);
   $('makePreview').addEventListener('click', updatePreview);
-  const PUBLISHER_API_BASE = ''; // پس از ایجاد Worker، آدرس اختصاصی آن در این مقدار قرار می‌گیرد.
+  const PUBLISHER_API_BASE = window.location.origin; // صفحه و API از همین Worker و یک مبدأ HTTPS ارائه می‌شوند.
   let publisherCsrf = '';
   let publisherAuthenticated = false;
   function publisherStatus(message) { $('publisherAuthStatus').textContent = message; }
@@ -876,7 +876,7 @@
       const r = await fetch(PUBLISHER_API_BASE + '/api/auth/login', {method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || 'login_failed');
-      publisherCsrf = data.csrf || ''; setPublisherAuth(true); publisherStatus('ورود موفق بود. حالا می‌توانید پیش‌نویس را برای تأیید مدیر بفرستید.');
+      publisherCsrf = data.csrf || ''; setPublisherAuth(true); publisherStatus('ورود موفق بود. اکنون می‌توانید پیش‌نمایش آزمایشی را فقط برای مدیر بفرستید.');
       $('publisherPassword').value = '';
     } catch (e) { setPublisherAuth(false); publisherStatus('ورود انجام نشد: ' + (e.message || 'خطای ارتباط')); }
     finally { $('publisherLogin').disabled = publisherAuthenticated; }
@@ -901,15 +901,14 @@
     if (!imageFile) return setStatus('publishStatus','عکس اصلی پست انتخاب نشده است.');
     const form = new FormData();
     form.set('caption',caption.value.trim());
-    form.set('idempotency_key',crypto.randomUUID());
     form.set('image',imageFile,imageFile.name);
     $('publish').disabled = true;
-    setStatus('publishStatus','در حال ارسال پیش‌نمایش خصوصی برای مدیر…');
+    setStatus('publishStatus','در حال ارسال پیش‌نمایش آزمایشی خصوصی به مدیر…');
     try {
-      const response = await fetch(PUBLISHER_API_BASE + '/api/publish-preview',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':publisherCsrf},body:form});
+      const response = await fetch(PUBLISHER_API_BASE + '/api/test-preview',{method:'POST',credentials:'include',headers:{'X-CSRF-Token':publisherCsrf},body:form});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'publish_preview_failed');
-      setStatus('publishStatus','پیش‌نمایش به مدیر ارسال شد. برای انتشار نهایی، تأیید را در گفت‌وگوی خصوصی ربات تلگرام بزنید. شناسه درخواست: '+data.job_id);
+      setStatus('publishStatus','پیش‌نمایش آزمایشی به گفت‌وگوی خصوصی مدیر ارسال شد. شناسه پیام: '+data.message_id);
     } catch (error) {
       setStatus('publishStatus','ارسال پیش‌نمایش انجام نشد یا نتیجه نامشخص است: '+(error.message || 'خطای ارتباط')+'؛ از ارسال مجدد سریع خودداری کنید.');
     } finally { $('publish').disabled = !publisherAuthenticated; }

@@ -1,50 +1,54 @@
-# B2T-OCR Telegram Publisher (isolated test implementation)
+# B2T-OCR Telegram Publisher (isolated Preview Worker)
 
-This is a separate Cloudflare Worker. It does not modify the OCR telemetry Worker and is not deployed by this change.
+This is a separate Cloudflare Worker named `b2t-ocr-publisher-preview`. It does not modify the OCR telemetry Worker or the production OCR service.
 
-## Fixed controls
-- Destination and administrator are hard-coded; browser requests cannot select another chat or channel.
-- The current Preview test route sends one photo and caption only to the administrator's private chat `7417918029`.
-- The test route requires an authenticated session and matching CSRF token, validates image type/size, and applies a 30-second per-session cooldown.
-- The Preview test route does not create a publication job, approval keyboard, webhook update, or channel post.
+## Preview-only controls
+
+- The administrator ID is fixed in Worker code as `7417918029`; browser requests cannot choose a recipient, group, or channel.
+- `POST /api/test-preview` sends exactly one image and caption to the administrator's private Telegram chat.
+- The test route requires an authenticated session and matching CSRF token, validates image type and size, and applies a 30-second per-session cooldown.
+- The test route does not create a publication job, approval keyboard, webhook update, or channel post.
 - `POST /api/publish-preview` and `POST /api/telegram/webhook` return `410` in this isolated Preview Worker.
 - Direct `POST /api/publish` is disabled.
-- The Telegram bot token is a Worker secret and must never be embedded in browser assets or sent in chat.
+- Do not configure a Telegram webhook or a webhook secret for this test.
+- The Telegram bot token is a Worker secret. Never put it in browser assets, source control, or chat.
 
-## Required bindings
-- D1 binding \`DB\`, with \`schema.sql\` applied.
-- KV binding \`SESSIONS\`.
-- Variables: \`ALLOWED_ORIGIN=https://eshteraki.github.io\`.
-- Secrets: \`TELEGRAM_BOT_TOKEN\`, \`TELEGRAM_WEBHOOK_SECRET\`, \`OPERATOR_ACCESS_KEY_HASH\`.
+## Hosting the mobile test page
 
-Operator authentication uses a cryptographically random 256-bit access key rather than a human-chosen password. Generate it locally with `node generate-operator-access-key.mjs`. The script prints `OPERATOR_ACCESS_KEY` (43-character base64url) and its SHA-256 digest `OPERATOR_ACCESS_KEY_HASH` (43-character base64url). Store only the digest as the Worker secret `OPERATOR_ACCESS_KEY_HASH`; keep the access key private and enter it in the existing login form. Because the key has 256 bits of random entropy, the Worker verifies its SHA-256 digest directly without PBKDF2. Never send the key or digest to chat or commit either value.
+The Worker serves `publisher-test/index.html` as a Cloudflare Static Asset using the `[assets]` entry in `wrangler.toml`. Open the page directly at:
+
+`https://b2t-ocr-publisher-preview.persia-m-e.workers.dev/`
+
+The page uses `window.location.origin` as its API base and calls the same Worker over the same HTTPS origin. No Quick Tunnel, USB connection, shared Wi-Fi, or local browser proxy is needed for phone use. OCR remains in the browser and loads the Tesseract.js library and language data from the configured public CDNs.
+
+The UI explicitly labels this action as an admin-only test preview. Sending from this page does not create an approval button and cannot publish to `@forward2groups`.
+
+## Required bindings and secrets
+
+- D1 binding `DB`, with `schema.sql` applied.
+- KV binding `SESSIONS`.
+- Dashboard variable `ALLOWED_ORIGIN=https://eshteraki.github.io` is retained for the optional local development proxy. The Worker also permits same-origin API requests from its own `workers.dev` origin.
+- Secrets: `TELEGRAM_BOT_TOKEN` and `OPERATOR_ACCESS_KEY_HASH`. Existing legacy operator secrets may remain present; do not delete them during this test.
+
+Operator authentication uses a cryptographically random 256-bit access key rather than a human-chosen password. Generate it locally with `node generate-operator-access-key.mjs`. The script prints `OPERATOR_ACCESS_KEY` (43-character base64url) and its SHA-256 digest `OPERATOR_ACCESS_KEY_HASH` (43-character base64url). Store only the digest as the Worker secret `OPERATOR_ACCESS_KEY_HASH`; keep the access key private and enter it in the login form. Never send the key or digest to chat or commit either value.
 
 ## API
-- \`POST /api/auth/login\` JSON \`{"password":"..."}\`; returns CSRF token and secure HttpOnly cookie.
-- \`GET /api/auth/session\` returns the current session and CSRF proof.
-- \`POST /api/auth/logout\` revokes the session.
-- \`POST /api/publish-preview\` multipart fields: \`caption\`, \`idempotency_key\` (UUID), \`image\`; requires cookie and \`X-CSRF-Token\`.
-- \`POST /api/telegram/webhook\` Telegram callback endpoint; validates \`X-Telegram-Bot-Api-Secret-Token\`.
-- \`GET /health\` health check.
 
-The isolated browser test page is `publisher-test/index.html`. Its `PUBLISHER_API_BASE` constant is intentionally empty until the Worker is provisioned; set it to the final Worker origin in a later, separately approved test-page update.
+- `POST /api/auth/login` accepts JSON `{"password":"..."}`; returns a CSRF token and secure HttpOnly session cookie.
+- `GET /api/auth/session` returns the current session and CSRF proof.
+- `POST /api/auth/logout` revokes the session.
+- `POST /api/test-preview` accepts multipart fields `caption` and `image`; requires the session cookie and `X-CSRF-Token`.
+- `POST /api/publish-preview` is disabled with HTTP `410`.
+- `POST /api/telegram/webhook` is disabled with HTTP `410`.
+- `POST /api/publish` is disabled with HTTP `410`.
+- `GET /health` is the health check.
 
-The browser must submit only the final main image and final caption. OCR reference images and price crops are not sent as the post media.
+The browser submits only the final main image and final caption. OCR reference images and price crops are not sent as Telegram media. Price remains manually entered.
 
-## Important implementation notes
-- Configure Telegram webhook only after separate approval.
-- The bot must be started by the admin in private chat and have posting permission in \`@forward2groups\`.
-- Telegram Bot API photo captions are limited to 1024 characters after entity parsing; this implementation rejects longer captions.
-- Sessions use `Secure; HttpOnly; SameSite=None` because the current GitHub Pages and `workers.dev` origins are cross-site. Some browsers may block third-party cookies; a same-site custom domain is preferred for reliable browser sessions.
+## Local development
 
-This is a first isolated implementation. Automated route tests exist, but a full security review, browser/device verification, Telegram bot permission check, dedicated Cloudflare resources, and configuration are still required before activation.
-- No live Telegram publishing is enabled by this repository change.
-## Local and mobile preview-only test
+The existing `preview-browser-proxy.mjs` helper can still be used for local desktop-only development. It is not required for mobile testing now that the page is hosted directly by the Preview Worker. Do not expose the local proxy over plain HTTP on a LAN, and do not use a public Quick Tunnel for administrator credentials.
 
-After pulling this branch, run `node .\\preview-browser-proxy.mjs` from this directory and open `http://localhost:4173`. The helper serves the publisher test page locally and proxies only `GET /health`, the auth/session routes, and `POST /api/test-preview` to the isolated Preview Worker. It pins the upstream Origin to the configured GitHub Pages origin so the Worker allowlist remains unchanged.
+The bot must be started by the administrator in its private chat before the first test send. This isolated test does not require the bot to be an administrator in `@forward2groups`, because it never posts to that channel.
 
-The local page rewrites its send button to a clearly labelled **admin-only test preview** action. It sends one image and caption to the configured administrator's private Telegram chat. The Worker test route requires an authenticated session and CSRF token, validates image type and size, and applies a short per-session cooldown. It does not create a publication job, approval keyboard, or channel post.
-
-The preview Worker explicitly returns `410` for `POST /api/publish-preview` and `POST /api/telegram/webhook`; direct `/api/publish` also remains disabled. No webhook secret should be configured for this test.
-
-For phone testing, stop LAN mode and bind the local helper to `127.0.0.1`. Use a temporary HTTPS Quick Tunnel with email one-time-PIN protection: `cloudflared tunnel --url http://127.0.0.1:4173 --allowed-mail you@example.com` (replace the address locally; do not share it in chat). Email protection requires cloudflared 2026.9.2 or later. Keep the generated URL private and stop the tunnel when finished. Quick Tunnels are temporary test infrastructure, not the final hosting arrangement. The local helper does not modify GitHub Pages or the Production Worker.
+Automated route tests cover access-key login, session and CSRF validation, private admin-only photo delivery (mocked; no live Telegram request), rate limiting, and channel/webhook isolation. A real private test message is sent only after the administrator explicitly approves that separate test action.

@@ -17,7 +17,12 @@ assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "publisher test page must
 const inlineScript = html.slice(scriptStart + scriptOpen.length, scriptEnd);
 assert.doesNotThrow(() => new Function(inlineScript), "publisher test page JavaScript must parse");
 assert.ok(html.includes("2026.12.26.10"));
-assert.ok(html.includes("PUBLISHER_API_BASE"));
+assert.ok(html.includes("PUBLISHER_API_BASE = window.location.origin"));
+assert.ok(html.includes("PUBLISHER_API_BASE + '/api/test-preview'"));
+assert.ok(!html.includes("PUBLISHER_API_BASE + '/api/publish-preview'"));
+assert.ok(html.includes("هیچ پستی در کانال منتشر نمی‌شود"));
+const wranglerConfig = await readFile(new URL("./wrangler.toml", import.meta.url), "utf8");
+assert.match(wranglerConfig, /\[assets\]\s*directory = "\.\.\/\.\.\/publisher-test"/);
 
 const { default: worker } = await import(
   "data:text/javascript;base64," + Buffer.from(source).toString("base64")
@@ -57,6 +62,12 @@ r = await worker.fetch(new Request("https://publisher.test/health", {
   headers: { Origin: "https://attacker.example" }
 }), baseEnv);
 assert.equal(r.status, 403);
+
+// A page served by this Worker must be allowed to call its own same-origin API.
+r = await worker.fetch(new Request("https://publisher.test/health", {
+  headers: { Origin: "https://publisher.test" }
+}), baseEnv);
+assert.equal(r.status, 200);
 
 r = await call("/api/auth/login", {
   method: "POST",

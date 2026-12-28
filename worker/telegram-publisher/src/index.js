@@ -238,7 +238,8 @@ export default {
       "Access-Control-Allow-Credentials":"true","Vary":"Origin"
     }});
     const origin = request.headers.get("origin");
-    if (origin && origin!==(env.ALLOWED_ORIGIN || "https://eshteraki.github.io")) return json({error:"origin_not_allowed"},403);
+    const configuredOrigin = env.ALLOWED_ORIGIN || "https://eshteraki.github.io";
+    if (origin && origin!==configuredOrigin && origin!==url.origin) return json({error:"origin_not_allowed"},403);
     if (request.method==="POST" && url.pathname==="/api/auth/login") return login(request,env);
     if (request.method==="POST" && url.pathname==="/api/auth/logout") {
       const session=await getSession(request,env); if(session) await env.SESSIONS.delete("s:"+session.id);
