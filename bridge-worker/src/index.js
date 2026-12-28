@@ -77,6 +77,16 @@ async function ed25519KnownVectorCheck() {
   }
 }
 
+async function verifyEd25519Candidate(publicKeyHex, signatureBytes, message) {
+  try {
+    const keyBytes = hexToBytes(publicKeyHex);
+    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, signatureBytes, encoder.encode(message));
+  } catch {
+    return false;
+  }
+}
+
 async function validateTelegramInitData(initData, clientDigest) {
   if (typeof initData !== "string" ||
       initData.length < 1 ||
@@ -172,6 +182,24 @@ async function validateTelegramInitData(initData, clientDigest) {
     );
 
     if (!verified) {
+      const testPublicKeyHex = "40055058a4ee38156a06562e52eece92a771bcd8346a8c4615cb7376eddf72ec";
+      const rawPairs = initData.split("&").map(part => {
+        const separator = part.indexOf("=");
+        const rawKey = separator < 0 ? part : part.slice(0, separator);
+        const rawValue = separator < 0 ? "" : part.slice(separator + 1);
+        let decodedKey = rawKey;
+        try { decodedKey = decodeURIComponent(rawKey.replace(/\+/g, " ")); } catch {}
+        return { decodedKey, rawPair: rawKey + "=" + rawValue };
+      }).filter(item => item.decodedKey !== "hash" && item.decodedKey !== "signature")
+        .sort((a, b) => a.decodedKey < b.decodedKey ? -1 : (a.decodedKey > b.decodedKey ? 1 : 0));
+      const rawEncodedDataCheckString = TELEGRAM_BOT_ID + ":WebAppData\n" +
+        rawPairs.map(item => item.rawPair).join("\n");
+      const dataCheckWithoutBotPrefix = checkPairs.map(([key, value]) => key + "=" + value).join("\n");
+      const [testKeyCanonical, productionKeyRawEncoded, productionKeyWithoutPrefix] = await Promise.all([
+        verifyEd25519Candidate(testPublicKeyHex, signatureBytes, dataCheckString),
+        verifyEd25519Candidate(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX, signatureBytes, rawEncodedDataCheckString),
+        verifyEd25519Candidate(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX, signatureBytes, dataCheckWithoutBotPrefix)
+      ]);
       console.warn("miniapp_auth_diagnostic", JSON.stringify({
         stage: "signature_mismatch",
         rawInitDataLength: initData.length,
@@ -187,7 +215,12 @@ async function validateTelegramInitData(initData, clientDigest) {
         publicKeyByteLength: publicKeyBytes.length,
         dataCheckByteLength: encoder.encode(dataCheckString).length,
         authDateAgeSeconds: now - authDate,
-        managerIdMatches: true
+        managerIdMatches: true,
+        alternateChecks: {
+          testKeyCanonical,
+          productionKeyRawEncoded,
+          productionKeyWithoutBotPrefix
+        }
       }));
       return { ok: false, error: "telegram_signature_invalid" };
     }
