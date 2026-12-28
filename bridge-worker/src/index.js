@@ -77,6 +77,22 @@ async function ed25519KnownVectorCheck() {
   }
 }
 
+export async function verifyTelegramEd25519(dataCheckString, signature, publicKeyHex) {
+  try {
+    const signatureBytes = base64UrlToBytes(signature);
+    const keyBytes = hexToBytes(publicKeyHex);
+    const key = await crypto.subtle.importKey("raw", keyBytes, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify(
+      { name: "Ed25519" },
+      key,
+      signatureBytes,
+      encoder.encode(dataCheckString)
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function verifyEd25519Candidate(publicKeyHex, signatureBytes, message) {
   try {
     const keyBytes = hexToBytes(publicKeyHex);
@@ -166,19 +182,10 @@ async function validateTelegramInitData(initData, clientDigest) {
   try {
     signatureBytes = base64UrlToBytes(signature);
     publicKeyBytes = hexToBytes(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX);
-    const publicKey = await crypto.subtle.importKey(
-      "raw",
-      publicKeyBytes,
-      { name: "Ed25519" },
-      false,
-      ["verify"]
-    );
-
-    const verified = await crypto.subtle.verify(
-      { name: "Ed25519" },
-      publicKey,
-      signatureBytes,
-      encoder.encode(dataCheckString)
+    const verified = await verifyTelegramEd25519(
+      dataCheckString,
+      signature,
+      TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX
     );
 
     if (!verified) {
