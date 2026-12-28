@@ -72,11 +72,16 @@ The Mini App displays status returned by TBC; it must never invent a success sta
 - Keep the Telegram file reference, caption, category, price, submitter ID, timestamps, status, rejection reason, and test publication message ID.
 - Verify current Bot data size limits and actual `Bot.saveData` behavior with a small test before production use.
 
-## Image preservation decision required before final TBC code
+## Image delivery mode (user-approved design decision)
 
-Telegram's `sendPhoto` path may resize/re-encode an uploaded image. If byte-for-byte original preservation is mandatory, use Telegram `sendDocument` for the stored/published image; this may display as a document attachment rather than an inline photo. If the user prefers inline photo presentation, test Telegram's actual output quality and explain that Telegram may process the uploaded photo.
+The user approved a configurable delivery mode:
+- Default mode: `sendPhoto`, so the ad is displayed inline as a Telegram photo.
+- Alternative mode: `sendDocument`, so the original file can be delivered without photo-mode resizing/re-encoding.
+- Keep this choice behind one isolated configuration setting (for example `IMAGE_DELIVERY_MODE`) and a small sender adapter. Do not couple the mode to OCR, caption generation, ad review, approval, rejection, or publishing state.
+- Switching modes later must require only changing the setting and testing the resulting Telegram presentation, not rewriting the workflow.
+- Explain that Telegram may resize/re-encode photo-mode uploads; document mode preserves the uploaded file bytes but appears as a document attachment.
 
-Do not silently choose between exact original-file preservation and inline-photo presentation.
+This is an approved architecture decision only. It does not authorize changing live commands, creating a production webhook, deploying the Worker, or publishing.
 
 ## Current implementation boundary
 
