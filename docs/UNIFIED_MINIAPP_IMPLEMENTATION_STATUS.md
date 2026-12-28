@@ -29,7 +29,7 @@ Updated: 2026-12-28
 ## Static validation completed
 
 - Earlier prototype revision passed JavaScript parsing, duplicate-ID checks, and DOM ID-reference checks.
-- The current bridge-client revision has been reviewed at source level, but must be run through JavaScript syntax and DOM checks again before release.
+- Current bridge-client revision passed JavaScript syntax parsing, duplicate HTML ID checks, and DOM ID-reference checks. The Worker source also passed a JavaScript syntax parse.
 - No old publisher endpoint, password login, or publisher API references are intended to remain in this page.
 - Physical Android/iOS device testing and Telegram in-app runtime testing have not yet been completed.
 
@@ -49,6 +49,8 @@ Updated: 2026-12-28
 - The TBC command stores the Base64 image separately from small metadata, relying on the documented 2 MB per-value `Bot.saveData` limit. The current receiver draft caps original image bytes at 1,200,000 bytes. This must be tested in the actual bot before relying on it.
 - Test publication is fail-closed until the exact numeric chat ID for «گروه آزمایشی 1-912» is confirmed. No destination ID is assumed.
 - `sendPhoto` is the approved default image delivery mode; `sendDocument` remains a configurable alternative.
+
+Source-check report: `docs/UNIFIED_MINIAPP_SOURCE_CHECKS_2026-12-28.md`.
 
 ## Bridge source prepared (not deployed)
 
