@@ -856,7 +856,7 @@
   async function bridgeRequest(payload) {
     if (!BRIDGE_API_URL) throw new Error('آدرس پل ارتباطی هنوز تنظیم نشده است.');
     if (!tgApp || !tgApp.initData) throw new Error('این صفحه باید از داخل Mini App تلگرام باز شود.');
-    const response = await fetch(BRIDGE_API_URL.replace(/\\/$/, '') + '/api/handoff', {
+    const response = await fetch(BRIDGE_API_URL.replace(/\/$/, '') + '/api/handoff', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
