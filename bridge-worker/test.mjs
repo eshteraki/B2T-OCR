@@ -83,4 +83,4 @@ response = await call("/api/handoff", {
 }, { TBC_SUBMIT_WEBHOOK_URL: "" });
 assert.equal(response.status, 503, "fail closed when TBC receiver is not configured");
 
-console.log("Bridge Worker tests passed: 9 cases.");
+console.log("Bridge Worker tests passed: 10 cases.");
