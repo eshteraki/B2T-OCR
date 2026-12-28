@@ -49,7 +49,7 @@ These checks were source-level only. No Cloudflare Worker was created or deploye
 
 - Added `.github/workflows/validate-unified-miniapp.yml` for the isolated development branch only; it does not deploy Pages or Cloudflare Workers.
 - CI passed Worker syntax, 10 request-validation tests, and Mini App inline JavaScript syntax.
-- The workflow additionally verifies the isolated Wrangler configuration pins the 10 ms Free CPU limit and has no persistent-service bindings. A follow-up run for this config check is in progress.
+- The workflow additionally verifies the isolated Wrangler configuration pins the 10 ms Free CPU limit and has no persistent-service bindings. The follow-up run including the Free-tier config check also passed.
 
 ## Follow-up hardening (2026-12-28)
 
