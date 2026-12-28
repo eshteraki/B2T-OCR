@@ -172,13 +172,9 @@ export default {
       return json({ ok: false, error: "application_json_required" }, 415, allowedOrigin);
     }
 
-    const contentLengthText = request.headers.get("Content-Length");
-    if (!contentLengthText || !/^\d+$/.test(contentLengthText)) {
-      return json({ ok: false, error: "content_length_required" }, 411, allowedOrigin);
-    }
-
     const maxBodyBytes = Number(env.MAX_BODY_BYTES || DEFAULT_MAX_BODY_BYTES);
-    const contentLength = Number(contentLengthText);
+    const contentLengthText = request.headers.get("Content-Length");
+    const contentLength = contentLengthText === null ? null : Number(contentLengthText);
 
     if (!Number.isSafeInteger(maxBodyBytes) ||
         maxBodyBytes < 1024 ||
@@ -186,10 +182,16 @@ export default {
       return json({ ok: false, error: "invalid_bridge_size_configuration" }, 500, allowedOrigin);
     }
 
-    if (!Number.isSafeInteger(contentLength) ||
-        contentLength < 2 ||
-        contentLength > maxBodyBytes) {
+    if (contentLengthText !== null &&
+        (!/^\\d+$/.test(contentLengthText) ||
+         !Number.isSafeInteger(contentLength) ||
+         contentLength < 2 ||
+         contentLength > maxBodyBytes)) {
       return json({ ok: false, error: "request_body_too_large_or_invalid" }, 413, allowedOrigin);
+    }
+
+    if (!request.body) {
+      return json({ ok: false, error: "request_body_required" }, 400, allowedOrigin);
     }
 
     if (!env.TBC_SUBMIT_WEBHOOK_URL) {
