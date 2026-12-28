@@ -64,6 +64,19 @@ async function signBridgeRequest(secret, userId, timestamp, nonce) {
   return Array.from(signature, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
+async function ed25519KnownVectorCheck() {
+  // RFC 8032 test vector 1: empty message.
+  const publicKey = hexToBytes("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
+  const signature = hexToBytes("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155" +
+    "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");
+  try {
+    const key = await crypto.subtle.importKey("raw", publicKey, { name: "Ed25519" }, false, ["verify"]);
+    return await crypto.subtle.verify({ name: "Ed25519" }, key, signature, new Uint8Array());
+  } catch {
+    return false;
+  }
+}
+
 async function validateTelegramInitData(initData, clientDigest) {
   if (typeof initData !== "string" ||
       initData.length < 1 ||
@@ -164,7 +177,7 @@ async function validateTelegramInitData(initData, clientDigest) {
         rawInitDataLength: initData.length,
         clientDigestPresent: typeof clientDigest === "string" && /^[a-f0-9]{64}$/i.test(clientDigest),
         clientDigestMatches: typeof clientDigest === "string" && rawDigest === clientDigest.toLowerCase(),
-        rawInitDataSha256: rawDigest,
+        ed25519KnownVectorPassed: await ed25519KnownVectorCheck(),
         botIdConfigured: TELEGRAM_BOT_ID,
         parameterNames: Array.from(new Set(keys)).sort(),
         parameterCount: entries.length,
