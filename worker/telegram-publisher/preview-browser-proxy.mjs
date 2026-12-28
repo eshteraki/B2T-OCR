@@ -88,7 +88,7 @@ async function servePage(res) {
 
   html = html.replace(
     "publisherStatus('ورود موفق بود. حالا می‌توانید پیش‌نویس را برای تأیید مدیر بفرستید.');",
-    "publisherStatus('ورود آزمایشی موفق بود؛ ارسال تلگرام در این محیط غیرفعال است.');"
+    "publisherStatus('ورود آزمایشی موفق بود؛ ارسال پیش‌نمایش خصوصی برای مدیر فعال است.');"
   );
 
   res.writeHead(200, {
