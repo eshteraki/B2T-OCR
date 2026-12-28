@@ -70,3 +70,7 @@ MAX_IMAGE_BYTES = 1200000
 ```
 
 The same random secret value must be entered as the Cloudflare Worker Secret `BRIDGE_SHARED_SECRET` and the TBC `.env` value. Generate it locally; never paste it into chat or commit it.
+
+## Approved dashboard setup
+
+The user approved one isolated Workers Free test deployment on 2026-12-28. Follow [`docs/CLOUDFLARE_FREE_WORKER_SETUP_2026-12-28.md`](../docs/CLOUDFLARE_FREE_WORKER_SETUP_2026-12-28.md) exactly. This does not authorize changes to existing Workers or paid services.
