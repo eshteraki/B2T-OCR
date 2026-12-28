@@ -77,6 +77,13 @@ async function validateTelegramInitData(initData) {
   const userText = params.get("user");
 
   if (!signature || !authDateText || !userText) {
+    console.warn("miniapp_auth_diagnostic", JSON.stringify({
+      stage: "required_fields",
+      hasSignature: Boolean(signature),
+      hasAuthDate: Boolean(authDateText),
+      hasUser: Boolean(userText),
+      parameterNames: Array.from(new Set(Array.from(params.keys()))).sort()
+    }));
     return { ok: false, error: "required_init_data_fields_missing" };
   }
 
@@ -86,6 +93,12 @@ async function validateTelegramInitData(initData) {
   if (!Number.isInteger(authDate) ||
       authDate > now + AUTH_FUTURE_SKEW_SECONDS ||
       now - authDate > AUTH_MAX_AGE_SECONDS) {
+    console.warn("miniapp_auth_diagnostic", JSON.stringify({
+      stage: "auth_date",
+      validInteger: Number.isInteger(authDate),
+      ageSeconds: Number.isFinite(authDate) ? now - authDate : null,
+      allowedAgeSeconds: AUTH_MAX_AGE_SECONDS
+    }));
     return { ok: false, error: "init_data_expired_or_invalid" };
   }
 
@@ -93,28 +106,44 @@ async function validateTelegramInitData(initData) {
   try {
     user = JSON.parse(userText);
   } catch {
+    console.warn("miniapp_auth_diagnostic", JSON.stringify({
+      stage: "user_json",
+      userFieldLength: userText.length
+    }));
     return { ok: false, error: "invalid_telegram_user" };
   }
 
   if (!user || String(user.id) !== TELEGRAM_ADMIN_ID) {
+    console.warn("miniapp_auth_diagnostic", JSON.stringify({
+      stage: "manager_check",
+      userIdMatches: Boolean(user && String(user.id) === TELEGRAM_ADMIN_ID),
+      userIdPresent: Boolean(user && user.id !== undefined)
+    }));
     return { ok: false, error: "unauthorized_telegram_user" };
   }
 
+  const entries = Array.from(params.entries());
+  const keys = entries.map(([key]) => key);
+  const duplicateKeys = Array.from(new Set(keys.filter((key, index) => keys.indexOf(key) !== index)));
   const checkPairs = [];
-  for (const [key, value] of params.entries()) {
+  for (const [key, value] of entries) {
     if (key === "hash" || key === "signature") continue;
     checkPairs.push([key, value]);
   }
   checkPairs.sort((a, b) => a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0));
 
   const dataCheckString =
-    TELEGRAM_BOT_ID + ":WebAppData\n" +
-    checkPairs.map(([key, value]) => key + "=" + value).join("\n");
+    TELEGRAM_BOT_ID + ":WebAppData\\n" +
+    checkPairs.map(([key, value]) => key + "=" + value).join("\\n");
 
+  let signatureBytes;
+  let publicKeyBytes;
   try {
+    signatureBytes = base64UrlToBytes(signature);
+    publicKeyBytes = hexToBytes(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX);
     const publicKey = await crypto.subtle.importKey(
       "raw",
-      hexToBytes(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX),
+      publicKeyBytes,
       { name: "Ed25519" },
       false,
       ["verify"]
@@ -123,14 +152,36 @@ async function validateTelegramInitData(initData) {
     const verified = await crypto.subtle.verify(
       { name: "Ed25519" },
       publicKey,
-      base64UrlToBytes(signature),
+      signatureBytes,
       encoder.encode(dataCheckString)
     );
 
-    return verified
-      ? { ok: true, userId: String(user.id) }
-      : { ok: false, error: "telegram_signature_invalid" };
-  } catch {
+    if (!verified) {
+      console.warn("miniapp_auth_diagnostic", JSON.stringify({
+        stage: "signature_mismatch",
+        botIdConfigured: TELEGRAM_BOT_ID,
+        parameterNames: Array.from(new Set(keys)).sort(),
+        parameterCount: entries.length,
+        duplicateKeys,
+        signatureCharacterLength: signature.length,
+        signatureByteLength: signatureBytes.length,
+        publicKeyByteLength: publicKeyBytes.length,
+        dataCheckByteLength: encoder.encode(dataCheckString).length,
+        authDateAgeSeconds: now - authDate,
+        managerIdMatches: true
+      }));
+      return { ok: false, error: "telegram_signature_invalid" };
+    }
+
+    return { ok: true, userId: String(user.id) };
+  } catch (error) {
+    console.warn("miniapp_auth_diagnostic", JSON.stringify({
+      stage: "signature_exception",
+      errorName: error && error.name ? error.name : "UnknownError",
+      errorMessage: error && error.message ? String(error.message).slice(0, 120) : "unavailable",
+      signatureCharacterLength: signature.length,
+      publicKeyHexLength: TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX.length
+    }));
     return { ok: false, error: "telegram_signature_validation_failed" };
   }
 }
