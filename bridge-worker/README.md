@@ -8,7 +8,7 @@ This is an isolated, stateless relay prototype for the unified Telegram Mini App
 - Do not deploy this Worker without the user's separate explicit approval.
 - Do not modify the existing Cloudflare Workers `cool-rice-30dc` or `b2t-ocr-quota-worker`.
 - Do not use the existing D1 database for this bridge.
-- The Worker must remain on Cloudflare Workers Free. Do not enable Workers Paid, add billing, request limit increases, or configure paid products.
+- The Worker must remain on Cloudflare Workers Free. Its Wrangler configuration explicitly pins `cpu_ms = 10` and has no KV, D1, R2, Durable Object, Queue, or Container bindings. Do not enable Workers Paid, add billing, request limit increases, or configure paid products.
 - The Worker does not store image files or decode Base64.
 - No bot token is required: the Worker uses Telegram's documented third-party Mini App Ed25519 signature validation with the public production key and bot ID.
 
@@ -41,6 +41,10 @@ The production TBC webhook URL is intentionally absent.
 - The request body is streamed; do not call `request.json()`, `request.text()`, or `request.arrayBuffer()` on the image payload.
 - The Worker returns only a filtered subset of upstream headers and never logs request bodies, initData, secrets, or image data.
 - TBC must enforce idempotency with `request_id`. The bridge does not provide durable deduplication.
+
+## Automated checks
+
+The branch CI workflow runs JavaScript syntax validation, 10 request-validation tests, Mini App inline-script syntax validation, and checks that the isolated Wrangler configuration pins the 10 ms Free CPU limit without persistent-service bindings. These tests do not measure production Cloudflare CPU consumption or replace a controlled end-to-end test.
 
 ## Local checks before any deployment
 
