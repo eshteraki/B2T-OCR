@@ -19,7 +19,8 @@ Branch: `feature/unified-mobile-miniapp`
 
 - JavaScript syntax parse: PASS.
 - Streaming body ceiling: present.
-- Content-Length is optional; when present it is validated, and actual streamed bytes are counted.
+- Content-Length is optional; when present it must contain decimal digits and fit the configured ceiling; actual streamed bytes are independently counted.
+- Follow-up correction: fixed the decimal-digit regular expression so ordinary numeric Content-Length values are accepted. Source syntax and regression tests still need to be rerun after this correction.
 - Telegram Mini App Ed25519 initData verification: present.
 - Manager ID check: `102875502`.
 - Worker-to-TBC HMAC-SHA256 signature: present.
@@ -33,8 +34,9 @@ Branch: `feature/unified-mobile-miniapp`
 - TPY runtime validation/execution of `miniapp_api`.
 - TBC `Bot.saveData` image payload storage at the intended size.
 - HMAC header casing and verification in a real TBC webhook call.
-- Worker Free CPU usage for Ed25519 verification.
-- Cloudflare account plan/billing controls.
+- Worker Free CPU usage for Ed25519 verification (10 ms/request limit; runtime measurement still required).
+- Cloudflare account plan/billing controls: dashboard Subscriptions showed Workers Paid as an available upgrade, not an active subscription; account-specific spending-limit/payment configuration remains unchecked.
+- Official Workers Limits page reviewed by the user: Free = 100,000 requests/day, 10 ms CPU/request, 128 MB memory, 50 subrequests/invocation; incoming body limit depends on zone plan (Free = 100 MB). These are product limits, not proof of account-specific spend settings.
 - Worker deployment, real Telegram Mini App, and Android/iOS device tests.
 
 ## Safety boundary
