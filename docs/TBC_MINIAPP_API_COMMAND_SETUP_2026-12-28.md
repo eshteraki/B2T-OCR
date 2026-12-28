@@ -35,9 +35,8 @@ Do not define `TEST_DESTINATION_CHAT_ID` yet. The exact numeric ID for the test 
 Add a new command named exactly `miniapp_api`. Use the complete code in:
 `TBC_MINIAPP_API_COMMAND_DRAFT_2026-12-28.py`
 
-After saving and testing the receiver, add `/miniapp_api_link` using:
+The user has already run `/miniapp_api_link` and confirmed that the private webhook URL was generated successfully. Do not generate another URL unless the current one is compromised or invalid. Keep it private and use it only as the Cloudflare Worker secret after deployment is separately approved. The command source remains available at:
 `TBC_MINIAPP_API_LINK_COMMAND_DRAFT_2026-12-28.py`
-This command generates the final webhook URL for the Worker secret. Keep the URL private.
 
 This command supports:
 - `submit_ad`: validates and stores the original Base64 image separately from metadata, then sets status to `pending_review`.
