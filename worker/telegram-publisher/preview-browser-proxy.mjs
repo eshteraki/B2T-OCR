@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { request as httpsRequest } from "node:https";
+import tls from "node:tls";
 import { readFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,10 +8,17 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PAGE_PATH = resolve(HERE, "../../publisher-test/index.html");
 const WORKER_ORIGIN = "https://b2t-ocr-publisher-preview.persia-m-e.workers.dev";
+const WORKER_HOSTNAME = new URL(WORKER_ORIGIN).hostname;
+
+// The system resolver currently returns Cloudflare addresses that time out on
+// this network. 104.21.8.162 was verified reachable for this hostname.
+// Override locally when needed: B2T_WORKER_CONNECT_IP=<reachable Cloudflare IP>.
+const WORKER_CONNECT_IP = process.env.B2T_WORKER_CONNECT_IP || "104.21.8.162";
 const WORKER_ALLOWED_ORIGIN = "https://eshteraki.github.io";
 const HOST = "127.0.0.1";
 const PORT = 4173;
 const MAX_LOGIN_BODY = 8192;
+const UPSTREAM_TIMEOUT_MS = 25000;
 
 function sendJson(res, status, value) {
   const body = JSON.stringify(value);
@@ -69,6 +78,46 @@ async function servePage(res) {
   res.end(html);
 }
 
+// Connect to the verified reachable IP while retaining the real Worker hostname
+// for the HTTP Host header, TLS SNI, and certificate hostname verification.
+function requestWorker(method, pathname, headers, body) {
+  return new Promise((resolve, reject) => {
+    const outgoing = httpsRequest({
+      hostname: WORKER_CONNECT_IP,
+      port: 443,
+      method,
+      path: pathname,
+      servername: WORKER_HOSTNAME,
+      rejectUnauthorized: true,
+      checkServerIdentity: (_host, certificate) =>
+        tls.checkServerIdentity(WORKER_HOSTNAME, certificate),
+      headers: {
+        ...headers,
+        host: WORKER_HOSTNAME,
+        ...(body !== undefined ? { "content-length": String(body.length) } : {})
+      },
+      timeout: UPSTREAM_TIMEOUT_MS
+    }, incoming => {
+      const chunks = [];
+      incoming.on("data", chunk => chunks.push(Buffer.from(chunk)));
+      incoming.on("end", () => resolve({
+        statusCode: incoming.statusCode || 502,
+        headers: incoming.headers,
+        body: Buffer.concat(chunks)
+      }));
+      incoming.on("error", reject);
+    });
+
+    outgoing.on("timeout", () => {
+      outgoing.destroy(new Error("worker_upstream_timeout"));
+    });
+    outgoing.on("error", reject);
+
+    if (body !== undefined && body.length) outgoing.write(body);
+    outgoing.end();
+  });
+}
+
 async function proxyAuthRequest(req, res, pathname) {
   const routeKey = req.method + " " + pathname;
   const allowedRoutes = new Set([
@@ -95,40 +144,34 @@ async function proxyAuthRequest(req, res, pathname) {
     return sendJson(res, 413, { error: error.message });
   }
 
-  const headers = new Headers({
-    "origin": WORKER_ALLOWED_ORIGIN,
-    "accept": "application/json"
-  });
-
-  if (req.headers.cookie) headers.set("cookie", req.headers.cookie);
-  if (req.headers["content-type"]) headers.set("content-type", req.headers["content-type"]);
+  const headers = {
+    origin: WORKER_ALLOWED_ORIGIN,
+    accept: "application/json"
+  };
+  if (req.headers.cookie) headers.cookie = req.headers.cookie;
+  if (req.headers["content-type"]) headers["content-type"] = req.headers["content-type"];
 
   try {
-    const upstream = await fetch(WORKER_ORIGIN + pathname, {
-      method: req.method,
-      headers,
-      body: req.method === "POST" ? body : undefined,
-      redirect: "manual",
-      signal: AbortSignal.timeout(25000)
-    });
-
+    const upstream = await requestWorker(req.method, pathname, headers, body);
     const responseHeaders = {
       "cache-control": "no-store",
       "x-content-type-options": "nosniff"
     };
-    const contentType = upstream.headers.get("content-type");
-    if (contentType) responseHeaders["content-type"] = contentType;
+    if (upstream.headers["content-type"]) {
+      responseHeaders["content-type"] = upstream.headers["content-type"];
+    }
+    if (upstream.headers["set-cookie"]) {
+      responseHeaders["set-cookie"] = upstream.headers["set-cookie"];
+    }
 
-    const setCookies = typeof upstream.headers.getSetCookie === "function"
-      ? upstream.headers.getSetCookie()
-      : [upstream.headers.get("set-cookie")].filter(Boolean);
-
-    if (setCookies.length) responseHeaders["set-cookie"] = setCookies;
-
-    const responseBody = Buffer.from(await upstream.arrayBuffer());
-    res.writeHead(upstream.status, responseHeaders);
-    res.end(responseBody);
-  } catch {
+    res.writeHead(upstream.statusCode, responseHeaders);
+    res.end(upstream.body);
+  } catch (error) {
+    console.error(
+      "[local-proxy] Worker request failed:",
+      error?.code || error?.name || "unknown_error",
+      error?.message || String(error)
+    );
     sendJson(res, 502, { error: "preview_worker_unreachable" });
   }
 }
@@ -151,6 +194,9 @@ const server = createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log("B2T-OCR local browser auth test is running.");
   console.log("Open: http://localhost:" + PORT);
+  console.log("Worker upstream: " + WORKER_HOSTNAME);
+  console.log("Pinned connection IP: " + WORKER_CONNECT_IP);
+  console.log("TLS certificate verification remains enabled.");
   console.log("Only /health and auth/session/login/logout are proxied to the Preview Worker.");
   console.log("Telegram preview publishing and webhook routes are blocked by this local proxy.");
   console.log("Press Ctrl+C to stop the local test server.");
