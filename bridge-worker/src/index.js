@@ -195,7 +195,7 @@ async function validateTelegramInitData(initData, clientDigest) {
       const rawEncodedDataCheckString = TELEGRAM_BOT_ID + ":WebAppData\n" +
         rawPairs.map(item => item.rawPair).join("\n");
       const dataCheckWithoutBotPrefix = checkPairs.map(([key, value]) => key + "=" + value).join("\n");
-      const [testKeyCanonical, productionKeyRawEncoded, productionKeyWithoutPrefix] = await Promise.all([
+      const [testKeyCanonical, productionKeyRawEncoded, productionKeyWithoutBotPrefix] = await Promise.all([
         verifyEd25519Candidate(testPublicKeyHex, signatureBytes, dataCheckString),
         verifyEd25519Candidate(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX, signatureBytes, rawEncodedDataCheckString),
         verifyEd25519Candidate(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX, signatureBytes, dataCheckWithoutBotPrefix)
