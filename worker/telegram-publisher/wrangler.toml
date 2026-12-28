@@ -1,15 +1,15 @@
-name = "b2t-ocr"
+name = "b2t-ocr-publisher-preview"
 main = "src/index.js"
 compatibility_date = "2026-12-26"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "b2t-ocr-publisher"
-database_id = "66ddee9d-f46e-45ee-8838-84743e8b6001"
+database_name = "b2t-ocr-publisher-preview"
+database_id = "c4273727-31d7-4590-9ec6-8e68a07f3cef"
 
 [[kv_namespaces]]
 binding = "SESSIONS"
-id = "833d75a3d6df4cfc82dd61940753058c"
+id = "279d920668d24d7280967fddf6158505"
 
 [vars]
 ALLOWED_ORIGIN = "https://eshteraki.github.io"
