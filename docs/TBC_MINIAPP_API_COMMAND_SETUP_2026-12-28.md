@@ -49,7 +49,7 @@ This command supports:
 
 ## Storage design
 
-TBC's current agent build guide documents a 2 MB maximum for each `Bot.saveData` value. The command therefore stores the Base64 image in its own key and keeps metadata in a separate small key. The bridge and receiver cap the original image at 1,200,000 bytes; Base64 expansion remains below the documented per-value ceiling. This must still be verified with a controlled test in the actual bot before relying on it.
+TBC's current agent build guide documents a 2 MB maximum for each `Bot.saveData` value. The command therefore stores the Base64 image in its own key and keeps metadata in a separate small key. The 1,200,000-byte image ceiling is below TBC's documented 2 MiB in-memory upload limit and 2 MB per-value storage limit. The bridge and receiver cap the original image at 1,200,000 bytes; Base64 expansion remains below the documented per-value ceiling. This must still be verified with a controlled test in the actual bot before relying on it.
 
 The image key is deleted after successful test publication or final rejection. No image bytes are stored in Cloudflare.
 
@@ -67,8 +67,9 @@ The image key is deleted after successful test publication or final rejection. N
 
 ## Important implementation caveats
 
-- The draft command has not yet been executed by TBC's TPY runtime. Save/test it in TBC before connecting the frontend.
+- The receiver draft has been aligned with the documented TPY 7.1.2 APIs: `libs.security.hmac_verify(secret, data, signature, algorithm="sha256")`, `options.headers`, `options.json`, `Bot.getData/saveData/deleteData`, and byte uploads through `bot.sendPhoto` / `bot.sendDocument`. It still has not been executed in this bot's TPY runtime; run a harmless signed probe before connecting the frontend.
 - TBC `Bot.saveData` has a documented 2 MB per-value limit; the total account/bot storage limit and practical write latency must be checked.
-- The receiver currently assumes `options.headers` is a dictionary and that the HMAC signature is exposed as lowercase header keys. Confirm this with a signed, harmless probe first.
+- The receiver reads the exact title-cased header names sent by the Worker (`X-B2T-Bridge-*`), matching the TBC documentation examples. Confirm actual header delivery with a signed, harmless probe first.
+- A bounded nonce cache (`miniapp_nonce_cache`, last 500 entries / 10-minute window) rejects previously seen signed nonces. TBC `Bot.saveData` does not document atomic compare-and-set semantics, so simultaneous identical webhook requests still require a runtime concurrency test; publication state checks remain an additional guard.
 - Do not expose `BRIDGE_SHARED_SECRET` or the final webhook URL in browser code.
 - Do not modify the existing catch-all `*` command or other live commands.
