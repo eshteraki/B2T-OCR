@@ -15,7 +15,7 @@ Purpose: generate a user-bound webhook URL for the JSON receiver and send it onl
 ```python
 ADMIN_ID = 102875502
 
-current_user_id = user.id if hasattr(user, "id") else user
+current_user_id = message.from_user.id
 
 if str(current_user_id) != str(ADMIN_ID):
     bot.sendMessage("⛔ این فرمان فقط برای مدیر ربات فعال است.")
@@ -42,53 +42,43 @@ else:
 
 ## 2. Command name: `miniapp_receive`
 
-Purpose: accept only a small JSON ping test. It does not accept or process image data, create an ad, change ad state, approve, reject, or publish.
+Purpose: accept only a small JSON ping test. The webhook URL is generated with `user_id=102875502`, so this receiver does not depend on an undocumented `user` global. It does not accept or process image data, create an ad, change ad state, approve, reject, or publish.
 
 ```python
-ADMIN_ID = 102875502
+payload = None
 
-current_user_id = user.id if hasattr(user, "id") else user
+if isinstance(options, dict):
+    payload = options.get("json")
+else:
+    payload = getattr(options, "json", None)
 
-if str(current_user_id) != str(ADMIN_ID):
+if not isinstance(payload, dict):
     Api.setWebhookResult({
         "ok": False,
-        "error": "unauthorized_target_user"
+        "error": "json_object_required"
     })
 else:
-    payload = None
+    event_name = payload.get("event")
+    request_id = payload.get("request_id")
 
-    if isinstance(options, dict):
-        payload = options.get("json")
-    else:
-        payload = getattr(options, "json", None)
-
-    if not isinstance(payload, dict):
+    if event_name != "miniapp_ping":
         Api.setWebhookResult({
             "ok": False,
-            "error": "json_object_required"
+            "error": "unsupported_test_event"
+        })
+    elif not isinstance(request_id, str) or len(request_id) < 1 or len(request_id) > 64:
+        Api.setWebhookResult({
+            "ok": False,
+            "error": "invalid_request_id"
         })
     else:
-        event_name = payload.get("event")
-        request_id = payload.get("request_id")
-
-        if event_name != "miniapp_ping":
-            Api.setWebhookResult({
-                "ok": False,
-                "error": "unsupported_test_event"
-            })
-        elif not isinstance(request_id, str) or len(request_id) < 1 or len(request_id) > 64:
-            Api.setWebhookResult({
-                "ok": False,
-                "error": "invalid_request_id"
-            })
-        else:
-            Api.setWebhookResult({
-                "ok": True,
-                "event": "miniapp_ping",
-                "request_id": request_id,
-                "bot": "B2T_OCR_create_post",
-                "admin_id": ADMIN_ID
-            })
+        Api.setWebhookResult({
+            "ok": True,
+            "event": "miniapp_ping",
+            "request_id": request_id,
+            "bot": "B2T_OCR_create_post",
+            "admin_id": 102875502
+        })
 ```
 
 ## Test request
