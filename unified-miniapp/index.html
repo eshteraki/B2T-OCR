@@ -70,7 +70,7 @@
     .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
     .hidden{display:none!important}
     .foot{font-size:11px;text-align:center;color:#8a96a8;padding:14px}
-    @media(max-width:520px){body{padding:12px 10px 28px}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
+    @media(max-width:520px){body{padding:max(12px,env(safe-area-inset-top)) 10px max(28px,env(safe-area-inset-bottom))}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
   </style>
 </head>
 <body>
@@ -118,7 +118,7 @@
 
   <section id="phaseB" class="panel hidden">
     <h2>مرحله دوم: انتخاب عکس اصلی پست</h2>
-    <p class="desc">در این قسمت عکس یا تصویر اصلی‌ای را انتخاب کنید که قرار است در کانال منتشر شود. این انتخاب جدا از تصاویر مرحله OCR است.</p>
+    <p class="desc">تصویر اصلی آگهی را جداگانه انتخاب کنید؛ این فایل بدون تغییر به ربات تحویل داده می‌شود و با تصاویر مرجع OCR اشتباه گرفته نخواهد شد.</p>
     <label class="field-label" for="mainImage">عکس اصلی پست</label>
     <input id="mainImage" type="file" accept="image/*">
     <div id="mainImageStatus" class="status" role="status" aria-live="polite">هنوز عکس اصلی انتخاب نشده است.</div>
@@ -168,14 +168,8 @@
         <button id="rejectAd" class="danger" type="button" disabled>رد آگهی</button>
       </div>
     </section>
-    <div class="notice amber">ارسال ابتدا فقط پیش‌نمایش خصوصی برای مدیر می‌فرستد. پست در @forward2groups تنها پس از تأیید دکمه تلگرامی مدیر منتشر می‌شود.</div>
-    <div class="actions">
-      <button id="publish" class="primary" type="button">ارسال به تلگرام</button>
-      <button id="cancel" class="danger" type="button">انصراف</button>
-    </div>
-    <div id="publishStatus" class="status" role="status" aria-live="polite"></div>
   </section>
-  <div class="foot">پردازش OCR در مرورگر انجام می‌شود · پیش‌نویس تا زمان ارسال صریح، منتشر نخواهد شد.</div>
+  <div class="foot">پردازش OCR در مرورگر انجام می‌شود · OCR فقط تا ساخت کپشن و تحویل تصویر اصلی و کپشن مسئول است؛ مدیریت و انتشار فقط در Telebot Creator انجام می‌شود.</div>
 </main>
 
 <div id="imageDialog" class="image-dialog" role="dialog" aria-modal="true" aria-label="نمایش بزرگ تصویر" hidden>
