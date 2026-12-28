@@ -68,6 +68,7 @@
     .preview-copy strong{font-size:14px;font-weight:700!important;color:#111827}.preview-copy .preview-title{display:block;margin-bottom:8px;font-weight:800!important}.preview-copy .caption-label{display:inline;font-weight:800!important;color:#111827}
     .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
     .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
+    #handoffActions{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;background:#fff;padding:10px;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 6px 24px #10254a1c}#publish{min-height:54px;font-size:14px}
     .hidden{display:none!important}
     .foot{font-size:11px;text-align:center;color:#8a96a8;padding:14px}
     @media(max-width:520px){body{padding:max(12px,env(safe-area-inset-top)) 10px max(28px,env(safe-area-inset-bottom))}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
@@ -153,7 +154,7 @@
     </div>
 
     <div class="notice amber">اتصال امن به Telebot Creator هنوز در دست پیاده‌سازی است. این نسخه فقط رابط کاربری را نمایش می‌دهد و هیچ پیام یا آگهی‌ای ارسال نمی‌کند.</div>
-    <div class="actions">
+    <div class="actions" id="handoffActions">
       <button id="publish" class="primary" type="button" disabled>ارسال به ربات تلگرام</button>
       <button id="cancel" class="danger" type="button">انصراف و پاک‌کردن پیش‌نویس</button>
     </div>
@@ -184,7 +185,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.26.10'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.28.01'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
   const ocrInput = $('ocrImages');
