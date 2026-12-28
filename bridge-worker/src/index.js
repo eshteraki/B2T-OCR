@@ -265,10 +265,10 @@ export default {
         headers: {
           "content-type": "application/json",
           "accept": "application/json",
-          "x-b2t-bridge-user": auth.userId,
-          "x-b2t-bridge-timestamp": bridgeTimestamp,
-          "x-b2t-bridge-nonce": bridgeNonce,
-          "x-b2t-bridge-signature": bridgeSignature
+          "X-B2T-Bridge-User": auth.userId,
+          "X-B2T-Bridge-Timestamp": bridgeTimestamp,
+          "X-B2T-Bridge-Nonce": bridgeNonce,
+          "X-B2T-Bridge-Signature": bridgeSignature
         },
         body: boundedBody,
         redirect: "manual"
