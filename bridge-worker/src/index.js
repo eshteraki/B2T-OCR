@@ -45,6 +45,24 @@ function base64UrlToBytes(value) {
   return out;
 }
 
+async function signBridgeRequest(secret, userId, timestamp, nonce) {
+  if (typeof secret !== "string" || secret.length < 32) {
+    throw new Error("bridge_secret_not_configured");
+  }
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const message = userId + "\n" + timestamp + "\n" + nonce;
+  const signature = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, encoder.encode(message))
+  );
+  return Array.from(signature, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function validateTelegramInitData(initData) {
   if (typeof initData !== "string" ||
       initData.length < 1 ||
@@ -229,11 +247,28 @@ export default {
         }
       }));
 
+      if (!env.BRIDGE_SHARED_SECRET || env.BRIDGE_SHARED_SECRET.length < 32) {
+        return json({ ok: false, error: "bridge_auth_not_configured" }, 503, allowedOrigin);
+      }
+
+      const bridgeTimestamp = String(Math.floor(Date.now() / 1000));
+      const bridgeNonce = crypto.randomUUID();
+      const bridgeSignature = await signBridgeRequest(
+        env.BRIDGE_SHARED_SECRET,
+        auth.userId,
+        bridgeTimestamp,
+        bridgeNonce
+      );
+
       const upstream = await fetch(target.toString(), {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "accept": "application/json"
+          "accept": "application/json",
+          "x-b2t-bridge-user": auth.userId,
+          "x-b2t-bridge-timestamp": bridgeTimestamp,
+          "x-b2t-bridge-nonce": bridgeNonce,
+          "x-b2t-bridge-signature": bridgeSignature
         },
         body: boundedBody,
         redirect: "manual"
