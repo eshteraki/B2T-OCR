@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { webcrypto } from "node:crypto";
+import { File } from "node:buffer";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
+if (!globalThis.File) globalThis.File = File;
 
 const source = await readFile(new URL("./src/index.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../../publisher-test/index.html", import.meta.url), "utf8");
@@ -48,7 +50,8 @@ r = await call("/api/telegram/webhook", {
   headers: { "content-type": "application/json" },
   body: "{}"
 });
-assert.equal(r.status, 403);
+assert.equal(r.status, 410);
+assert.equal((await r.json()).error, "webhook_disabled_in_preview");
 
 r = await worker.fetch(new Request("https://publisher.test/health", {
   headers: { Origin: "https://attacker.example" }
@@ -124,4 +127,103 @@ const sessionData = await r.json();
 assert.equal(sessionData.authenticated, true);
 assert.equal(sessionData.csrf, loginData.csrf);
 
-console.log("Telegram publisher route, access-key login, and session tests passed.");
+
+// The preview environment must never publish to the channel or activate a webhook.
+r = await call("/api/publish-preview", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}"
+}, authEnv);
+assert.equal(r.status, 410);
+assert.equal((await r.json()).error, "preview_only_mode");
+
+r = await call("/api/telegram/webhook", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: "{}"
+}, authEnv);
+assert.equal(r.status, 410);
+
+// The admin-only test route requires an authenticated session and matching CSRF token.
+r = await call("/api/test-preview", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: new FormData()
+}, authEnv);
+assert.equal(r.status, 401);
+
+r = await call("/api/test-preview", {
+  method: "POST",
+  headers: { cookie, "x-csrf-token": "wrong-csrf" },
+  body: new FormData()
+}, authEnv);
+assert.equal(r.status, 401);
+
+// Missing Telegram token must fail closed without attempting an external send.
+const noTelegramEnv = { ...authEnv, TELEGRAM_BOT_TOKEN: undefined };
+const missingTokenForm = new FormData();
+missingTokenForm.set("caption", "آزمایش خصوصی");
+missingTokenForm.set("image", new File([new Uint8Array([0xff, 0xd8, 0xff])], "test.jpg", {type:"image/jpeg"}));
+r = await call("/api/test-preview", {
+  method: "POST",
+  headers: { cookie, "x-csrf-token": loginData.csrf },
+  body: missingTokenForm
+}, noTelegramEnv);
+assert.equal(r.status, 503);
+assert.equal((await r.json()).error, "telegram_not_configured");
+
+// Mock Telegram's sendPhoto response. No network request is made by this test.
+const originalFetch = globalThis.fetch;
+let telegramRequestChecked = false;
+globalThis.fetch = async input => {
+  const request = input instanceof Request ? input : new Request(input);
+  const url = new URL(request.url);
+  assert.equal(url.hostname, "api.telegram.org");
+  assert.ok(url.pathname.endsWith("/sendPhoto"));
+  assert.ok(url.pathname.startsWith("/botunit-test-token/"));
+  const outgoingForm = await request.formData();
+  assert.equal(outgoingForm.get("chat_id"), "7417918029");
+  assert.equal(outgoingForm.get("caption"), "آزمایش خصوصی بدون انتشار کانال");
+  const outgoingPhoto = outgoingForm.get("photo");
+  assert.ok(outgoingPhoto instanceof File);
+  assert.equal(outgoingPhoto.type, "image/jpeg");
+  telegramRequestChecked = true;
+  return new Response(JSON.stringify({ok:true,result:{message_id:98765}}), {
+    status:200,
+    headers:{"content-type":"application/json"}
+  });
+};
+
+try {
+  const testForm = new FormData();
+  testForm.set("caption", "آزمایش خصوصی بدون انتشار کانال");
+  testForm.set("image", new File([new Uint8Array([0xff, 0xd8, 0xff])], "test.jpg", {type:"image/jpeg"}));
+
+  const telegramTestEnv = { ...authEnv, TELEGRAM_BOT_TOKEN: "unit-test-token" };
+  r = await call("/api/test-preview", {
+    method: "POST",
+    headers: { cookie, "x-csrf-token": loginData.csrf },
+    body: testForm
+  }, telegramTestEnv);
+  assert.equal(r.status, 200);
+  const testPreviewData = await r.json();
+  assert.equal(testPreviewData.ok, true);
+  assert.equal(testPreviewData.status, "preview_sent");
+  assert.equal(testPreviewData.message_id, 98765);
+  assert.equal(telegramRequestChecked, true);
+
+  const repeatedForm = new FormData();
+  repeatedForm.set("caption", "ارسال تکراری");
+  repeatedForm.set("image", new File([new Uint8Array([0xff, 0xd8, 0xff])], "test.jpg", {type:"image/jpeg"}));
+  r = await call("/api/test-preview", {
+    method: "POST",
+    headers: { cookie, "x-csrf-token": loginData.csrf },
+    body: repeatedForm
+  }, telegramTestEnv);
+  assert.equal(r.status, 429);
+  assert.equal((await r.json()).error, "preview_rate_limited");
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+console.log("Telegram publisher route, access-key login, session, admin-only preview, and channel/webhook isolation tests passed.");
