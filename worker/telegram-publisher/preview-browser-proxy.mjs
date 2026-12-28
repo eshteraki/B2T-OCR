@@ -18,6 +18,7 @@ const WORKER_ALLOWED_ORIGIN = "https://eshteraki.github.io";
 const HOST = process.env.B2T_PROXY_HOST || "127.0.0.1";
 const PORT = 4173;
 const MAX_LOGIN_BODY = 8192;
+const MAX_TEST_PREVIEW_BODY = 9_500_000 + 32768;
 const UPSTREAM_TIMEOUT_MS = 25000;
 
 function sendJson(res, status, value) {
@@ -30,12 +31,12 @@ function sendJson(res, status, value) {
   res.end(body);
 }
 
-async function readRequestBody(req) {
+async function readRequestBody(req, maxBytes = MAX_LOGIN_BODY) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_LOGIN_BODY) throw new Error("request_body_too_large");
+    if (size > maxBytes) throw new Error("request_body_too_large");
     chunks.push(chunk);
   }
   return Buffer.concat(chunks);
@@ -58,11 +59,31 @@ async function servePage(res) {
   if (!html.includes(publishEnableCode)) {
     throw new Error("Could not find the publisher enable guard; refusing to serve an unsafe test page");
   }
-  html = html.replace(publishEnableCode, "$('publish').disabled = true;");
-
+  // Keep the page's normal auth-based button enable/disable logic.
+  // This local page rewrites the button to a preview-only endpoint below.
   html = html.replace(
     'id="publish" class="primary" type="button">ارسال به تلگرام</button>',
-    'id="publish" class="primary" type="button" disabled>ارسال تلگرام در این تست غیرفعال است</button>'
+    'id="publish" class="primary" type="button">ارسال پیش‌نمایش آزمایشی به مدیر</button>'
+  );
+
+  html = html.replace(
+    'ارسال ابتدا فقط پیش‌نمایش خصوصی برای مدیر می‌فرستد. پست در @forward2groups تنها پس از تأیید دکمه تلگرامی مدیر منتشر می‌شود.',
+    'در این آزمایش فقط یک تصویر همراه کپشن به گفت‌وگوی خصوصی مدیر فرستاده می‌شود؛ هیچ پست یا دکمه انتشار کانال ایجاد نمی‌شود.'
+  );
+
+  const publishRoute = "PUBLISHER_API_BASE + '/api/publish-preview'";
+  if (!html.includes(publishRoute)) {
+    throw new Error("Could not find the publisher preview route; refusing to enable test send");
+  }
+  html = html.replace(publishRoute, "PUBLISHER_API_BASE + '/api/test-preview'");
+
+  const successMessage = "setStatus('publishStatus','پیش‌نمایش به مدیر ارسال شد. برای انتشار نهایی، تأیید را در گفت‌وگوی خصوصی ربات تلگرام بزنید. شناسه درخواست: '+data.job_id);";
+  if (!html.includes(successMessage)) {
+    throw new Error("Could not find the expected preview success message");
+  }
+  html = html.replace(
+    successMessage,
+    "setStatus('publishStatus','پیش‌نمایش آزمایشی فقط برای مدیر ارسال شد؛ انتشار در کانال غیرفعال است. شناسه پیام: '+data.message_id);"
   );
 
   html = html.replace(
@@ -124,7 +145,8 @@ async function proxyAuthRequest(req, res, pathname) {
     "GET /health",
     "GET /api/auth/session",
     "POST /api/auth/login",
-    "POST /api/auth/logout"
+    "POST /api/auth/logout",
+    "POST /api/test-preview"
   ]);
 
   if (routeKey === "POST /api/publish-preview" ||
@@ -139,7 +161,10 @@ async function proxyAuthRequest(req, res, pathname) {
 
   let body;
   try {
-    if (req.method === "POST") body = await readRequestBody(req);
+    if (req.method === "POST") {
+      const limit = routeKey === "POST /api/test-preview" ? MAX_TEST_PREVIEW_BODY : MAX_LOGIN_BODY;
+      body = await readRequestBody(req, limit);
+    }
   } catch (error) {
     return sendJson(res, 413, { error: error.message });
   }
@@ -202,7 +227,7 @@ server.listen(PORT, HOST, () => {
   console.log("Worker upstream: " + WORKER_HOSTNAME);
   console.log("Pinned connection IP: " + WORKER_CONNECT_IP);
   console.log("TLS certificate verification remains enabled.");
-  console.log("Only /health and auth/session/login/logout are proxied to the Preview Worker.");
-  console.log("Telegram preview publishing and webhook routes are blocked by this local proxy.");
+  console.log("Only /health, auth/session/login/logout, and the admin-only test-preview route are proxied.");
+  console.log("Channel publishing, the publish-preview workflow, and the Telegram webhook remain blocked.");
   console.log("Press Ctrl+C to stop the local test server.");
 });
