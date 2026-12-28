@@ -15,7 +15,7 @@ The Mini App is currently manager-only. The Worker validates Telegram's signed M
 
 ## Known destinations
 
-- Test publication destination: group «گروه آزمایشی 1-912». Its numeric chat ID is not yet verified in the project evidence; leave publishing disabled until the user supplies/confirms the exact ID.
+- Test publication destination: group «گروه آزمایشی 1-912». Its numeric chat ID is not yet verified in the project evidence; leave publishing disabled until the user supplies/confirms the exact ID. The receiver reads `TEST_DESTINATION_CHAT_ID` from `.env` and fails closed if it is absent or invalid; no destination ID is hardcoded.
 - Production destination: «کانال اصلی» only after the user explicitly confirms the exact channel and authorizes switching from test to production. No production chat ID is assumed here.
 
 ## Proposed single webhook receiver
@@ -39,9 +39,8 @@ Required:
 - `category`: selected category identifier
 - `subcategory`: selected subcategory identifier
 - `price`: manually entered price string or empty
-- `submitter_id`: must match the manager ID injected/verified by the bridge, not a browser-trusted field
 
-TBC validates size, Base64, image signature, MIME/signature agreement, request ID, caption length, and required category fields. It rejects duplicate request IDs. It uploads the original image bytes to Telegram and stores only the resulting Telegram file reference plus the ad metadata, not the Base64 payload.
+TBC validates the declared Base64 length, decoded image size, image signature, MIME/signature agreement, request ID, caption length, and required category fields. It rejects duplicate request IDs. In the current receiver implementation, the Base64 image is stored temporarily in a separate Bot data key while the ad is pending review/approval; it is decoded to bytes for test publication and deleted after successful publication or final rejection. No Telegram file_id is currently persisted. This is temporary bot-side storage, not Cloudflare storage, and its real storage quota/latency still needs controlled runtime verification.
 
 ### list_ads
 Returns the manager's ad records and statuses for the Mini App management panel. It returns metadata only, never raw image bytes or Telegram download URLs.
@@ -56,7 +55,7 @@ Requires the manager ID and a record in `pending_review`. Moves it to `approved`
 Requires the manager ID and a record in `pending_review` or `approved`. Requires a rejection reason and moves it to `rejected`.
 
 ### publish_ad
-Requires the manager ID and a record in `approved`. Publishes only to the known test group `-1006084435371` during the test phase. A repeated request must return the existing publication result and never publish a duplicate. Production publishing is excluded.
+Requires the manager ID and a record in `approved`. Publishes only to the known test group `-1006084435371` during the test phase. The receiver moves the record to `publishing` before sending. If send/save outcome is uncertain, it moves to `publish_uncertain` and blocks automatic retries to avoid duplicate publication. Repeated publish requests after a completed or in-progress transition are rejected by the status guard rather than returning the prior result. Production publishing is excluded.
 
 ## Proposed status lifecycle
 
