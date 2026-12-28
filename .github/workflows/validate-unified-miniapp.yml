@@ -20,6 +20,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Verify isolated Free-tier Worker configuration
+        run: |
+          python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          config = tomllib.loads(Path("bridge-worker/wrangler.toml").read_text(encoding="utf-8"))
+          assert config.get("name") == "b2t-ocr-miniapp-bridge"
+          assert config.get("main") == "src/index.js"
+          assert config.get("workers_dev") is True
+          assert config.get("limits", {}).get("cpu_ms") == 10
+          forbidden = ("kv_namespaces", "d1_databases", "r2_buckets", "durable_objects", "queues", "containers")
+          assert not any(key in config for key in forbidden), "Bridge must not bind paid or persistent services"
+          print("Isolated Worker config is pinned to 10 ms CPU and has no storage/service bindings.")
+          PY
       - name: Check Worker syntax
         run: node --check bridge-worker/src/index.js
       - name: Run Worker request validation tests
