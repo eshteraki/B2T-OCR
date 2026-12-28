@@ -216,13 +216,24 @@ export default {
     }
 
     try {
+      let streamedBytes = 0;
+      const boundedBody = request.body.pipeThrough(new TransformStream({
+        transform(chunk, controller) {
+          streamedBytes += chunk.byteLength;
+          if (streamedBytes > maxBodyBytes) {
+            throw new Error("request_body_too_large");
+          }
+          controller.enqueue(chunk);
+        }
+      }));
+
       const upstream = await fetch(target.toString(), {
         method: "POST",
         headers: {
           "content-type": "application/json",
           "accept": "application/json"
         },
-        body: request.body,
+        body: boundedBody,
         redirect: "manual"
       });
 
