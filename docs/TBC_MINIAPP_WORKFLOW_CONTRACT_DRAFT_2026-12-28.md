@@ -1,0 +1,88 @@
+# Mini App → TBC Ad Workflow Contract (Draft)
+
+Updated: 2026-12-28
+Repository: `eshteraki/B2T-OCR`
+Branch: `feature/unified-mobile-miniapp`
+Bot: `@B2T_OCR_create_post`
+Bot ID: `24659587`
+Manager/admin Telegram ID: `102875502`
+
+## Scope
+
+This draft defines an additive workflow behind one TBC webhook receiver command. It does not modify existing `/start`, `*`, `/finish_main_photos`, `ReadMe`, `finish_album`, or any of the image-probe commands.
+
+The Mini App is currently manager-only. The Worker validates Telegram's signed Mini App initData and accepts only manager ID `102875502`. TBC remains the authority for all state changes and publishing decisions.
+
+## Known destinations
+
+- Test publication destination: group «گروه آزمایشی 1-912», chat ID `-1006084435371`.
+- Production destination: «کانال اصلی» only after the user explicitly confirms the exact channel and authorizes switching from test to production. No production chat ID is assumed here.
+
+## Proposed single webhook receiver
+
+TBC command name: `miniapp_api`
+
+The Worker holds a newly generated, user-bound webhook URL for this command as a secret. The URL must be generated only after the command is finalized. Previously exposed test webhook URLs must not be reused.
+
+Request JSON actions:
+
+### submit_ad
+Required:
+- `event`: `submit_ad`
+- `request_id`: unique opaque ID, 1–64 safe characters
+- `image_base64`: Base64 image bytes
+- `image_mime`: validated MIME type
+- `image_name`: safe display filename
+- `caption`: final edited caption
+- `category`: selected category identifier
+- `subcategory`: selected subcategory identifier
+- `price`: manually entered price string or empty
+- `submitter_id`: must match the manager ID injected/verified by the bridge, not a browser-trusted field
+
+TBC validates size, Base64, image signature, MIME/signature agreement, request ID, caption length, and required category fields. It rejects duplicate request IDs. It uploads the original image bytes to Telegram and stores only the resulting Telegram file reference plus the ad metadata, not the Base64 payload.
+
+### list_ads
+Returns the manager's ad records and statuses for the Mini App management panel. It returns metadata only, never raw image bytes or Telegram download URLs.
+
+### get_ad
+Returns one record by `request_id`, metadata and authoritative status only.
+
+### approve_ad
+Requires the manager ID and a record in `pending_review`. Moves it to `approved`. It does not publish.
+
+### reject_ad
+Requires the manager ID and a record in `pending_review` or `approved`. Requires a rejection reason and moves it to `rejected`.
+
+### publish_ad
+Requires the manager ID and a record in `approved`. Publishes only to the known test group `-1006084435371` during the test phase. A repeated request must return the existing publication result and never publish a duplicate. Production publishing is excluded.
+
+## Proposed status lifecycle
+
+`draft_local` → `submitted` → `pending_review` → `approved` → `published_test`
+
+Alternative terminal path: `pending_review` → `rejected`.
+
+The Mini App displays status returned by TBC; it must never invent a success state based only on the browser request completing.
+
+## TBC storage approach
+
+- Store one small record per request using a unique Bot data key, e.g. `miniapp_ad_<request_id>`.
+- Store a compact index of request IDs for listing.
+- Do not store Base64 image content in Bot data.
+- Keep the Telegram file reference, caption, category, price, submitter ID, timestamps, status, rejection reason, and test publication message ID.
+- Verify current Bot data size limits and actual `Bot.saveData` behavior with a small test before production use.
+
+## Image preservation decision required before final TBC code
+
+Telegram's `sendPhoto` path may resize/re-encode an uploaded image. If byte-for-byte original preservation is mandatory, use Telegram `sendDocument` for the stored/published image; this may display as a document attachment rather than an inline photo. If the user prefers inline photo presentation, test Telegram's actual output quality and explain that Telegram may process the uploaded photo.
+
+Do not silently choose between exact original-file preservation and inline-photo presentation.
+
+## Current implementation boundary
+
+- This is a draft contract, not live bot code.
+- No TBC commands have been changed by this document.
+- No webhook URL has been generated for the final receiver.
+- No Cloudflare Worker has been deployed.
+- No Telegram chat has received a real ad from the Mini App.
+- No production destination is configured.
