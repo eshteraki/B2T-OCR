@@ -62,11 +62,10 @@ Cross-origin browser calls may require an OPTIONS preflight. The Worker must ans
 
 ## Secrets and revocation
 
-Required Worker secrets (names only; never commit values):
-- `BOT_TOKEN`: bot token used only for Telegram Mini App `initData` HMAC validation.
+Required Worker secret (name only; never commit its value):
 - `TBC_SUBMIT_WEBHOOK_URL`: newly generated webhook URL for the final submit receiver.
 
-A webhook URL that has previously been pasted into a chat is considered exposed and must not be reused for the final integration. Generate a fresh URL only after the final TBC receiver command is defined. Never write the URL or bot token to this repository, frontend JavaScript, logs, screenshots, or chat messages.
+No bot token is required by the bridge because Telegram documents Ed25519 validation for third parties using the bot ID and public key. A webhook URL that has previously been pasted into a chat is considered exposed and must not be reused for the final integration. Generate a fresh URL only after the final TBC receiver command is defined. Never write the URL to this repository, frontend JavaScript, logs, screenshots, or chat messages.
 
 ## TBC workflow gap
 
