@@ -134,6 +134,51 @@ async function sendPreview(request, env) {
   }
   return json({ok:true,status:"pending_approval",job_id:id});
 }
+async function sendTestPreview(request, env) {
+  const session = await requireSession(request, env, true);
+  if (!session) return json({error:"unauthorized_or_csrf"},401);
+  if (!env.TELEGRAM_BOT_TOKEN) return json({error:"telegram_not_configured"},503);
+
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null &&
+      (!/^\d+$/.test(contentLength) ||
+       Number(contentLength) > MAX_IMAGE_BYTES + 32768)) {
+    return json({error:"request_too_large"},413);
+  }
+
+  const form = await request.formData().catch(()=>null);
+  if (!form) return json({error:"invalid_form"},400);
+
+  const caption = String(form.get("caption") || "").trim();
+  const image = form.get("image");
+  if (!caption || caption.length > 1024 || !(image instanceof File)) {
+    return json({error:"invalid_payload"},400);
+  }
+  if (!/^image\/(jpeg|png|webp)$/.test(image.type) ||
+      image.size < 1 || image.size > MAX_IMAGE_BYTES) {
+    return json({error:"invalid_image"},413);
+  }
+
+  // Short per-session cooldown prevents accidental repeated test sends.
+  const rateKey = "test-preview-rate:" + session.id;
+  if (await env.SESSIONS.get(rateKey)) {
+    return json({error:"preview_rate_limited"},429);
+  }
+  await env.SESSIONS.put(rateKey, "1", {expirationTtl:30});
+
+  const photoForm = new FormData();
+  photoForm.set("chat_id", ADMIN_ID);
+  photoForm.set("caption", caption);
+  photoForm.set("photo", new File([await image.arrayBuffer()], image.name || "listing.jpg", {type:image.type}));
+
+  try {
+    const sent = await telegram(env, "sendPhoto", new Request("https://telegram.invalid", {method:"POST", body:photoForm}));
+    return json({ok:true,status:"preview_sent",message_id:sent.message_id});
+  } catch {
+    await env.SESSIONS.delete(rateKey).catch(()=>{});
+    return json({error:"admin_preview_delivery_failed"},502);
+  }
+}
 async function handleCallback(update, env) {
   const q = update.callback_query;
   if (!q) return;
@@ -203,7 +248,8 @@ export default {
       const session=await getSession(request,env);
       return session ? json({authenticated:true,csrf:session.csrf}) : json({authenticated:false},401);
     }
-    if (request.method==="POST" && url.pathname==="/api/publish-preview") return sendPreview(request,env);
+    if (request.method==="POST" && url.pathname==="/api/test-preview") return sendTestPreview(request,env);
+    if (request.method==="POST" && url.pathname==="/api/publish-preview") return json({error:"preview_only_mode"},410);
     if (request.method==="GET" && url.pathname==="/api/publish-status") {
       const session=await requireSession(request,env,false);
       if (!session) return json({error:"unauthorized"},401);
@@ -212,7 +258,7 @@ export default {
       const job=await env.DB.prepare("SELECT id,status,published_url,created_at,finished_at FROM publish_jobs WHERE id=?").bind(id).first();
       return job ? json({job}) : json({error:"not_found"},404);
     }
-    if (request.method==="POST" && url.pathname==="/api/telegram/webhook") return webhook(request,env);
+    if (request.method==="POST" && url.pathname==="/api/telegram/webhook") return json({error:"webhook_disabled_in_preview"},410);
     if (url.pathname==="/api/publish") return json({error:"direct_publish_disabled"},410);
     if (url.pathname==="/health") return json({ok:true,service:"b2t-telegram-publisher",destination:DESTINATION});
     return json({error:"not_found"},404);
