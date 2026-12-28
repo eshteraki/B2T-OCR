@@ -15,7 +15,7 @@ The Mini App is currently manager-only. The Worker validates Telegram's signed M
 
 ## Known destinations
 
-- Test publication destination: group «گروه آزمایشی 1-912», chat ID `-1006084435371`.
+- Test publication destination: group «گروه آزمایشی 1-912». Its numeric chat ID is not yet verified in the project evidence; leave publishing disabled until the user supplies/confirms the exact ID.
 - Production destination: «کانال اصلی» only after the user explicitly confirms the exact channel and authorizes switching from test to production. No production chat ID is assumed here.
 
 ## Proposed single webhook receiver
@@ -23,6 +23,8 @@ The Mini App is currently manager-only. The Worker validates Telegram's signed M
 TBC command name: `miniapp_api`
 
 The Worker holds a newly generated, user-bound webhook URL for this command as a secret. The URL must be generated only after the command is finalized. Previously exposed test webhook URLs must not be reused.
+
+The Worker authenticates the Mini App with Telegram Ed25519 initData validation, then signs a short relay envelope with a shared HMAC secret. The shared secret exists only in Cloudflare Worker Secrets and the TBC `.env` command. TBC verifies `X-B2T-Bridge-User`, `X-B2T-Bridge-Timestamp`, `X-B2T-Bridge-Nonce`, and `X-B2T-Bridge-Signature` before reading the event payload. The TBC receiver rejects stale timestamps and replayed nonces.
 
 Request JSON actions:
 
@@ -68,9 +70,10 @@ The Mini App displays status returned by TBC; it must never invent a success sta
 
 - Store one small record per request using a unique Bot data key, e.g. `miniapp_ad_<request_id>`.
 - Store a compact index of request IDs for listing.
-- Do not store Base64 image content in Bot data.
-- Keep the Telegram file reference, caption, category, price, submitter ID, timestamps, status, rejection reason, and test publication message ID.
-- Verify current Bot data size limits and actual `Bot.saveData` behavior with a small test before production use.
+- Store Base64 image content in its own Bot data key only while the ad is awaiting review/publication. TBC documents a 2 MB per-value limit; the bridge should cap the decoded image at 1,200,000 bytes so Base64 stays below that limit. This storage path must be tested before relying on it.
+- Store the small metadata record separately: caption, category, price, submitter ID, timestamps, status, rejection reason, and test publication message ID.
+- Delete the Base64 image key after successful publication or final rejection. Keep only the Telegram message/file reference and metadata.
+- Verify actual `Bot.saveData` behavior and total bot storage behavior with a small test before production use.
 
 ## Image delivery mode (user-approved design decision)
 
