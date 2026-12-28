@@ -6,7 +6,8 @@ const TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX =
 const encoder = new TextEncoder();
 const MAX_INIT_DATA_LENGTH = 8192;
 const DEFAULT_MAX_BODY_BYTES = 2_000_000;
-const AUTH_MAX_AGE_SECONDS = 300;
+// Mini App initData can remain unchanged while the WebView is resumed; allow a bounded 24-hour session.
+const AUTH_MAX_AGE_SECONDS = 86400;
 const AUTH_FUTURE_SKEW_SECONDS = 30;
 
 function json(data, status, origin) {
