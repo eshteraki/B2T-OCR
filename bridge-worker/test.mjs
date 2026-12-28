@@ -116,8 +116,15 @@ const fixtureSignature = fixtureParams.get("signature");
 const fixturePairs = Array.from(fixtureParams.entries())
   .filter(([key]) => key !== "hash" && key !== "signature")
   .sort(([a], [b]) => a < b ? -1 : (a > b ? 1 : 0));
+const fixtureCanonicalPairs = Array.from(fixtureParams.entries())
+  .filter(([key]) => key !== "hash" && key !== "signature");
 const fixtureDataCheckString = "7342037359:WebAppData\n" +
-  fixturePairs.map(([key, value]) => key + "=" + value).join("\n");
+  fixtureCanonicalPairs.map(([key, value]) => key + "=" + value).sort().join("\n");
+assert.equal(
+  worker.createTelegramDataCheckString(fixtureCanonicalPairs),
+  fixtureDataCheckString.slice("7342037359:WebAppData\n".length),
+  "Worker must match @tma.js/init-data canonical key=value sorting"
+);
 const telegramProductionKey = Buffer.from(
   "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d",
   "hex"
