@@ -1,0 +1,8 @@
+name = "b2t-ocr-miniapp-bridge"
+main = "src/index.js"
+compatibility_date = "2026-12-28"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://eshteraki.github.io"
+MAX_BODY_BYTES = "2000000"
