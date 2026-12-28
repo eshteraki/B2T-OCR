@@ -6,3 +6,6 @@ workers_dev = true
 [vars]
 ALLOWED_ORIGIN = "https://eshteraki.github.io"
 MAX_BODY_BYTES = "2000000"
+
+[limits]
+cpu_ms = 10
