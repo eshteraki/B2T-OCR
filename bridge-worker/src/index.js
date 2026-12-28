@@ -77,6 +77,11 @@ async function ed25519KnownVectorCheck() {
   }
 }
 
+export function createTelegramDataCheckString(pairs) {
+  // Match @tma.js/init-data: sort the complete "key=value" strings.
+  return pairs.map(([key, value]) => key + "=" + value).sort().join("\n");
+}
+
 export async function verifyTelegramEd25519(dataCheckString, signature, publicKeyHex) {
   try {
     const signatureBytes = base64UrlToBytes(signature);
@@ -166,16 +171,10 @@ async function validateTelegramInitData(initData, clientDigest) {
   const entries = Array.from(params.entries());
   const keys = entries.map(([key]) => key);
   const duplicateKeys = Array.from(new Set(keys.filter((key, index) => keys.indexOf(key) !== index)));
-  const checkPairs = [];
-  for (const [key, value] of entries) {
-    if (key === "hash" || key === "signature") continue;
-    checkPairs.push([key, value]);
-  }
-  checkPairs.sort((a, b) => a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0));
-
+  const checkPairs = entries.filter(([key]) => key !== "hash" && key !== "signature");
   const dataCheckString =
     TELEGRAM_BOT_ID + ":WebAppData\n" +
-    checkPairs.map(([key, value]) => key + "=" + value).join("\n");
+    createTelegramDataCheckString(checkPairs);
 
   let signatureBytes;
   let publicKeyBytes;
