@@ -32,7 +32,7 @@ Updated: 2026-12-28
 
 - Earlier prototype revision passed JavaScript parsing, duplicate-ID checks, and DOM ID-reference checks.
 - Current bridge-client revision passed JavaScript syntax parsing, duplicate HTML ID checks, and DOM ID-reference checks. The Worker source also passed a JavaScript syntax parse.
-- Added isolated GitHub Actions validation on `feature/unified-mobile-miniapp`: Worker syntax, 10 request-validation cases, and Mini App inline JavaScript syntax. First run passed; second run includes the corrected test-case label and is being verified.
+- Added isolated GitHub Actions validation on `feature/unified-mobile-miniapp`: Worker syntax, 10 request-validation cases, and Mini App inline JavaScript syntax. Both runs passed, including the Free-tier config check.
 - No old publisher endpoint, password login, or publisher API references are intended to remain in this page.
 - Physical Android/iOS device testing and Telegram in-app runtime testing have not yet been completed.
 
