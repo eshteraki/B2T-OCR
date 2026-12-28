@@ -7,7 +7,9 @@ Updated: 2026-12-28
 - Repository: `eshteraki/B2T-OCR`
 - Working branch: `feature/unified-mobile-miniapp`
 - Branch base: `test/android-tesseract` at commit `facfee9496969aeb912afd7d2ea51de7e3c0be5a`
-- No merge, production deployment, BotFather menu-button change, webhook registration, or live Telegram send has been performed.
+- No merge, production deployment, BotFather menu-button change, or live Telegram send has been performed.
+- The user explicitly ran `/miniapp_api_selftest` and confirmed 4/4 checks passed (`.env` injection, HMAC sign/verify, Base64 decode, Bot storage).
+- The user explicitly ran `/miniapp_api_link`; the private webhook URL for `miniapp_api` was generated successfully. Keep it private; do not ask the user to paste it into chat.
 
 ## Implemented in this branch
 
@@ -30,6 +32,7 @@ Updated: 2026-12-28
 
 - Earlier prototype revision passed JavaScript parsing, duplicate-ID checks, and DOM ID-reference checks.
 - Current bridge-client revision passed JavaScript syntax parsing, duplicate HTML ID checks, and DOM ID-reference checks. The Worker source also passed a JavaScript syntax parse.
+- Added isolated GitHub Actions validation on `feature/unified-mobile-miniapp`: Worker syntax, 10 request-validation cases, and Mini App inline JavaScript syntax. First run passed; second run includes the corrected test-case label and is being verified.
 - No old publisher endpoint, password login, or publisher API references are intended to remain in this page.
 - Physical Android/iOS device testing and Telegram in-app runtime testing have not yet been completed.
 
@@ -62,7 +65,7 @@ Source-check report: `docs/UNIFIED_MINIAPP_SOURCE_CHECKS_2026-12-28.md`.
 
 ## Next steps
 
-1. Add the new TBC `.env` and `miniapp_api` commands, using the draft source files; preserve every existing command.
+1. Confirm the final `miniapp_api` receiver source is installed exactly as reviewed; preserve every existing command.
 2. Run a harmless signed `list_ads` probe to verify TBC header casing and HMAC verification.
 3. Generate and retain the final webhook URL privately.
 4. Confirm the exact test group chat ID before enabling the publish event.
