@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/telegram-publisher-implementation
+      - fix/publisher-content-length-regex
     paths:
       - "worker/telegram-publisher/**"
       - ".github/workflows/telegram-publisher-tests.yml"
