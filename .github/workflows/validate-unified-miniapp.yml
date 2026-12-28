@@ -1,0 +1,39 @@
+name: Validate unified Mini App bridge
+
+on:
+  push:
+    branches: [feature/unified-mobile-miniapp]
+    paths:
+      - "bridge-worker/**"
+      - "unified-miniapp/index.html"
+      - ".github/workflows/validate-unified-miniapp.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check Worker syntax
+        run: node --check bridge-worker/src/index.js
+      - name: Run Worker request validation tests
+        run: node bridge-worker/test.mjs
+      - name: Check Mini App inline JavaScript syntax
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html = Path("unified-miniapp/index.html").read_text(encoding="utf-8")
+          marker = '<script>'
+          if html.count(marker) != 1:
+              raise SystemExit("Expected exactly one inline script block")
+          script = html.split(marker, 1)[1].split("</script>", 1)[0]
+          Path("/tmp/unified-miniapp.js").write_text(script, encoding="utf-8")
+          PY
+          node --check /tmp/unified-miniapp.js
