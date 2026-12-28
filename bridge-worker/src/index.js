@@ -201,7 +201,7 @@ export default {
     }
 
     if (contentLengthText !== null &&
-        (!/^\\d+$/.test(contentLengthText) ||
+        (!/^\d+$/.test(contentLengthText) ||
          !Number.isSafeInteger(contentLength) ||
          contentLength < 2 ||
          contentLength > maxBodyBytes)) {
