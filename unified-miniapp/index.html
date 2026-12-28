@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.28.02 | Unified Mini App with authenticated TBC bridge client; bridge URL intentionally unconfigured -->
+<!-- APP_VERSION: 2026.12.28.03 | Isolated bridge URL configured; not yet published to Pages -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -153,7 +153,7 @@
       </div>
     </div>
 
-    <div class="notice amber">اتصال امن به Telebot Creator هنوز در دست پیاده‌سازی است. این نسخه فقط رابط کاربری را نمایش می‌دهد و هیچ پیام یا آگهی‌ای ارسال نمی‌کند.</div>
+    <div class="notice blue">اتصال به پل آزمایشی برقرار شده است. ارسال آگهی فقط پس از بازکردن همین صفحه از داخل Mini App تلگرام و تأیید دسته‌بندی فعال می‌شود؛ انتشار نهایی همچنان در کنترل ربات و مقصد آزمایشیِ تأییدشده خواهد بود.</div>
     <div class="actions" id="handoffActions">
       <button id="publish" class="primary" type="button" disabled>ارسال به ربات تلگرام</button>
       <button id="cancel" class="danger" type="button">انصراف و پاک‌کردن پیش‌نویس</button>
@@ -184,8 +184,8 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.28.02'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
-  const BRIDGE_API_URL = ''; // پس از استقرار مجاز Worker، فقط آدرس پایه آن در این مقدار قرار می‌گیرد.
+  const APP_VERSION = '2026.12.28.03'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
   const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null, currentRequestId: null, bridgeBusy: false };
