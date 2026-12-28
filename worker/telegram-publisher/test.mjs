@@ -16,7 +16,7 @@ const scriptEnd = html.indexOf(scriptClose, scriptStart + scriptOpen.length);
 assert.ok(scriptStart >= 0 && scriptEnd > scriptStart, "publisher test page must contain its application script");
 const inlineScript = html.slice(scriptStart + scriptOpen.length, scriptEnd);
 assert.doesNotThrow(() => new Function(inlineScript), "publisher test page JavaScript must parse");
-assert.ok(html.includes("2026.12.26.10"));
+assert.ok(html.includes("2026.12.28.01"));
 assert.ok(html.includes("PUBLISHER_API_BASE = window.location.origin"));
 assert.ok(html.includes("PUBLISHER_API_BASE + '/api/test-preview'"));
 assert.ok(!html.includes("PUBLISHER_API_BASE + '/api/publish-preview'"));
