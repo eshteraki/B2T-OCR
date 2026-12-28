@@ -985,7 +985,7 @@
     }
   }
 
-  $('publish').disabled = true;
+  $('publish').disabled = !BRIDGE_API_URL;
   $('publish').addEventListener('click', async () => {
     if (state.bridgeBusy) return;
     const image = (mainInput.files || [])[0];
