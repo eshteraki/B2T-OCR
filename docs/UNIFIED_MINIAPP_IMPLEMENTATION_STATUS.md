@@ -18,18 +18,20 @@ Updated: 2026-12-28
 - The final caption remains editable before handoff.
 - Added the Telegram Mini App SDK and calls to `ready()` and `expand()`.
 - Added a sticky, thumb-accessible handoff action area and safe-area-aware mobile spacing.
-- Added an in-page management panel placeholder for TBC-reported status and admin actions.
+- Added an in-page management panel for TBC-reported status and admin actions.
+- Added a bridge client that sends the original image as Base64 JSON with Telegram Mini App `initData` in a request header. It never embeds a bot token, TBC webhook URL, or shared bridge secret.
+- Added client-side checks for image size (1,200,000 bytes), supported MIME types (JPEG/PNG/WEBP), confirmed category, and Telegram photo-caption length.
+- Added UI handling for submit, list, approve, reject, and test-publish actions. The list/status shown by the page comes from the TBC API response.
+- Added the configurable `sendPhoto` default / `sendDocument` alternative in the TBC workflow contract.
 - Removed the old Cloudflare publisher API, password login UI, and all direct publisher requests from this new page.
-- Handoff and management buttons are deliberately disabled. The prototype does not pretend that an unconnected action succeeded.
+- The bridge base URL is intentionally blank, so all live handoff and management operations remain disabled until a separately approved Worker deployment and TBC receiver configuration.
 
 ## Static validation completed
 
-- JavaScript in the page parses successfully.
-- No duplicate HTML IDs were found.
-- All IDs referenced by the page's `$()` helper exist in the HTML.
-- No old publisher endpoint, password login, or publisher API references remain in this page.
-
-These are source-level checks only. Physical Android/iOS device testing and Telegram in-app runtime testing have not yet been completed.
+- Earlier prototype revision passed JavaScript parsing, duplicate-ID checks, and DOM ID-reference checks.
+- The current bridge-client revision has been reviewed at source level, but must be run through JavaScript syntax and DOM checks again before release.
+- No old publisher endpoint, password login, or publisher API references are intended to remain in this page.
+- Physical Android/iOS device testing and Telegram in-app runtime testing have not yet been completed.
 
 ## Known runtime dependencies
 
@@ -37,20 +39,41 @@ These are source-level checks only. Physical Android/iOS device testing and Tele
 - Tesseract.js, its worker/core files, and Persian/English trained data are currently loaded from public CDNs. The first run therefore requires internet access; OCR inference itself is not sent to a paid OCR API.
 - The selected original image file is kept separate from OCR working images and is intended to be handed off unchanged.
 
-## Remaining integration work
+## Current TBC integration design
 
-1. Inspect the JSON Commands Only export from the actual `@B2T_OCR_create_post` bot before adding any commands. Preserve all existing commands and state transitions.
-2. Map the existing TBC workflow's real receive, admin-review, approve, reject, and publish commands/statuses. Provisional command names in the contract are not approved implementation names.
-3. Implement a small, free-tier-only bridge that validates Telegram Mini App `initData`, temporarily relays the original image, and forwards requests to TBC webhooks. It must not contain ad approval, rejection, routing, or publishing business logic.
-4. Implement TBC callbacks to return authoritative status to the same Mini App.
-5. Connect the handoff and management controls only after the actual command contract and security checks are verified.
-6. Run browser tests at phone widths, then real Telegram Mini App tests on Android and iOS where available.
-7. Keep all Cloudflare usage on a verified Free plan with hard failure before any charge or paid upgrade. Do not deploy or enable external integrations until quotas and account plan are verified.
+- The user's JSON Commands Only export for `@B2T_OCR_create_post` was reviewed. Existing commands do not implement final Mini App handoff, ad status, admin review, approve, reject, or publish.
+- Existing commands must remain untouched. The integration is additive.
+- A draft single receiver command `miniapp_api` has been prepared, with events `submit_ad`, `list_ads`, `get_ad`, `approve_ad`, `reject_ad`, and `publish_ad`.
+- A draft `/miniapp_api_link` command creates a new webhook URL only after the receiver command exists.
+- The receiver authenticates the Worker using a shared HMAC-SHA256 envelope. Telegram initData is validated in the Worker using Telegram's third-party Ed25519 verification method. The shared secret remains only in Cloudflare Worker Secrets and TBC `.env`.
+- The TBC command stores the Base64 image separately from small metadata, relying on the documented 2 MB per-value `Bot.saveData` limit. The current receiver draft caps original image bytes at 1,200,000 bytes. This must be tested in the actual bot before relying on it.
+- Test publication is fail-closed until the exact numeric chat ID for «گروه آزمایشی 1-912» is confirmed. No destination ID is assumed.
+- `sendPhoto` is the approved default image delivery mode; `sendDocument` remains a configurable alternative.
+
+## Bridge source prepared (not deployed)
+
+- Added an isolated Worker under `bridge-worker/`.
+- Worker validates Telegram Mini App initData, checks manager ID `102875502`, enforces exact CORS origin and a 2,000,000-byte JSON request ceiling, streams the body, and signs a short HMAC envelope for TBC.
+- Required Worker secrets: `TBC_SUBMIT_WEBHOOK_URL` and `BRIDGE_SHARED_SECRET`.
+- Worker source uses only Cloudflare Workers Free-compatible features; no paid product, KV, D1, R2, Durable Object, or paid storage is used.
+- Account-specific plan and billing settings have not yet been verified. No Worker has been created or deployed.
+
+## Next steps
+
+1. Add the new TBC `.env` and `miniapp_api` commands, using the draft source files; preserve every existing command.
+2. Run a harmless signed `list_ads` probe to verify TBC header casing and HMAC verification.
+3. Generate and retain the final webhook URL privately.
+4. Confirm the exact test group chat ID before enabling the publish event.
+5. Re-run frontend static syntax/DOM checks and test the bridge locally.
+6. Verify Cloudflare account is on Workers Free and review billing/spending controls.
+7. Only after the user separately approves it, create/deploy the isolated Worker and configure its secrets.
+8. Test the complete flow with a synthetic image in Telegram Mini App, then test on a real phone.
+9. Keep merge, production deployment, BotFather menu-button changes, and production publishing behind separate explicit approvals.
 
 ## TBC Mini App transport constraint
 
 A page opened from the bot's menu button cannot use `Telegram.WebApp.sendData`. That method is only supported for keyboard-button Mini Apps, closes the app, and has a 4096-byte payload limit. For the required persistent, same-screen management experience, use the menu-button Mini App with a server-side bridge and TBC webhooks. The browser must never receive a bot token or TBC webhook URL.
 
-## User action required to finish the real integration
+## User action required
 
-Upload the **JSON Commands Only** export for `@B2T_OCR_create_post`. Do not send bot tokens, passwords, API keys, or other secrets. The export is required to preserve the live bot's existing workflow and safely attach the Mini App without guessing command names or behavior.
+The bot export has already been reviewed and the receiver drafts are ready. The next user-side step is to add only the new `.env` and `miniapp_api` commands in TBC, then run the harmless signed probe. Do not send the shared secret, webhook URL, bot token, or API keys in chat.
