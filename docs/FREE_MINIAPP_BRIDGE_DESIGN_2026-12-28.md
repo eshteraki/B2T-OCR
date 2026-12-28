@@ -47,7 +47,7 @@ If deployment is later explicitly authorized, create a completely separate Worke
 ## Proposed request path
 
 1. The Mini App sends `Telegram.WebApp.initData` in a request header and sends the ad payload as the request body.
-2. A new stateless Worker validates the Telegram HMAC signature using a server-side `BOT_TOKEN` secret, checks `auth_date` freshness, and verifies the authorized Telegram user ID.
+2. A new stateless Worker validates Telegram's third-party Mini App Ed25519 `signature` using the bot ID and Telegram's public key, checks `auth_date` freshness, and verifies the authorized Telegram user ID. No bot token is placed in the Worker.
 3. The Worker enforces method, exact allowed origin, content type, declared/streamed body size, and a conservative configured image payload ceiling.
 4. The Worker streams the request body directly to a server-side TBC webhook URL held in a separate secret. It must not parse, Base64-decode, store, resize, or log the image.
 5. The TBC command validates the JSON schema and image bytes, then owns all ad creation and workflow state.
@@ -56,7 +56,7 @@ If deployment is later explicitly authorized, create a completely separate Worke
 
 ## Free CPU design
 
-The Free plan's 10 ms CPU limit makes full JSON parsing, Base64 decoding, image manipulation, or repeated buffering inside the Worker unsuitable. The Worker must use Web Crypto only for the small `initData` validation task and stream the body without reading it into memory. This design must be verified with a local Worker test and a controlled deployed test before it is relied on.
+The Free plan's 10 ms CPU limit makes full JSON parsing, Base64 decoding, image manipulation, or repeated buffering inside the Worker unsuitable. The Worker uses Web Crypto for Ed25519 validation and HMAC signing, then streams the body without reading it into memory. The isolated Wrangler config now pins `cpu_ms = 10` and has no KV/D1/R2/DO/Queue/Container bindings. Branch CI validates syntax, request rejection paths, the Mini App script, and this Free-tier config. A local/production-compatible CPU measurement and controlled end-to-end test are still outstanding.
 
 Cross-origin browser calls may require an OPTIONS preflight. The Worker must answer OPTIONS without invoking TBC, allow only the exact GitHub Pages origin, and permit only the required method and headers. Count preflight calls against the Free daily request budget.
 
