@@ -39,8 +39,12 @@ The browser must submit only the final main image and final caption. OCR referen
 
 This is a first isolated implementation. Automated route tests exist, but a full security review, browser/device verification, Telegram bot permission check, dedicated Cloudflare resources, and configuration are still required before activation.
 - No live Telegram publishing is enabled by this repository change.
-## Local browser-only authentication test
+## Local and mobile preview-only test
 
-After pulling this branch, run `node .\\preview-browser-proxy.mjs` from this directory and open `http://localhost:4173`. The helper serves the publisher test page locally and proxies only `GET /health`, `GET /api/auth/session`, `POST /api/auth/login`, and `POST /api/auth/logout` to the isolated Preview Worker. It pins the upstream Origin to the configured GitHub Pages origin so the Worker allowlist remains unchanged.
+After pulling this branch, run `node .\\preview-browser-proxy.mjs` from this directory and open `http://localhost:4173`. The helper serves the publisher test page locally and proxies only `GET /health`, the auth/session routes, and `POST /api/test-preview` to the isolated Preview Worker. It pins the upstream Origin to the configured GitHub Pages origin so the Worker allowlist remains unchanged.
 
-The local helper deliberately blocks `POST /api/publish-preview`, `POST /api/telegram/webhook`, and `/api/publish`. The publish button is also kept disabled in the locally served page. The helper listens only on `127.0.0.1`; it is not a public deployment and does not change GitHub Pages, Production, Worker configuration, or Telegram settings.
+The local page rewrites its send button to a clearly labelled **admin-only test preview** action. It sends one image and caption to the configured administrator's private Telegram chat. The Worker test route requires an authenticated session and CSRF token, validates image type and size, and applies a short per-session cooldown. It does not create a publication job, approval keyboard, or channel post.
+
+The preview Worker explicitly returns `410` for `POST /api/publish-preview` and `POST /api/telegram/webhook`; direct `/api/publish` also remains disabled. No webhook secret should be configured for this test.
+
+For phone testing, use a temporary HTTPS Quick Tunnel to `http://127.0.0.1:4173`, rather than entering the operator key over the plain-HTTP LAN address. Keep the Quick Tunnel URL private and stop the tunnel when finished. The local helper itself remains bound to `127.0.0.1` by default and does not modify GitHub Pages or the Production Worker.
