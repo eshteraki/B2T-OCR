@@ -32,10 +32,10 @@ payload = api_get_payload()
 if not isinstance(headers, dict):
     api_reply({"ok": False, "error": "bridge_headers_required"})
 else:
-    bridge_user = str(headers.get("x-b2t-bridge-user", ""))
-    bridge_timestamp = str(headers.get("x-b2t-bridge-timestamp", ""))
-    bridge_nonce = str(headers.get("x-b2t-bridge-nonce", ""))
-    bridge_signature = str(headers.get("x-b2t-bridge-signature", ""))
+    bridge_user = str(headers.get("X-B2T-Bridge-User", ""))
+    bridge_timestamp = str(headers.get("X-B2T-Bridge-Timestamp", ""))
+    bridge_nonce = str(headers.get("X-B2T-Bridge-Nonce", ""))
+    bridge_signature = str(headers.get("X-B2T-Bridge-Signature", ""))
 
     try:
         timestamp_number = int(bridge_timestamp)
@@ -62,6 +62,42 @@ else:
         )
     except Exception:
         bridge_valid = False
+
+    # Best-effort replay protection: accept each signed nonce once.
+    # Keep only recent entries to bound Bot.saveData storage.
+    if bridge_valid:
+        try:
+            nonce_cache = Bot.getData("miniapp_nonce_cache") or []
+            if not isinstance(nonce_cache, list):
+                nonce_cache = []
+
+            nonce_now = int(time.time())
+            recent_cache = []
+            nonce_seen = False
+
+            for nonce_item in nonce_cache:
+                if not isinstance(nonce_item, dict):
+                    continue
+                try:
+                    item_time = int(nonce_item.get("timestamp", 0))
+                except Exception:
+                    continue
+                if item_time >= nonce_now - 600:
+                    recent_cache.append(nonce_item)
+                    if nonce_item.get("nonce") == bridge_nonce:
+                        nonce_seen = True
+
+            if nonce_seen:
+                bridge_valid = False
+            else:
+                recent_cache.append({
+                    "nonce": bridge_nonce,
+                    "timestamp": nonce_now
+                })
+                Bot.saveData("miniapp_nonce_cache", recent_cache[-500:])
+        except Exception:
+            # Fail closed if replay-cache storage is unavailable.
+            bridge_valid = False
 
     if not bridge_valid:
         api_reply({"ok": False, "error": "bridge_authentication_failed"})
