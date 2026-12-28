@@ -64,13 +64,15 @@ async function signBridgeRequest(secret, userId, timestamp, nonce) {
   return Array.from(signature, byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-async function validateTelegramInitData(initData) {
+async function validateTelegramInitData(initData, clientDigest) {
   if (typeof initData !== "string" ||
       initData.length < 1 ||
       initData.length > MAX_INIT_DATA_LENGTH) {
     return { ok: false, error: "missing_or_oversized_init_data" };
   }
 
+  const rawDigestBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(initData)));
+  const rawDigest = Array.from(rawDigestBytes, byte => byte.toString(16).padStart(2, "0")).join("");
   const params = new URLSearchParams(initData);
   const signature = params.get("signature");
   const authDateText = params.get("auth_date");
@@ -159,6 +161,10 @@ async function validateTelegramInitData(initData) {
     if (!verified) {
       console.warn("miniapp_auth_diagnostic", JSON.stringify({
         stage: "signature_mismatch",
+        rawInitDataLength: initData.length,
+        clientDigestPresent: typeof clientDigest === "string" && /^[a-f0-9]{64}$/i.test(clientDigest),
+        clientDigestMatches: typeof clientDigest === "string" && rawDigest === clientDigest.toLowerCase(),
+        rawInitDataSha256: rawDigest,
         botIdConfigured: TELEGRAM_BOT_ID,
         parameterNames: Array.from(new Set(keys)).sort(),
         parameterCount: entries.length,
@@ -198,7 +204,7 @@ function corsPreflight(request, allowedOrigin) {
     .map(value => value.trim())
     .filter(Boolean);
 
-  const allowedHeaders = new Set(["content-type", "x-telegram-init-data"]);
+  const allowedHeaders = new Set(["content-type", "x-telegram-init-data", "x-initdata-sha256"]);
   if (requestedHeaders.some(header => !allowedHeaders.has(header))) {
     return new Response(null, { status: 403 });
   }
@@ -208,7 +214,7 @@ function corsPreflight(request, allowedOrigin) {
     headers: {
       "access-control-allow-origin": allowedOrigin,
       "access-control-allow-methods": "POST, OPTIONS",
-      "access-control-allow-headers": "Content-Type, X-Telegram-Init-Data",
+      "access-control-allow-headers": "Content-Type, X-Telegram-Init-Data, X-InitData-SHA256",
       "access-control-max-age": "600",
       "vary": "Origin"
     }
@@ -280,7 +286,8 @@ export default {
     }
 
     const auth = await validateTelegramInitData(
-      request.headers.get("X-Telegram-Init-Data")
+      request.headers.get("X-Telegram-Init-Data"),
+      request.headers.get("X-InitData-SHA256")
     );
 
     if (!auth.ok) {
