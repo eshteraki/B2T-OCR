@@ -55,11 +55,11 @@ The image key is deleted after successful test publication or final rejection. N
 
 ## Exact order of future tests
 
-1. Add `/miniapp_api_selftest` from `TBC_MINIAPP_API_SELFTEST_COMMAND_2026-12-28.py` and run it as the manager. It performs local checks only: `.env` injection, HMAC sign/verify, Base64 decoding, and temporary Bot storage. It does not create a webhook or publish anything.
-2. Generate a fresh random shared secret locally.
-3. Confirm the new `.env` command contains that secret; do not share the secret.
-4. Add `miniapp_api` from the updated draft file.
-5. Test only a harmless signed `list_ads` request after the Worker is deployed and configured.
+1. Run `/miniapp_api_selftest` as the manager. It performs local checks only: `.env` injection, HMAC sign/verify, Base64 decoding, and temporary Bot storage. It does not create a webhook or publish anything.
+2. Confirm the self-test reports all checks successful. If any check fails, stop and fix it before proceeding.
+3. Re-check the shared secret locally; do not share it. The same secret must later be added as a Cloudflare Worker secret.
+4. Keep the final webhook URL private. Generate it only after the receiver and Worker are ready.
+5. Test only a harmless signed `list_ads` request.
 6. Test `submit_ad` with a synthetic image.
 7. Verify record persistence and `get_ad`.
 8. Test approve/reject state transitions.
