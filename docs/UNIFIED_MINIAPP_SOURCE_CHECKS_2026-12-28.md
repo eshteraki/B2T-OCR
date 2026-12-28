@@ -40,3 +40,19 @@ Branch: `feature/unified-mobile-miniapp`
 ## Safety boundary
 
 These checks were source-level only. No Cloudflare Worker was created or deployed, no webhook URL was generated for the final receiver, no BotFather menu button was changed, and no existing TBC command or production destination was modified.
+
+
+## Follow-up hardening (2026-12-28)
+
+- TBC receiver now reads title-cased `X-B2T-Bridge-*` headers, matching the documented TBC webhook examples.
+- TBC receiver adds a bounded 10-minute nonce cache (maximum 500 recent nonces); storage failure rejects the request.
+- Worker `Content-Length` digit validation regex corrected to match decimal digits.
+- Worker forwards title-cased `X-B2T-Bridge-*` headers.
+- Official TBC 7.1.2 docs confirm `.env` injected globals, `libs.security.hmac_verify(secret, data, signature, algorithm="sha256")`, webhook `options.headers` / `options.json`, and in-memory byte upload APIs.
+
+## Still not runtime-verified
+
+- Nonce-cache atomicity under concurrent identical requests.
+- TBC header casing as delivered by the live webhook runtime.
+- End-to-end HMAC agreement between Worker and TPY.
+- Worker runtime behavior / Free CPU budget / account billing settings.
