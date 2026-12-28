@@ -51,3 +51,16 @@ The production TBC webhook URL is intentionally absent.
 5. Test TBC response relay with a non-production receiver.
 6. Verify account plan and Free quota/billing settings.
 7. Obtain explicit user approval before any deployment or Cloudflare setting change.
+
+
+## TBC `.env` configuration shape (placeholders only)
+
+```python
+BRIDGE_SHARED_SECRET = "GENERATE_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS"
+IMAGE_DELIVERY_MODE = "photo"
+MAX_IMAGE_BYTES = 1200000
+# Leave undefined / disabled until the exact test group chat ID is confirmed.
+# TEST_DESTINATION_CHAT_ID = -100...
+```
+
+The same random secret value must be entered as the Cloudflare Worker Secret `BRIDGE_SHARED_SECRET` and the TBC `.env` value. Generate it locally; never paste it into chat or commit it.
