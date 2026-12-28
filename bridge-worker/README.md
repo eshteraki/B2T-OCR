@@ -1,0 +1,53 @@
+# B2T-OCR Mini App Bridge Worker (source only)
+
+This is an isolated, stateless relay prototype for the unified Telegram Mini App.
+
+## Safety status
+
+- Source only. It has **not** been deployed.
+- Do not deploy this Worker without the user's separate explicit approval.
+- Do not modify the existing Cloudflare Workers `cool-rice-30dc` or `b2t-ocr-quota-worker`.
+- Do not use the existing D1 database for this bridge.
+- The Worker must remain on Cloudflare Workers Free. Do not enable Workers Paid, add billing, request limit increases, or configure paid products.
+- The Worker does not store image files or decode Base64.
+- No bot token is required: the Worker uses Telegram's documented third-party Mini App Ed25519 signature validation with the public production key and bot ID.
+
+## Required configuration
+
+The Wrangler file sets only non-secret configuration:
+- `ALLOWED_ORIGIN`: current GitHub Pages origin.
+- `MAX_BODY_BYTES`: 2,000,000 bytes for the entire JSON request, not the binary image alone.
+
+One secret is required after a final TBC receiver command exists:
+- `TBC_SUBMIT_WEBHOOK_URL`: a newly generated TBC webhook URL. Never reuse a URL that has been pasted into a chat. Never commit or log this value.
+
+The production TBC webhook URL is intentionally absent.
+
+## Request contract
+
+- `POST /api/handoff`
+- `Origin` must exactly equal `ALLOWED_ORIGIN`.
+- `Content-Type: application/json`
+- `X-Telegram-Init-Data: <raw Telegram.WebApp.initData>`
+- The body is passed through unchanged as a stream to the TBC webhook.
+- The validated Telegram user must equal the configured manager ID in source.
+- The TBC command must independently validate the body schema, file signature, size, request ID, and authorization/business rules.
+
+## Important implementation notes
+
+- The Worker handles CORS preflight without calling TBC.
+- It requires Content-Length so the size can be rejected before forwarding. Confirm the Telegram WebView/browser supplies it for this request; if not, implement a bounded streaming counter before deployment.
+- Ed25519 validation is performed using Web Crypto, which Cloudflare Workers documents as supported.
+- The request body is streamed; do not call `request.json()`, `request.text()`, or `request.arrayBuffer()` on the image payload.
+- The Worker returns only a filtered subset of upstream headers and never logs request bodies, initData, secrets, or image data.
+- TBC must enforce idempotency with `request_id`. The bridge does not provide durable deduplication.
+
+## Local checks before any deployment
+
+1. Run syntax checks and unit tests locally.
+2. Test Ed25519 validation against known Telegram Mini App test vectors.
+3. Test OPTIONS and POST CORS behavior from the exact GitHub Pages origin.
+4. Test body streaming and the 2,000,000-byte limit.
+5. Test TBC response relay with a non-production receiver.
+6. Verify account plan and Free quota/billing settings.
+7. Obtain explicit user approval before any deployment or Cloudflare setting change.
