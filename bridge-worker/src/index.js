@@ -371,7 +371,7 @@ export default {
 
       const bridgeTimestamp = String(Math.floor(Date.now() / 1000));
       const bridgeNonce = crypto.randomUUID();
-      const bridgeMessage = auth.userId + "\\n" + bridgeTimestamp + "\\n" + bridgeNonce;
+      const bridgeMessage = auth.userId + "\n" + bridgeTimestamp + "\n" + bridgeNonce;
       const bridgeMessageSha256 = await sha256Hex(bridgeMessage);
       const bridgeSignature = await signBridgeRequest(
         env.BRIDGE_SHARED_SECRET,
