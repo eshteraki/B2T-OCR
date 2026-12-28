@@ -1,0 +1,247 @@
+const TELEGRAM_BOT_ID = "24659587";
+const TELEGRAM_ADMIN_ID = "102875502";
+const TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX =
+  "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d";
+
+const encoder = new TextEncoder();
+const MAX_INIT_DATA_LENGTH = 8192;
+const DEFAULT_MAX_BODY_BYTES = 2_000_000;
+const AUTH_MAX_AGE_SECONDS = 300;
+const AUTH_FUTURE_SKEW_SECONDS = 30;
+
+function json(data, status, origin) {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff"
+  });
+  if (origin) {
+    headers.set("access-control-allow-origin", origin);
+    headers.set("vary", "Origin");
+  }
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function hexToBytes(hex) {
+  if (hex.length % 2 !== 0 || !/^[0-9a-f]+$/i.test(hex)) {
+    throw new Error("invalid_public_key");
+  }
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function base64UrlToBytes(value) {
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error("invalid_signature_encoding");
+  }
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/")
+    + "=".repeat((4 - (value.length % 4)) % 4);
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+async function validateTelegramInitData(initData) {
+  if (typeof initData !== "string" ||
+      initData.length < 1 ||
+      initData.length > MAX_INIT_DATA_LENGTH) {
+    return { ok: false, error: "missing_or_oversized_init_data" };
+  }
+
+  const params = new URLSearchParams(initData);
+  const signature = params.get("signature");
+  const authDateText = params.get("auth_date");
+  const userText = params.get("user");
+
+  if (!signature || !authDateText || !userText) {
+    return { ok: false, error: "required_init_data_fields_missing" };
+  }
+
+  const authDate = Number(authDateText);
+  const now = Math.floor(Date.now() / 1000);
+
+  if (!Number.isInteger(authDate) ||
+      authDate > now + AUTH_FUTURE_SKEW_SECONDS ||
+      now - authDate > AUTH_MAX_AGE_SECONDS) {
+    return { ok: false, error: "init_data_expired_or_invalid" };
+  }
+
+  let user;
+  try {
+    user = JSON.parse(userText);
+  } catch {
+    return { ok: false, error: "invalid_telegram_user" };
+  }
+
+  if (!user || String(user.id) !== TELEGRAM_ADMIN_ID) {
+    return { ok: false, error: "unauthorized_telegram_user" };
+  }
+
+  const checkPairs = [];
+  for (const [key, value] of params.entries()) {
+    if (key === "hash" || key === "signature") continue;
+    checkPairs.push([key, value]);
+  }
+  checkPairs.sort((a, b) => a[0].localeCompare(b[0]));
+
+  const dataCheckString =
+    TELEGRAM_BOT_ID + ":WebAppData\n" +
+    checkPairs.map(([key, value]) => key + "=" + value).join("\n");
+
+  try {
+    const publicKey = await crypto.subtle.importKey(
+      "raw",
+      hexToBytes(TELEGRAM_PRODUCTION_PUBLIC_KEY_HEX),
+      { name: "Ed25519" },
+      false,
+      ["verify"]
+    );
+
+    const verified = await crypto.subtle.verify(
+      { name: "Ed25519" },
+      publicKey,
+      base64UrlToBytes(signature),
+      encoder.encode(dataCheckString)
+    );
+
+    return verified
+      ? { ok: true, userId: String(user.id) }
+      : { ok: false, error: "telegram_signature_invalid" };
+  } catch {
+    return { ok: false, error: "telegram_signature_validation_failed" };
+  }
+}
+
+function corsPreflight(request, allowedOrigin) {
+  const origin = request.headers.get("Origin");
+  if (!origin || origin !== allowedOrigin) {
+    return new Response(null, { status: 403 });
+  }
+
+  const requestedHeaders = (request.headers.get("Access-Control-Request-Headers") || "")
+    .toLowerCase()
+    .split(",")
+    .map(value => value.trim())
+    .filter(Boolean);
+
+  const allowedHeaders = new Set(["content-type", "x-telegram-init-data"]);
+  if (requestedHeaders.some(header => !allowedHeaders.has(header))) {
+    return new Response(null, { status: 403 });
+  }
+
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "access-control-allow-origin": allowedOrigin,
+      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-headers": "Content-Type, X-Telegram-Init-Data",
+      "access-control-max-age": "600",
+      "vary": "Origin"
+    }
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const allowedOrigin = env.ALLOWED_ORIGIN;
+
+    if (!allowedOrigin) {
+      return json({ ok: false, error: "bridge_not_configured" }, 503);
+    }
+
+    const origin = request.headers.get("Origin");
+    if (origin !== allowedOrigin) {
+      return json({ ok: false, error: "origin_not_allowed" }, 403);
+    }
+
+    if (request.method === "OPTIONS") {
+      return corsPreflight(request, allowedOrigin);
+    }
+
+    if (url.pathname !== "/api/handoff" || request.method !== "POST") {
+      return json({ ok: false, error: "not_found" }, 404, allowedOrigin);
+    }
+
+    if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()
+        !== "application/json") {
+      return json({ ok: false, error: "application_json_required" }, 415, allowedOrigin);
+    }
+
+    const contentLengthText = request.headers.get("Content-Length");
+    if (!contentLengthText || !/^\d+$/.test(contentLengthText)) {
+      return json({ ok: false, error: "content_length_required" }, 411, allowedOrigin);
+    }
+
+    const maxBodyBytes = Number(env.MAX_BODY_BYTES || DEFAULT_MAX_BODY_BYTES);
+    const contentLength = Number(contentLengthText);
+
+    if (!Number.isSafeInteger(maxBodyBytes) ||
+        maxBodyBytes < 1024 ||
+        maxBodyBytes > 4_000_000) {
+      return json({ ok: false, error: "invalid_bridge_size_configuration" }, 500, allowedOrigin);
+    }
+
+    if (!Number.isSafeInteger(contentLength) ||
+        contentLength < 2 ||
+        contentLength > maxBodyBytes) {
+      return json({ ok: false, error: "request_body_too_large_or_invalid" }, 413, allowedOrigin);
+    }
+
+    if (!env.TBC_SUBMIT_WEBHOOK_URL) {
+      return json({ ok: false, error: "tbc_receiver_not_configured" }, 503, allowedOrigin);
+    }
+
+    let target;
+    try {
+      target = new URL(env.TBC_SUBMIT_WEBHOOK_URL);
+    } catch {
+      return json({ ok: false, error: "invalid_tbc_receiver_configuration" }, 500, allowedOrigin);
+    }
+
+    if (target.protocol !== "https:") {
+      return json({ ok: false, error: "tbc_receiver_must_use_https" }, 500, allowedOrigin);
+    }
+
+    const auth = await validateTelegramInitData(
+      request.headers.get("X-Telegram-Init-Data")
+    );
+
+    if (!auth.ok) {
+      return json({ ok: false, error: auth.error }, 401, allowedOrigin);
+    }
+
+    try {
+      const upstream = await fetch(target.toString(), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "accept": "application/json"
+        },
+        body: request.body,
+        redirect: "manual"
+      });
+
+      const responseHeaders = new Headers({
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": allowedOrigin,
+        "vary": "Origin"
+      });
+
+      const upstreamType = upstream.headers.get("Content-Type");
+      if (upstreamType) responseHeaders.set("content-type", upstreamType);
+
+      return new Response(upstream.body, {
+        status: upstream.status,
+        headers: responseHeaders
+      });
+    } catch {
+      return json({ ok: false, error: "tbc_upstream_unavailable" }, 502, allowedOrigin);
+    }
+  }
+};
