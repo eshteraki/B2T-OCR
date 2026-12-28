@@ -1,0 +1,53 @@
+name: Upload isolated Telegram publisher preview version
+
+on:
+  push:
+    tags:
+      - "preview-upload-*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isolated-telegram-publisher-preview-upload
+  cancel-in-progress: false
+
+jobs:
+  upload-preview-version:
+    name: Upload preview version (do not activate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged branch snapshot
+        uses: actions/checkout@v4
+
+      - name: Verify Cloudflare credentials are configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::GitHub Actions secret CLOUDFLARE_API_TOKEN is missing."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::GitHub Actions secret CLOUDFLARE_ACCOUNT_ID is missing."
+            exit 1
+          }
+
+      - name: Upload a new isolated Preview Worker version only
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.177.0"
+          workingDirectory: worker/telegram-publisher
+          command: >-
+            versions upload
+            --config wrangler.toml
+            --name b2t-ocr-publisher-preview
+            --keep-vars
+            --strict
+            --message "Host mobile publisher page on Preview Worker (GitHub Actions)"
+
+# Safety: this workflow creates an uploaded Worker version only.
+# It never runs "wrangler deploy" or "wrangler versions deploy".
