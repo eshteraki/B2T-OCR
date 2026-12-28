@@ -86,7 +86,7 @@ async function validateTelegramInitData(initData) {
     if (key === "hash" || key === "signature") continue;
     checkPairs.push([key, value]);
   }
-  checkPairs.sort((a, b) => a[0].localeCompare(b[0]));
+  checkPairs.sort((a, b) => a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0));
 
   const dataCheckString =
     TELEGRAM_BOT_ID + ":WebAppData\n" +
