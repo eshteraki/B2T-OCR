@@ -36,7 +36,7 @@ The production TBC webhook URL is intentionally absent.
 ## Important implementation notes
 
 - The Worker handles CORS preflight without calling TBC.
-- It requires Content-Length so the size can be rejected before forwarding. Confirm the Telegram WebView/browser supplies it for this request; if not, implement a bounded streaming counter before deployment.
+- If Content-Length is present, it is checked before forwarding. A TransformStream also counts actual streamed bytes and aborts if the configured ceiling is exceeded. Confirm in a controlled test that an aborted oversized stream cannot create a partial TBC draft.
 - Ed25519 validation is performed using Web Crypto, which Cloudflare Workers documents as supported.
 - The request body is streamed; do not call `request.json()`, `request.text()`, or `request.arrayBuffer()` on the image payload.
 - The Worker returns only a filtered subset of upstream headers and never logs request bodies, initData, secrets, or image data.
