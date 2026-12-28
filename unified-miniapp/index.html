@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.28.03 | Isolated bridge URL configured; not yet published to Pages -->
+<!-- APP_VERSION: 2026.12.28.04 | Isolated bridge URL configured; not yet published to Pages -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -69,6 +69,11 @@
     .preview-copy p{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
     .price-line{margin-top:10px;padding-top:10px;border-top:1px solid #e2e8f0;color:#17663a;font-weight:bold;font-size:14px}
     #handoffActions{position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:5;background:#fff;padding:10px;border:1px solid #dce4ef;border-radius:14px;box-shadow:0 6px 24px #10254a1c}#publish{min-height:54px;font-size:14px}
+    .error-report{margin-top:12px;padding:13px;border:1px solid #f1b8b8;border-radius:12px;background:#fff7f7}
+    .error-report h3{margin:0 0 7px;font-size:14px;color:#991b1b}
+    .error-report p{margin:0 0 9px;font-size:12px;line-height:1.9;color:#7f1d1d}
+    .error-report textarea{min-height:150px;max-height:300px;font:12px/1.8 Consolas,monospace;direction:ltr;text-align:left;background:#fff}
+    .error-report .copy-button{margin-top:8px}
     .hidden{display:none!important}
     .foot{font-size:11px;text-align:center;color:#8a96a8;padding:14px}
     @media(max-width:520px){body{padding:max(12px,env(safe-area-inset-top)) 10px max(28px,env(safe-area-inset-bottom))}.hero{padding:10px 4px 18px}h1{font-size:22px}.panel{padding:16px;border-radius:15px}.actions{display:grid;grid-template-columns:1fr}.actions button{width:100%}.steps{gap:6px}.step{padding:10px 8px}}
@@ -159,6 +164,12 @@
       <button id="cancel" class="danger" type="button">انصراف و پاک‌کردن پیش‌نویس</button>
     </div>
     <div id="publishStatus" class="status" role="status" aria-live="polite">پس از تکمیل اتصال، تصویر اصلی و کپشن نهایی به ربات تحویل داده می‌شوند.</div>
+    <section id="errorReport" class="error-report hidden" aria-live="polite">
+      <h3>گزارش تشخیصی خطا</h3>
+      <p>این گزارش فقط اطلاعات فنیِ غیرمحرمانه دارد. آن را کپی کنید و برای بررسی بفرستید.</p>
+      <textarea id="errorReportText" readonly spellcheck="false" aria-label="جزئیات تشخیصی خطا"></textarea>
+      <button id="copyErrorReport" class="copy-button" type="button">کپی جزئیات خطا</button>
+    </section>
     <section id="managementPanel" class="panel hidden">
       <h2>مرحله مدیریت آگهی</h2>
       <p class="desc">فهرست و وضعیت‌ها از Telebot Creator دریافت می‌شوند؛ هیچ وضعیت موفقی صرفاً بر اساس پاسخ مرورگر نمایش داده نمی‌شود.</p>
@@ -184,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.28.03'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.28.04'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
@@ -853,27 +864,84 @@
   $('makePreview').addEventListener('click', updatePreview);
   $('publish').disabled = !BRIDGE_API_URL;
   $('refreshAdStatus').disabled = !BRIDGE_API_URL;
+  function safeDiagnosticText(value, maxLength = 240) {
+    return String(value == null ? '' : value)
+      .replace(/Bearer\\s+[A-Za-z0-9._~-]+/gi, '[REDACTED]')
+      .replace(/(?:token|secret|signature|initData|webhook)[=: ]+[^\\s,;]+/gi, '[REDACTED]')
+      .replace(/[\\r\\n\\t]+/g, ' ')
+      .slice(0, maxLength);
+  }
+
+  function showErrorReport(error, fallbackStage) {
+    const err = error || {};
+    const report = {
+      app_version: APP_VERSION,
+      time_utc: new Date().toISOString(),
+      stage: safeDiagnosticText(err.diagnosticStage || fallbackStage || 'unknown', 80),
+      event: safeDiagnosticText(err.diagnosticEvent || '', 40),
+      request_id: safeDiagnosticText(err.diagnosticRequestId || state.currentRequestId || '', 80),
+      http_status: Number.isFinite(err.httpStatus) ? err.httpStatus : null,
+      server_error_code: safeDiagnosticText(err.serverErrorCode || '', 100),
+      error_name: safeDiagnosticText(err.name || 'Error', 80),
+      error_message: safeDiagnosticText(err.message || 'خطای نامشخص', 240),
+      telegram_webapp_available: Boolean(tgApp),
+      init_data_present: Boolean(tgApp && tgApp.initData),
+      telegram_platform: safeDiagnosticText(tgApp && tgApp.platform || 'unknown', 40),
+      browser: safeDiagnosticText(navigator.userAgent || 'unknown', 180)
+    };
+    $('errorReportText').value = JSON.stringify(report, null, 2);
+    $('errorReport').classList.remove('hidden');
+  }
+
   async function bridgeRequest(payload) {
-    if (!BRIDGE_API_URL) throw new Error('آدرس پل ارتباطی هنوز تنظیم نشده است.');
-    if (!tgApp || !tgApp.initData) throw new Error('این صفحه باید از داخل Mini App تلگرام باز شود.');
-    const initDataDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tgApp.initData));
-    const initDataDigestHex = Array.from(new Uint8Array(initDataDigest), byte => byte.toString(16).padStart(2, '0')).join('');
-    const response = await fetch(BRIDGE_API_URL.replace(/\/$/, '') + '/api/handoff', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Telegram-Init-Data': tgApp.initData,
-        'X-InitData-SHA256': initDataDigestHex
-      },
-      body: JSON.stringify(payload),
-      cache: 'no-store',
-      credentials: 'omit'
-    });
+    const eventName = payload && payload.event ? String(payload.event) : 'unknown';
+    const requestId = payload && payload.request_id ? String(payload.request_id) : '';
+    const fail = (message, stage, httpStatus) => {
+      const error = new Error(message);
+      error.diagnosticStage = stage;
+      error.diagnosticEvent = eventName;
+      error.diagnosticRequestId = requestId;
+      if (Number.isFinite(httpStatus)) error.httpStatus = httpStatus;
+      throw error;
+    };
+    if (!BRIDGE_API_URL) fail('آدرس پل ارتباطی هنوز تنظیم نشده است.', 'bridge_configuration');
+    if (!tgApp || !tgApp.initData) fail('این صفحه باید از داخل Mini App تلگرام باز شود.', 'telegram_init_data');
+    let digestHex;
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tgApp.initData));
+      digestHex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch (error) {
+      fail('آماده‌سازی امن درخواست در مرورگر ناموفق بود: ' + (error.message || error.name), 'client_crypto');
+    }
+    let response;
+    try {
+      response = await fetch(BRIDGE_API_URL.replace(/\\/$/, '') + '/api/handoff', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Telegram-Init-Data': tgApp.initData,
+          'X-InitData-SHA256': digestHex
+        },
+        body: JSON.stringify(payload),
+        cache: 'no-store',
+        credentials: 'omit'
+      });
+    } catch (error) {
+      fail('ارتباط شبکه با پل برقرار نشد: ' + (error && error.message || 'خطای شبکه'), 'network_fetch');
+    }
     let result;
     try { result = await response.json(); }
-    catch (_) { throw new Error('پاسخ پل ارتباطی قابل خواندن نیست. کد HTTP: ' + response.status); }
+    catch (_) { fail('پاسخ پل ارتباطی JSON قابل خواندن نیست.', 'response_parse', response.status); }
     if (!response.ok || !result || result.ok !== true) {
-      throw new Error((result && (result.error || result.detail)) || ('خطای ارتباط: ' + response.status));
+      const serverCode = result && (result.code || result.error_code || '');
+      const serverMessage = result && (result.detail || result.message || result.error);
+      const error = new Error(serverMessage || ('خطای ارتباط: ' + response.status));
+      error.diagnosticStage = 'worker_response';
+      error.diagnosticEvent = eventName;
+      error.diagnosticRequestId = requestId;
+      error.httpStatus = response.status;
+      error.serverErrorCode = safeDiagnosticText(serverCode, 100);
+      throw error;
     }
     return result;
   }
@@ -956,6 +1024,7 @@
       setStatus('managementStatus', 'فهرست به‌روز شد. تعداد آگهی‌ها: ' + (result.items || []).length);
     } catch (error) {
       setStatus('managementStatus', 'دریافت فهرست ناموفق بود: ' + error.message);
+      showErrorReport(error, 'list_ads');
     } finally {
       $('refreshAdStatus').disabled = !BRIDGE_API_URL;
     }
@@ -980,6 +1049,7 @@
       await refreshManagementList();
     } catch (error) {
       setStatus('managementStatus', 'عملیات انجام نشد: ' + error.message);
+      showErrorReport(error, eventName);
     } finally {
       state.bridgeBusy = false;
     }
@@ -1041,9 +1111,27 @@
       $('managementPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (error) {
       setStatus('publishStatus', 'تحویل ناموفق بود: ' + error.message + '؛ قبل از تلاش دوباره، وضعیت درخواست را بررسی کنید.');
+      showErrorReport(error, 'submit_ad');
     } finally {
       state.bridgeBusy = false;
       $('publish').disabled = !BRIDGE_API_URL;
+    }
+  });
+
+  $('copyErrorReport').addEventListener('click', async () => {
+    const report = $('errorReportText').value;
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(report);
+      else {
+        $('errorReportText').focus();
+        $('errorReportText').select();
+        if (!document.execCommand('copy')) throw new Error('copy unavailable');
+      }
+      $('copyErrorReport').textContent = 'گزارش کپی شد';
+    } catch (_) {
+      $('errorReportText').focus();
+      $('errorReportText').select();
+      $('copyErrorReport').textContent = 'متن انتخاب شد؛ کپی کنید';
     }
   });
 
