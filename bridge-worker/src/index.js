@@ -46,6 +46,13 @@ function base64UrlToBytes(value) {
   return out;
 }
 
+async function sha256Hex(value) {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", encoder.encode(value))
+  );
+  return Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function signBridgeRequest(secret, userId, timestamp, nonce) {
   if (typeof secret !== "string" || secret.length < 32) {
     throw new Error("bridge_secret_not_configured");
@@ -364,6 +371,8 @@ export default {
 
       const bridgeTimestamp = String(Math.floor(Date.now() / 1000));
       const bridgeNonce = crypto.randomUUID();
+      const bridgeMessage = auth.userId + "\\n" + bridgeTimestamp + "\\n" + bridgeNonce;
+      const bridgeMessageSha256 = await sha256Hex(bridgeMessage);
       const bridgeSignature = await signBridgeRequest(
         env.BRIDGE_SHARED_SECRET,
         auth.userId,
@@ -379,7 +388,8 @@ export default {
           "X-B2T-Bridge-User": auth.userId,
           "X-B2T-Bridge-Timestamp": bridgeTimestamp,
           "X-B2T-Bridge-Nonce": bridgeNonce,
-          "X-B2T-Bridge-Signature": bridgeSignature
+          "X-B2T-Bridge-Signature": bridgeSignature,
+          "X-B2T-Bridge-Message-SHA256": bridgeMessageSha256
         },
         body: boundedBody,
         redirect: "manual"
