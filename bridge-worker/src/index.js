@@ -133,8 +133,8 @@ async function validateTelegramInitData(initData) {
   checkPairs.sort((a, b) => a[0] < b[0] ? -1 : (a[0] > b[0] ? 1 : 0));
 
   const dataCheckString =
-    TELEGRAM_BOT_ID + ":WebAppData\\n" +
-    checkPairs.map(([key, value]) => key + "=" + value).join("\\n");
+    TELEGRAM_BOT_ID + ":WebAppData\n" +
+    checkPairs.map(([key, value]) => key + "=" + value).join("\n");
 
   let signatureBytes;
   let publicKeyBytes;
