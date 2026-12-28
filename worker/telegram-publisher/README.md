@@ -3,13 +3,13 @@
 This is a separate Cloudflare Worker. It does not modify the OCR telemetry Worker and is not deployed by this change.
 
 ## Fixed controls
-- Destination is hard-coded as \`@forward2groups\`; browser requests cannot select a destination.
-- Only Telegram user ID and private chat ID \`7417918029\` may approve/reject.
-- Bot token and webhook secret are Worker secrets, never browser assets.
-- Direct \`POST /api/publish\` is disabled.
-- A preview is delivered privately before an approval callback can publish.
-- Atomic D1 status transition prevents a second callback from claiming the same job.
-- An ambiguous Telegram send is marked \`unknown\` and is never automatically retried.
+- Destination and administrator are hard-coded; browser requests cannot select another chat or channel.
+- The current Preview test route sends one photo and caption only to the administrator's private chat `7417918029`.
+- The test route requires an authenticated session and matching CSRF token, validates image type/size, and applies a 30-second per-session cooldown.
+- The Preview test route does not create a publication job, approval keyboard, webhook update, or channel post.
+- `POST /api/publish-preview` and `POST /api/telegram/webhook` return `410` in this isolated Preview Worker.
+- Direct `POST /api/publish` is disabled.
+- The Telegram bot token is a Worker secret and must never be embedded in browser assets or sent in chat.
 
 ## Required bindings
 - D1 binding \`DB\`, with \`schema.sql\` applied.
