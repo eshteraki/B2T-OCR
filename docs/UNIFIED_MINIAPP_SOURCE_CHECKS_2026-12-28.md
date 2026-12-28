@@ -35,6 +35,7 @@ Branch: `feature/unified-mobile-miniapp`
 - TBC `Bot.saveData` image payload storage at the intended size.
 - HMAC header casing and verification in a real TBC webhook call.
 - Worker Free CPU usage for Ed25519 verification (10 ms/request limit; runtime measurement still required).
+- Worker runtime compatibility and streaming behavior under the actual Cloudflare Workers runtime.
 - Cloudflare account plan/billing controls: dashboard Subscriptions showed Workers Paid as an available upgrade, not an active subscription; account-specific spending-limit/payment configuration remains unchecked.
 - Official Workers Limits page reviewed by the user: Free = 100,000 requests/day, 10 ms CPU/request, 128 MB memory, 50 subrequests/invocation; incoming body limit depends on zone plan (Free = 100 MB). These are product limits, not proof of account-specific spend settings.
 - Worker deployment, real Telegram Mini App, and Android/iOS device tests.
@@ -43,6 +44,12 @@ Branch: `feature/unified-mobile-miniapp`
 
 These checks were source-level only. No Cloudflare Worker was created or deployed, no webhook URL was generated for the final receiver, no BotFather menu button was changed, and no existing TBC command or production destination was modified.
 
+
+## Automated branch validation (2026-12-28)
+
+- Added `.github/workflows/validate-unified-miniapp.yml` for the isolated development branch only; it does not deploy Pages or Cloudflare Workers.
+- CI passed Worker syntax, 10 request-validation tests, and Mini App inline JavaScript syntax.
+- The workflow additionally verifies the isolated Wrangler configuration pins the 10 ms Free CPU limit and has no persistent-service bindings. A follow-up run for this config check is in progress.
 
 ## Follow-up hardening (2026-12-28)
 
