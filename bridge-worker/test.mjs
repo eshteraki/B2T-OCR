@@ -136,4 +136,14 @@ assert.equal(
   "Telegram's published third-party Ed25519 fixture must verify"
 );
 
-console.log("Bridge Worker tests passed: 12 cases, including RFC 8032 and Telegram official Ed25519 fixtures.");
+assert.equal(
+  await worker.verifyTelegramEd25519(
+    fixtureDataCheckString,
+    fixtureSignature,
+    "e7bf03a2fa4602af4580703d88dda5bb59f32ed8b02a56c187fe7d34caed242d"
+  ),
+  true,
+  "Worker's production Ed25519 verifier must accept Telegram's published fixture"
+);
+
+console.log("Bridge Worker tests passed: 13 checks, including RFC 8032 and the Worker verifier against Telegram's official fixture.");
