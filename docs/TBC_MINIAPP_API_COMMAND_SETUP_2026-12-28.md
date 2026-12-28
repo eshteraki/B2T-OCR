@@ -55,15 +55,16 @@ The image key is deleted after successful test publication or final rejection. N
 
 ## Exact order of future tests
 
-1. Generate a fresh random shared secret locally.
-2. Add the new `.env` command with that secret; do not share the secret.
-3. Add `miniapp_api` from the draft file.
-4. Test only a harmless `list_ads` request after the Worker is deployed and configured.
-5. Test `submit_ad` with a synthetic image.
-6. Verify record persistence and `get_ad`.
-7. Test approve/reject state transitions.
-8. Confirm the test group's exact chat ID before setting `TEST_DESTINATION_CHAT_ID`.
-9. Test publishing only after the user separately approves that test publication.
+1. Add `/miniapp_api_selftest` from `TBC_MINIAPP_API_SELFTEST_COMMAND_2026-12-28.py` and run it as the manager. It performs local checks only: `.env` injection, HMAC sign/verify, Base64 decoding, and temporary Bot storage. It does not create a webhook or publish anything.
+2. Generate a fresh random shared secret locally.
+3. Confirm the new `.env` command contains that secret; do not share the secret.
+4. Add `miniapp_api` from the updated draft file.
+5. Test only a harmless signed `list_ads` request after the Worker is deployed and configured.
+6. Test `submit_ad` with a synthetic image.
+7. Verify record persistence and `get_ad`.
+8. Test approve/reject state transitions.
+9. Confirm the test group's exact chat ID before setting `TEST_DESTINATION_CHAT_ID`.
+10. Test publishing only after the user separately approves that test publication.
 
 ## Important implementation caveats
 
