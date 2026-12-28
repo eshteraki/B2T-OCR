@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.28.04 | Isolated bridge URL configured; not yet published to Pages -->
+<!-- APP_VERSION: 2026.12.29.01 | Isolated bridge URL configured; not yet published to Pages -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -195,7 +195,7 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.28.04'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.29.01'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
   const BRIDGE_API_URL = 'https://b2t-ocr-miniapp-bridge.persia-m-e.workers.dev'; // Worker مستقل آزمایشی؛ فقط روی شاخه feature.
   const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
