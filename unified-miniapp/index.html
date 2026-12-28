@@ -915,7 +915,7 @@
     }
     let response;
     try {
-      response = await fetch(BRIDGE_API_URL.replace(/\\/$/, '') + '/api/handoff', {
+      response = await fetch(BRIDGE_API_URL.replace(/\/$/, '') + '/api/handoff', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
