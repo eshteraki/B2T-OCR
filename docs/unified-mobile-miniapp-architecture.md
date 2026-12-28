@@ -25,15 +25,13 @@ Production, `main`, existing Pages/Render deployments, and live Telegram publish
 - Telegram Mini App is the single UI shell. Prefer a menu-button launch so the app stays open while it communicates with the backend; do not rely on `Telegram.WebApp.sendData`, which closes the Mini App and has a 4096-byte payload limit.
 - A small Cloudflare Worker is a transport/authentication bridge only. It must not implement approval or publication business logic and must never call Telegram Bot API send/publish methods.
 - Validate Telegram Mini App `initData` server-side before accepting admin actions. Never trust `initDataUnsafe` or a client-supplied Telegram user ID.
-- The Worker stores short-lived draft metadata and the untouched original image in a temporary object store, then invokes a TBC webhook command using a server-side webhook URL. The TBC webhook URL and any bot credentials must never be embedded in the page or committed to Git.
+- The Worker stores short-lived draft metadata and the untouched original image in a temporary binary store, then invokes a TBC webhook command using a server-side webhook URL. The TBC webhook URL and any bot credentials must never be embedded in the page or committed to Git.
+- Prefer Workers KV for temporary binary storage only if the existing account is on the Workers Free plan: its documented free allowance is 1 GB stored, 100,000 reads/day, and 1,000 writes/deletes per day; values are limited to 25 MiB. Configure a conservative per-image cap (initially 8 MiB), short TTL, daily upload cap, and fail-closed behavior so the app rejects new uploads before free limits can be exceeded. Do not silently upgrade or incur overage charges.
+- KV is eventually consistent. The TBC command must retry retrieval of the short-lived image URL with bounded backoff and a clear timeout; do not assume immediate global visibility. If this proves unreliable in testing, stop and evaluate an alternative that still guarantees zero cost before enabling real transfers.
 - The TBC command receives a minimal payload (job ID, image retrieval URL, caption, verified owner context), validates the payload and current state, and performs all TBC-side workflow actions. TBC sends state changes back to the bridge through a separately authenticated callback/webhook.
 - Admin approve/reject buttons in the Mini App call the bridge; the bridge only forwards the requested action to the appropriate TBC webhook command. TBC validates authorization and current state and performs the action.
 - Use opaque random job IDs, short-lived signed image URLs, expiration/cleanup, idempotency keys, strict CORS, request size/type limits, rate limits, and replay protection.
 - Never put bot tokens, webhook URLs, passwords, signing secrets, or Telegram file credentials in client JavaScript.
-
-## Important implementation constraint: original image transfer
-
-A listing image is binary and can exceed the 4096-byte Telegram Mini App `sendData` limit. Do not base64-embed it in Mini App messages or place it in browser storage. Use a short-lived object upload (Cloudflare R2 within its free allowance, with automatic deletion/expiry) and pass only its short-lived retrieval URL plus job metadata to the TBC webhook. Verify current free-tier quotas and configure hard limits/cleanup before enabling any service. No paid plan, paid API, paid domain, or automatic upgrade is allowed.
 
 ## Mobile acceptance criteria
 
@@ -56,3 +54,7 @@ A listing image is binary and can exceed the 4096-byte Telegram Mini App `sendDa
 ## Existing work that must not be reused as the workflow engine
 
 The older `feature/telegram-publisher-implementation` Worker directly sends admin previews and publishes to `@forward2groups` itself. That conflicts with this architecture. It may be used only as a reference for generic security patterns after review; its publisher routes and state machine must not be carried into this implementation.
+
+## Existing TBC bot preservation
+
+The separate OCR post-creation bot `@B2T_OCR_create_post` was created for the OCR post workflow. Its current live command inventory and code must be inspected before any changes. Do not assume it is the older `@divartotelegrambot`; do not overwrite or replace existing commands blindly. Add new integration commands additively after reviewing the live bot state.
