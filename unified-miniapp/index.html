@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- APP_VERSION: 2026.12.28.01 | Unified mobile Mini App UI prototype; no live bot actions -->
+<!-- APP_VERSION: 2026.12.28.02 | Unified Mini App with authenticated TBC bridge client; bridge URL intentionally unconfigured -->
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="utf-8">
@@ -161,13 +161,12 @@
     <div id="publishStatus" class="status" role="status" aria-live="polite">پس از تکمیل اتصال، تصویر اصلی و کپشن نهایی به ربات تحویل داده می‌شوند.</div>
     <section id="managementPanel" class="panel hidden">
       <h2>مرحله مدیریت آگهی</h2>
-      <p class="desc">وضعیت و عملیات این بخش مستقیماً از Telebot Creator دریافت می‌شود.</p>
+      <p class="desc">فهرست و وضعیت‌ها از Telebot Creator دریافت می‌شوند؛ هیچ وضعیت موفقی صرفاً بر اساس پاسخ مرورگر نمایش داده نمی‌شود.</p>
       <div id="managementStatus" class="notice blue" role="status" aria-live="polite">هنوز آگهی‌ای به ربات تحویل نشده است.</div>
       <div class="actions">
-        <button id="refreshAdStatus" class="soft" type="button" disabled>به‌روزرسانی وضعیت</button>
-        <button id="approveAd" class="primary" type="button" disabled>تأیید مدیر</button>
-        <button id="rejectAd" class="danger" type="button" disabled>رد آگهی</button>
+        <button id="refreshAdStatus" class="soft" type="button" disabled>به‌روزرسانی فهرست آگهی‌ها</button>
       </div>
+      <div id="managementList" class="file-list" aria-live="polite"></div>
     </section>
   </section>
   <div class="foot">پردازش OCR در مرورگر انجام می‌شود · OCR فقط تا ساخت کپشن و تحویل تصویر اصلی و کپشن مسئول است؛ مدیریت و انتشار فقط در Telebot Creator انجام می‌شود.</div>
@@ -185,9 +184,11 @@
 (() => {
   const tgApp = window.Telegram && window.Telegram.WebApp;
   if (tgApp) { try { tgApp.ready(); tgApp.expand(); } catch (_) {} }
-  const APP_VERSION = '2026.12.28.01'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const APP_VERSION = '2026.12.28.02'; // نسخه برنامه؛ برای هر انتشار آزمایشی به‌روزرسانی شود.
+  const BRIDGE_API_URL = ''; // پس از استقرار مجاز Worker، فقط آدرس پایه آن در این مقدار قرار می‌گیرد.
+  const MAX_MAIN_IMAGE_BYTES = 1200000;
   const $ = (id) => document.getElementById(id);
-  const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null };
+  const state = { mainUrl: null, worker: null, running: false, ocrUrls: [], dialogUrl: null, currentRequestId: null, bridgeBusy: false };
   const ocrInput = $('ocrImages');
   const mainInput = $('mainImage');
   const editedText = $('editedText');
@@ -850,21 +851,200 @@
   });
   $('backToEdit').addEventListener('click', showPhaseA);
   $('makePreview').addEventListener('click', updatePreview);
-  // Live handoff is intentionally disabled until the real TBC bot export is reviewed.
-  // Never call the retired Cloudflare publisher endpoint from this Mini App.
+  $('publish').disabled = !BRIDGE_API_URL;
+  $('refreshAdStatus').disabled = !BRIDGE_API_URL;
+  async function bridgeRequest(payload) {
+    if (!BRIDGE_API_URL) throw new Error('آدرس پل ارتباطی هنوز تنظیم نشده است.');
+    if (!tgApp || !tgApp.initData) throw new Error('این صفحه باید از داخل Mini App تلگرام باز شود.');
+    const response = await fetch(BRIDGE_API_URL.replace(/\\/$/, '') + '/api/handoff', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Telegram-Init-Data': tgApp.initData
+      },
+      body: JSON.stringify(payload),
+      cache: 'no-store',
+      credentials: 'omit'
+    });
+    let result;
+    try { result = await response.json(); }
+    catch (_) { throw new Error('پاسخ پل ارتباطی قابل خواندن نیست. کد HTTP: ' + response.status); }
+    if (!response.ok || !result || result.ok !== true) {
+      throw new Error((result && (result.error || result.detail)) || ('خطای ارتباط: ' + response.status));
+    }
+    return result;
+  }
+
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const value = String(reader.result || '');
+        const comma = value.indexOf(',');
+        if (comma < 0) reject(new Error('خواندن تصویر ناموفق بود.'));
+        else resolve(value.slice(comma + 1));
+      };
+      reader.onerror = () => reject(new Error('خواندن فایل تصویر ناموفق بود.'));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function makeRequestId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID().replace(/-/g, '');
+    }
+    return 'ad_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 14);
+  }
+
+  function statusLabel(status) {
+    const labels = {
+      pending_review: 'در انتظار بررسی',
+      approved: 'تأیید شده',
+      rejected: 'رد شده',
+      publishing: 'در حال انتشار',
+      published_test: 'منتشرشده در گروه آزمایشی',
+      publish_uncertain: 'نتیجه انتشار نامشخص؛ نیازمند بررسی',
+      publish_failed: 'انتشار ناموفق'
+    };
+    return labels[status] || status || 'نامشخص';
+  }
+
+  async function refreshManagementList() {
+    $('refreshAdStatus').disabled = true;
+    setStatus('managementStatus', 'در حال دریافت فهرست از ربات...');
+    try {
+      const result = await bridgeRequest({ event: 'list_ads' });
+      const list = $('managementList');
+      list.replaceChildren();
+      (result.items || []).forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'file-item';
+        card.style.padding = '12px';
+        card.style.border = '1px solid #dce4ef';
+        card.style.borderRadius = '12px';
+        const title = document.createElement('strong');
+        title.textContent = (item.category || 'آگهی') + ' · ' + (item.subcategory || '');
+        const status = document.createElement('div');
+        status.textContent = 'وضعیت: ' + statusLabel(item.status);
+        status.style.marginTop = '6px';
+        const summary = document.createElement('div');
+        summary.textContent = (item.caption || '').slice(0, 180);
+        summary.style.whiteSpace = 'pre-wrap';
+        summary.style.marginTop = '6px';
+        card.append(title, status, summary);
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+        const addAction = (label, eventName, className) => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = className;
+          button.textContent = label;
+          button.addEventListener('click', () => runAdAction(eventName, item.request_id));
+          actions.append(button);
+        };
+        if (item.status === 'pending_review') {
+          addAction('تأیید آگهی', 'approve_ad', 'primary');
+          addAction('رد آگهی', 'reject_ad', 'danger');
+        }
+        if (item.status === 'approved') addAction('انتشار در گروه آزمایشی', 'publish_ad', 'dark');
+        card.append(actions);
+        list.append(card);
+      });
+      setStatus('managementStatus', 'فهرست به‌روز شد. تعداد آگهی‌ها: ' + (result.items || []).length);
+    } catch (error) {
+      setStatus('managementStatus', 'دریافت فهرست ناموفق بود: ' + error.message);
+    } finally {
+      $('refreshAdStatus').disabled = !BRIDGE_API_URL;
+    }
+  }
+
+  async function runAdAction(eventName, requestId) {
+    if (state.bridgeBusy) return;
+    let reason = '';
+    if (eventName === 'reject_ad') {
+      reason = window.prompt('دلیل رد آگهی را بنویسید:') || '';
+      if (!reason.trim()) return;
+    }
+    if (eventName === 'publish_ad' &&
+        !window.confirm('آگهی در مقصد آزمایشی تنظیم‌شده منتشر شود؟')) return;
+    state.bridgeBusy = true;
+    setStatus('managementStatus', 'در حال اجرای عملیات...');
+    try {
+      const payload = { event: eventName, request_id: requestId };
+      if (eventName === 'reject_ad') payload.reason = reason.trim();
+      const result = await bridgeRequest(payload);
+      setStatus('managementStatus', 'وضعیت از ربات دریافت شد: ' + statusLabel(result.status));
+      await refreshManagementList();
+    } catch (error) {
+      setStatus('managementStatus', 'عملیات انجام نشد: ' + error.message);
+    } finally {
+      state.bridgeBusy = false;
+    }
+  }
+
   $('publish').disabled = true;
-  $('publish').addEventListener('click', () => {
-    setStatus('publishStatus','اتصال امن به ربات هنوز پیکربندی نشده است؛ هیچ اطلاعاتی ارسال نشد.');
+  $('publish').addEventListener('click', async () => {
+    if (state.bridgeBusy) return;
+    const image = (mainInput.files || [])[0];
+    if (!BRIDGE_API_URL) {
+      setStatus('publishStatus', 'پل ارتباطی هنوز مستقر و پیکربندی نشده است؛ هیچ اطلاعاتی ارسال نشد.');
+      return;
+    }
+    if (!image) {
+      setStatus('publishStatus', 'ابتدا عکس اصلی آگهی را انتخاب کنید.');
+      return;
+    }
+    if (image.size > MAX_MAIN_IMAGE_BYTES) {
+      setStatus('publishStatus', 'حجم تصویر بیش از سقف فعلی ۱٬۲۰۰٬۰۰۰ بایت است. تصویر را کوچک‌تر کنید.');
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(image.type)) {
+      setStatus('publishStatus', 'فعلاً فقط تصویر JPG، PNG یا WEBP پذیرفته می‌شود.');
+      return;
+    }
+    if (!$('categoryConfirmed').checked) {
+      setStatus('publishStatus', 'ابتدا دسته‌بندی را بررسی و تأیید کنید.');
+      $('categoryConfirmed').focus();
+      return;
+    }
+    const finalCaption = caption.value.trim();
+    if (!finalCaption || finalCaption.length > 1024) {
+      setStatus('publishStatus', 'کپشن باید بین ۱ تا ۱۰۲۴ نویسه باشد.');
+      caption.focus();
+      return;
+    }
+    state.bridgeBusy = true;
+    $('publish').disabled = true;
+    setStatus('publishStatus', 'در حال آماده‌سازی و تحویل تصویر اصلی و کپشن به ربات...');
+    try {
+      const imageBase64 = await fileToBase64(image);
+      const result = await bridgeRequest({
+        event: 'submit_ad',
+        request_id: makeRequestId(),
+        image_base64: imageBase64,
+        image_mime: image.type,
+        image_name: image.name.slice(0, 120),
+        caption: finalCaption,
+        category: $('adGroup').value,
+        subcategory: $('adSubgroup').value,
+        price: $('price').value.trim()
+      });
+      state.currentRequestId = result.request_id;
+      $('managementPanel').classList.remove('hidden');
+      $('refreshAdStatus').disabled = false;
+      setStatus('publishStatus', 'آگهی به ربات تحویل شد و در انتظار بررسی است. شناسه: ' + result.request_id);
+      setStatus('managementStatus', 'وضعیت ثبت‌شده در ربات: ' + statusLabel(result.status));
+      await refreshManagementList();
+      $('managementPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (error) {
+      setStatus('publishStatus', 'تحویل ناموفق بود: ' + error.message + '؛ قبل از تلاش دوباره، وضعیت درخواست را بررسی کنید.');
+    } finally {
+      state.bridgeBusy = false;
+      $('publish').disabled = !BRIDGE_API_URL;
+    }
   });
-  $('refreshAdStatus').addEventListener('click', () => {
-    setStatus('managementStatus','اتصال وضعیت آگهی به Telebot Creator هنوز پیکربندی نشده است.');
-  });
-  $('approveAd').addEventListener('click', () => {
-    setStatus('managementStatus','عملیات تأیید تا زمان اتصال و بررسی مجوز مدیر غیرفعال است.');
-  });
-  $('rejectAd').addEventListener('click', () => {
-    setStatus('managementStatus','عملیات رد تا زمان اتصال و بررسی مجوز مدیر غیرفعال است.');
-  });
+
+  $('refreshAdStatus').addEventListener('click', refreshManagementList);
   $('cancel').addEventListener('click', () => {
     const confirmed = window.confirm('از انصراف مطمئن هستید؟ پیش‌نویس و انتخاب تصاویر پاک می‌شود و چیزی به تلگرام ارسال نخواهد شد.');
     if (!confirmed) return;
