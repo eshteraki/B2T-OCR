@@ -1,4 +1,21 @@
 import assert from "node:assert/strict";
+import { webcrypto } from "node:crypto";
+
+const ed25519PublicKey = Buffer.from("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "hex");
+const ed25519Signature = Buffer.from(
+  "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155" +
+  "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+  "hex"
+);
+const ed25519Key = await webcrypto.subtle.importKey(
+  "raw", ed25519PublicKey, { name: "Ed25519" }, false, ["verify"]
+);
+assert.equal(
+  await webcrypto.subtle.verify({ name: "Ed25519" }, ed25519Key, ed25519Signature, new Uint8Array()),
+  true,
+  "WebCrypto must pass the RFC 8032 Ed25519 known-answer test"
+);
+
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./src/index.js", import.meta.url), "utf8");
@@ -83,4 +100,4 @@ response = await call("/api/handoff", {
 }, { TBC_SUBMIT_WEBHOOK_URL: "" });
 assert.equal(response.status, 503, "fail closed when TBC receiver is not configured");
 
-console.log("Bridge Worker tests passed: 10 cases.");
+console.log("Bridge Worker tests passed: 11 cases, including RFC 8032 Ed25519 known-answer test.");
