@@ -15,7 +15,7 @@ const WORKER_HOSTNAME = new URL(WORKER_ORIGIN).hostname;
 // Override locally when needed: B2T_WORKER_CONNECT_IP=<reachable Cloudflare IP>.
 const WORKER_CONNECT_IP = process.env.B2T_WORKER_CONNECT_IP || "104.21.8.162";
 const WORKER_ALLOWED_ORIGIN = "https://eshteraki.github.io";
-const HOST = "127.0.0.1";
+const HOST = process.env.B2T_PROXY_HOST || "127.0.0.1";
 const PORT = 4173;
 const MAX_LOGIN_BODY = 8192;
 const UPSTREAM_TIMEOUT_MS = 25000;
@@ -192,8 +192,13 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log("B2T-OCR local browser auth test is running.");
-  console.log("Open: http://localhost:" + PORT);
+  console.log("B2T-OCR local browser test server is running.");
+  console.log("Bind address: " + HOST + ":" + PORT);
+  console.log("Open on this computer: http://localhost:" + PORT);
+  if (HOST === "0.0.0.0") {
+    console.log("LAN mode is enabled. Open http://<LAPTOP-LAN-IP>:" + PORT + " on the phone.");
+    console.log("Do not enter the operator key over plain HTTP; mobile test is OCR and preview only.");
+  }
   console.log("Worker upstream: " + WORKER_HOSTNAME);
   console.log("Pinned connection IP: " + WORKER_CONNECT_IP);
   console.log("TLS certificate verification remains enabled.");
